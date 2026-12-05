@@ -2,7 +2,7 @@
 
 Padrões usados nas telas **Início** e **Candidaturas** do canvas de design. Este documento é um registro provisório: o design system formal será montado depois que as telas forem fechadas.
 
-Os nomes entre crases são os nomes das variáveis CSS usadas nas telas. Os valores mudam por tema; a estrutura é a mesma.
+Os nomes entre crases são os nomes das variáveis CSS usadas nas telas do canvas. No app, eles viram propriedades do `global Theme` do Slint com o mesmo nome, sem o prefixo `--`. Os valores mudam por tema; a estrutura é a mesma.
 
 ## Princípios
 

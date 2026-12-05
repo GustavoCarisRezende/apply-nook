@@ -21,7 +21,7 @@ O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente pa
 
 - **Candidaturas e perfil.** Consultar, criar e atualizar candidaturas pela interface ou pelo MCP conforme as permissões. Arquivar, recuperar, excluir e editar o perfil pela interface. O cadastro rápido começa com cargo e empresa. Para candidaturas ativas, a primeira geração apta da revisão atual registra um envio presumido e avança de **Salva** ou **Em preparação** para **Enviada**.
 - **Currículos e ATS.** Criar e revisar um currículo por vaga com ou sem agente. O comparador apresenta apontamentos por requisito e usa vaga e currículo no mesmo idioma. Uma análise inconclusiva permite baixar com aviso. Perda de texto relevante comprovada exige correção e verificação.
-- **Plataformas e idiomas.** O lançamento é para Windows e Linux. A interface e os relatórios estão previstos em português do Brasil (`pt-BR`) e inglês dos EUA (`en-US`).
+- **Plataformas e idiomas.** O lançamento é para Windows e Linux, com interface nativa em Rust e Slint. A interface e os relatórios estão previstos em português do Brasil (`pt-BR`) e inglês dos EUA (`en-US`).
 - **MCP.** Serviço local opcional para Claude Desktop, Claude Code e Codex, com instalação em um clique. A geração em segundo plano usa a revisão aprovada na solicitação e exige permissão para gerar PDF e editar candidaturas.
 
 ## Pontos em aberto
