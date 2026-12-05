@@ -31,6 +31,8 @@ O desktop, o adaptador MCP e o serviço acessam a mesma base na pasta de dados d
 ### Persistência e histórico
 
 - Modelar perfil, competências, candidaturas e eventos como registros relacionais. A aprovação fixa a revisão do currículo, as fontes do perfil usadas e a versão do anúncio. Um pedido aceito referencia essa cópia. Geração, relatório e download têm referências próprias.
+- Registrar data e tipo de cada evento (candidatura cadastrada, currículo gerado, etapa ou retorno registrado), porque o gráfico de atividade do Início agrupa os eventos por semana e tipo.
+- Guardar as preferências da instalação, como tema e idioma da interface, e aplicá-las na próxima abertura.
 - Usar transações curtas e controle de versão nas escritas. Gravar resultados idempotentes para operações que o cliente MCP pode repetir. Validar atualizações simultâneas entre o desktop e o MCP.
 - Validar o modo WAL nos dois binários, com SQLite atualizado e tratamento de banco ocupado. Centralizar migrações na abertura do desktop. Um MCP incompatível com o esquema pede para abrir ou atualizar o aplicativo.
 

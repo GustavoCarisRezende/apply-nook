@@ -21,6 +21,10 @@
 | Serviço MCP | Instalação opcional em um clique a partir do primeiro uso. Um serviço local separado gera e analisa o PDF aprovado com o desktop fechado. |
 | Autorização para gerar via MCP | O agente precisa das permissões Gerar PDF e Editar candidaturas. Revogar qualquer uma antes da publicação cancela o pedido. |
 | Testes multiplataforma | CI da interface Tauri nas WebViews de Linux, Windows e macOS. Os testes de instalação do serviço e de distribuição cobrem Windows e Linux na primeira versão. |
+| Tema da interface | Modo escuro como padrão e modo claro como opção, com azul-marinho como cor predominante. A escolha fica em Configurações e é salva na instalação. |
+| Propostas dos agentes | Pedidos que dependem de decisão da pessoa e resultados de gerações pedidas por agentes ficam reunidos em Notificações. |
+| Etapas do processo | Cada candidatura tem sua própria lista de etapas, concluídas em ordem, mostradas como X/Y. A situação continua sendo o ponto geral da candidatura. |
+| Competências | Sem categoria. Cada competência tem nome preferido, outros nomes e vínculos com evidências. |
 
 ## Decisões em aberto
 
@@ -29,6 +33,8 @@
 | Perfil e portabilidade | Confirmar o limite de um perfil por instalação e o alcance da transferência entre instalações. | Define continuidade de uso e recuperação de arquivos |
 | Distribuição | Confirmar versões de Windows, distribuições Linux, arquiteturas e formatos de pacote | Define os alvos de empacotamento e validação |
 | Superfícies locais do Codex | Confirmar quais superfícies do Codex entram nos testes de lançamento | Define os passos de conexão e a matriz de testes para o Codex |
+| Marcas dos clientes MCP | Obter aprovação da Anthropic e da OpenAI para mostrar os ícones do Claude e da OpenAI nas conexões | Define se a interface usa os ícones oficiais ou só os nomes |
+| Interface | Pontos em aberto listados em cada documento de [Interface](interface/README.md) | Detalham comportamento e textos das telas |
 
 ## Planejamento da montagem manual
 

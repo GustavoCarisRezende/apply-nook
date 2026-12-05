@@ -38,16 +38,22 @@ A pessoa encontra a candidatura na lista, revisa a descrição original e a vers
 
 ## Telas do MVP
 
+O desenho de cada tela e as decisões de interface estão em [Interface](interface/README.md).
+
 | Tela | Conteúdo e ações |
 | --- | --- |
-| Lista de candidaturas | Busca, filtros, estado atual e próxima ação. Cadastro rápido e acesso aos arquivados. |
-| Detalhe da candidatura | Descrição e link, histórico de etapas e retornos, próximas ações, notas privadas, criação de currículo, versões e documentação dos envios. Ações de arquivar, recuperar e excluir pela interface. |
+| Primeiro uso | Boas-vindas e escolha entre **Instalar serviço MCP** e **Agora não**. Instalação, escolha do agente e teste da conexão. |
+| Início | Próximas ações por prazo (vencidas, hoje, próximos 7 dias e envios a documentar), gráficos de situação e atividade e cadastro rápido. |
+| Notificações | Pedidos e propostas dos agentes que dependem de decisão: cadastros com possível duplicata, sugestões para o perfil, rascunhos e resultados de gerações de PDF. |
+| Lista de candidaturas | Busca, filtros por situação e por próxima ação, situação com o progresso das etapas e próxima ação. |
+| Detalhe da candidatura | Descrição e link, etapas do processo, histórico de retornos, próximas ações, notas privadas, criação de currículo, versões, geração em andamento e documentação dos envios. Ações de arquivar, recuperar e excluir pela interface. |
 | Perfil profissional | Dados de contato, experiências, projetos, formação e competências com suas evidências. |
-| Montagem de currículo | Seleção e ordenação de itens do perfil, edição do conteúdo e criação do rascunho. No piloto, exibe os motivos das sugestões. |
-| Revisão de currículo | Rascunho, fontes, lacunas, ajustes e aprovação da versão atual. |
+| Montagem de currículo | Seleção e ordenação de itens do perfil, edição do conteúdo e criação do rascunho. Mostra quais requisitos da vaga a seleção cobre. No piloto, exibe os motivos das sugestões. |
+| Revisão de currículo | Rascunho com as mudanças em relação à versão anterior, fontes, lacunas, ajustes e aprovação da versão atual. |
 | Análise e download | Resultado da análise do PDF, apontamentos por requisito, revisão da versão e escolha do local de download. |
-| Configuração do MCP | Instalação, estado e recuperação de falha, instruções de conexão, permissões e revogação. Fila de gerações e ação de desativar o serviço. |
-| Backup e restauração | Escolha de onde guardar uma cópia e de qual arquivo restaurar. Informar a pausa nas operações e a necessidade de reconectar os clientes MCP após restaurar. |
+| Arquivadas | Candidaturas arquivadas, com recuperar e excluir. |
+| Agente e MCP | Instalação, estado e recuperação de falha, instruções de conexão, permissões e revogação. Fila de gerações e ação de desativar o serviço. |
+| Configurações | Idioma da interface e tema. Na aba Backup e restauração, escolha de onde guardar uma cópia e de qual arquivo restaurar, com o aviso da pausa nas operações e da necessidade de reconectar os clientes MCP após restaurar. |
 
 ## Estados que precisam aparecer na interface
 
