@@ -2,7 +2,7 @@
 
 Especificação da primeira versão
 
-O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente para organizar candidaturas, manter seu histórico profissional e preparar currículos para vagas específicas. O ícone do aplicativo é `a.`.
+O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente para organizar candidaturas, manter seu histórico profissional e preparar currículos para vagas específicas. O símbolo do aplicativo é `a.`.
 
 ## Documentos
 
@@ -15,6 +15,7 @@ O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente pa
 | [Decisões e critérios de aceite](05-decisoes-e-criterios.md) | Decisões confirmadas, pontos em aberto e cenários de aceite |
 | [Jornadas e telas](06-jornadas-e-telas.md) | Primeiro uso, montagem manual ou pelo agente, revisão, download e preparação para entrevistas |
 | [Arquitetura e validação técnica](07-proposta-tecnica.md) | Stack de referência, arquitetura local, instalação do MCP, geração de PDF e prova de conceito |
+| [Interface](interface/README.md) | As telas da primeira versão, padrões de design e decisões de interface, com o link para o canvas de design |
 
 ## Escopo confirmado
 
