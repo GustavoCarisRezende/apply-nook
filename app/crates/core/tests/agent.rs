@@ -1,0 +1,612 @@
+//! Agent facade (core::agent): scopes, data filtering, idempotency and resumable errors
+//! (04-integracao-mcp.md and the MCP scenarios of 05-decisoes-e-criterios.md).
+
+mod common;
+
+use apply_nook_core::agent::*;
+use apply_nook_core::applications::NewFeedback;
+use apply_nook_core::generation::JobState;
+use apply_nook_core::mcp::*;
+use apply_nook_core::pdf_engine::{FakeBehavior, FakeEngine};
+use apply_nook_core::profile::{ProfileItemKind, SkillInput, SourceRef};
+use apply_nook_core::resumes::ResumeSection;
+use apply_nook_core::*;
+use common::*;
+
+const ALL: &[Scope] = &[
+    Scope::ReadApplications,
+    Scope::EditApplications,
+    Scope::ReadProfile,
+    Scope::PrepareResumes,
+    Scope::GeneratePdf,
+];
+
+fn connect(s: &Store, scopes: &[Scope]) -> (String, String) {
+    let c = s.create_connection(ClientKind::ClaudeCode, "Claude Code").unwrap();
+    s.set_scopes(&c.connection.id, scopes).unwrap();
+    (c.connection.id, c.token)
+}
+
+fn create_input(key: &str, title: &str, company: &str) -> CreateApplicationInput {
+    CreateApplicationInput {
+        idempotency_key: key.into(),
+        title: title.into(),
+        company: company.into(),
+        ..Default::default()
+    }
+}
+
+/// Serialized output must not contain any protected value of the seeded profile.
+fn assert_no_personal_data(value: &impl serde::Serialize) {
+    let json = serde_json::to_string(value).unwrap().to_lowercase();
+    for needle in ["marina", "duarte", "example.com", "90000", "github.com/marina", "nota privada"] {
+        assert!(!json.contains(needle), "output leaks {needle:?}: {json}");
+    }
+}
+
+fn draft_sections(ids: &Ids) -> Vec<DraftSectionInput> {
+    vec![
+        DraftSectionInput {
+            kind: ResumeSection::Experience,
+            items: vec![DraftItemInput {
+                id: ids.vela.clone(),
+                proposed_text: Some("Liderei a migração do checkout para React e TypeScript".into()),
+            }],
+        },
+        DraftSectionInput {
+            kind: ResumeSection::Skills,
+            items: vec![
+                DraftItemInput { id: ids.react.clone(), proposed_text: None },
+                DraftItemInput { id: ids.ts.clone(), proposed_text: None },
+            ],
+        },
+    ]
+}
+
+#[test]
+fn every_operation_requires_its_scopes() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[]);
+    let a = AgentSession::new(&s, &token);
+    let denied = |r: Result<(), AgentError>, scopes: &[Scope]| {
+        let e = r.unwrap_err();
+        assert_eq!(e.code, ErrorCode::PermissionRequired, "{e:?}");
+        for sc in scopes {
+            assert!(e.missing_scopes.contains(sc), "{e:?} should list {sc}");
+        }
+    };
+    denied(a.list_applications(Default::default()).map(|_| ()), &[Scope::ReadApplications]);
+    denied(a.get_application(&app.id).map(|_| ()), &[Scope::ReadApplications]);
+    denied(a.create_application(create_input("k", "A", "B")).map(|_| ()), &[Scope::EditApplications]);
+    denied(a.get_intake_request("x").map(|_| ()), &[Scope::EditApplications]);
+    denied(
+        a.propose_intake_resolution(ProposeIntakeInput {
+            intake_id: "x".into(),
+            proposal: ProposedAction::Cancel,
+            presented_application_ids: vec![],
+            idempotency_key: "p".into(),
+        })
+        .map(|_| ()),
+        &[Scope::EditApplications, Scope::ReadApplications],
+    );
+    denied(
+        a.update_application(UpdateApplicationInput { application_id: app.id.clone(), ..Default::default() }).map(|_| ()),
+        &[Scope::EditApplications],
+    );
+    denied(a.query_profile(Default::default()).map(|_| ()), &[Scope::ReadProfile]);
+    denied(
+        a.suggest_profile_skill(SuggestSkillInput { skill_name: "Go".into(), ..Default::default() }).map(|_| ()),
+        &[Scope::ReadProfile],
+    );
+    denied(
+        a.save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: None,
+            expected_version: None,
+            lang: None,
+            sections: draft_sections(&ids),
+            idempotency_key: None,
+        })
+        .map(|_| ()),
+        &[Scope::PrepareResumes],
+    );
+    denied(a.get_current_revision(&app.id).map(|_| ()), &[Scope::ReadApplications]);
+    denied(
+        a.request_pdf_generation(RequestGenerationInput { revision: "r".into(), expected_version: None, idempotency_key: "g".into() })
+            .map(|_| ()),
+        &[Scope::GeneratePdf],
+    );
+    denied(a.get_generation("j").map(|_| ()), &[Scope::GeneratePdf]);
+    denied(a.get_analysis(GetAnalysisInput { generation_id: "g".into(), description_number: None }).map(|_| ()), &[Scope::GeneratePdf]);
+    // Nothing was written.
+    assert_eq!(s.list_applications(&Default::default()).unwrap().rows.len(), 1);
+    assert!(s.list_revisions(&app.id).unwrap().is_empty());
+}
+
+#[test]
+fn revocation_applies_to_an_open_session() {
+    let (s, _) = store();
+    let (conn_id, token) = connect(&s, &[Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    assert!(a.list_applications(Default::default()).is_ok());
+    s.set_scopes(&conn_id, &[]).unwrap();
+    assert_eq!(a.list_applications(Default::default()).unwrap_err().code, ErrorCode::PermissionRequired);
+    s.revoke_connection(&conn_id).unwrap();
+    assert_eq!(a.list_applications(Default::default()).unwrap_err().code, ErrorCode::Unauthorized);
+    let bad = AgentSession::new(&s, "nope");
+    assert_eq!(bad.list_applications(Default::default()).unwrap_err().code, ErrorCode::Unauthorized);
+}
+
+#[test]
+fn outputs_never_contain_identity_contact_or_private_notes() {
+    // "Restringir dados nas saídas MCP"
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    s.update_experience(
+        &ids.atlas,
+        apply_nook_core::profile::ExperienceInput {
+            role: "Desenvolvedora Web".into(),
+            org: "Atlas Varejo".into(),
+            start: YearMonth::new(2019, 1),
+            end: YearMonth::new(2022, 2),
+            bullets: vec![
+                "Mantive o site de e-commerce".into(),
+                "Contato de referência: marina@example.com".into(),
+                "Projeto pessoal da Marina".into(),
+            ],
+            ..Default::default()
+        },
+        None,
+    )
+    .unwrap();
+    let app = new_app(&s, "Desenvolvedora Front-end", "Rota");
+    s.save_notes(&app.id, "nota privada: salário mínimo 10k").unwrap();
+    s.set_description(&app.id, &format!("{JOB_PT}\nEnvie para Marina Duarte, marina@example.com, +55 11 90000-0000."), &UI)
+        .unwrap();
+    s.add_feedback(
+        &app.id,
+        NewFeedback { received_on: date(2026, 12, 1), channel: Some("e-mail".into()), content: "Recrutadora respondeu para marina@example.com".into() },
+        &UI,
+    )
+    .unwrap();
+    let rev = approved(&s, &app.id, &ids);
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+
+    let view = a.get_application(&app.id).unwrap();
+    assert_no_personal_data(&view);
+    assert!(view.description.as_ref().unwrap().text.is_some(), "filtered, not hidden");
+    assert_no_personal_data(&a.list_applications(Default::default()).unwrap());
+
+    let facts = a.query_profile(QueryProfileInput { application_id: Some(app.id.clone()), ..Default::default() }).unwrap();
+    assert_no_personal_data(&facts);
+    let all = a.query_profile(Default::default()).unwrap();
+    assert_no_personal_data(&all);
+    let atlas = all.experiences.iter().find(|e| e.id == ids.atlas).unwrap();
+    assert_eq!(atlas.bullets.len(), 2, "the inconclusive bullet is hidden, the mixed one filtered");
+    assert!(all.hidden_excerpts >= 1);
+
+    let draft = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: Some(rev.id.clone()),
+            expected_version: Some(rev.version),
+            lang: None,
+            sections: draft_sections(&ids),
+            idempotency_key: None,
+        })
+        .unwrap();
+    assert_no_personal_data(&draft);
+    assert!(draft.approval_withdrawn);
+
+    let conflict = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: Some(rev.id.clone()),
+            expected_version: Some(rev.version),
+            lang: None,
+            sections: draft_sections(&ids),
+            idempotency_key: None,
+        })
+        .unwrap_err();
+    assert_eq!(conflict.code, ErrorCode::VersionConflict);
+    assert_no_personal_data(&conflict);
+
+    // Generation + analysis with full scopes.
+    s.approve_revision(&rev.id, None, &UI).unwrap();
+    let cur = a.get_current_revision(&app.id).unwrap().current.unwrap();
+    let job = a
+        .request_pdf_generation(RequestGenerationInput { revision: cur.reference.unwrap(), expected_version: None, idempotency_key: "g1".into() })
+        .unwrap();
+    s.process_next_job(&FakeEngine::new(FakeBehavior::Legible)).unwrap().unwrap();
+    let done = a.get_generation(&job.job_id).unwrap();
+    assert_eq!(done.state, JobState::Done);
+    let analysis = a.get_analysis(GetAnalysisInput { generation_id: done.generation_id.unwrap(), description_number: None }).unwrap();
+    assert_no_personal_data(&analysis);
+    match &analysis.coverage {
+        CoverageView::Available { findings, .. } => assert!(findings.is_some()),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn only_one_of_the_generation_permissions_is_refused() {
+    // "Solicitar com uma das permissões"
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let rev = approved(&s, &app.id, &ids);
+    let reference = s.revision_reference(&rev.id).unwrap();
+    for scopes in [&[Scope::GeneratePdf][..], &[Scope::EditApplications][..]] {
+        let (_, token) = connect(&s, scopes);
+        let a = AgentSession::new(&s, &token);
+        let e = a
+            .request_pdf_generation(RequestGenerationInput { revision: reference.clone(), expected_version: None, idempotency_key: "k".into() })
+            .unwrap_err();
+        assert_eq!(e.code, ErrorCode::PermissionRequired);
+    }
+    assert!(s.list_jobs(10).unwrap().is_empty());
+    assert_eq!(s.get_application(&app.id).unwrap().status, ApplicationStatus::Saved);
+}
+
+#[test]
+fn edit_only_connection_gets_the_same_pending_answer_and_reads_after_grant() {
+    // "Comparar respostas de duas conexões"
+    let (s, _) = store();
+    new_app(&s, "Desenvolvedora Front-end Sênior", "Rota Fintech");
+    let (conn_id, token) = connect(&s, &[Scope::EditApplications]);
+    let a = AgentSession::new(&s, &token);
+    let dup = a.create_application(create_input("k1", "Desenvolvedora Front-end Senior", "rota fintech")).unwrap();
+    let fresh = a.create_application(create_input("k2", "Analista", "Outra")).unwrap();
+    for v in [&dup, &fresh] {
+        assert_eq!(v.state, IntakeState::Pending);
+        assert!(v.awaiting_desktop);
+        assert!(v.application_id.is_none() && v.duplicates.is_empty());
+        assert_eq!(v.guidance.len(), 1, "same initial answer with or without a match");
+    }
+    // The person creates a distinct record in the desktop.
+    let intake = s.get_intake(&fresh.intake_id).unwrap();
+    s.resolve_intake_notification(intake.notification_id.as_deref().unwrap(), IntakeDecision::CreateDistinct, &[]).unwrap();
+    let resolved = a.get_intake_request(&fresh.intake_id).unwrap();
+    assert_eq!(resolved.state, IntakeState::Resolved);
+    assert!(resolved.application_id.is_none());
+    assert_eq!(resolved.guidance[0].code, GuidanceCode::ResolvedContinueInDesktop);
+    // Granting read lets the agent get the application.
+    s.set_scopes(&conn_id, &[Scope::EditApplications, Scope::ReadApplications]).unwrap();
+    let again = a.get_intake_request(&fresh.intake_id).unwrap();
+    assert!(again.application_id.is_some());
+    // Repeating the creation returns the current state.
+    let replay = a.create_application(create_input("k2", "Analista", "Outra")).unwrap();
+    assert_eq!(replay.application_id, again.application_id);
+}
+
+#[test]
+fn idempotent_create_replays_and_conflicts() {
+    let (s, _) = store();
+    let (_, token) = connect(&s, &[Scope::EditApplications, Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    let first = a.create_application(create_input("k", "Dev", "Lumi")).unwrap();
+    assert_eq!(first.state, IntakeState::Resolved);
+    let again = a.create_application(create_input("k", "Dev", "Lumi")).unwrap();
+    assert_eq!(again, first);
+    let e = a.create_application(create_input("k", "Outra", "Lumi")).unwrap_err();
+    assert_eq!(e.code, ErrorCode::IdempotencyConflict);
+    let e = a.create_application(create_input("k3", "", "Lumi")).unwrap_err();
+    assert_eq!((e.code, e.field.as_deref()), (ErrorCode::MissingData, Some("title")));
+    assert_eq!(s.list_applications(&Default::default()).unwrap().rows.len(), 1);
+}
+
+#[test]
+fn proposal_stays_pending_until_the_desktop_confirms() {
+    let (s, _) = store();
+    let existing = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[Scope::EditApplications, Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    let r = a.create_application(create_input("k", "Dev", "Lumi")).unwrap();
+    assert_eq!(r.duplicates.len(), 1);
+    assert!(r.guidance.iter().any(|g| g.code == GuidanceCode::PossibleDuplicate));
+    let p = a
+        .propose_intake_resolution(ProposeIntakeInput {
+            intake_id: r.intake_id.clone(),
+            proposal: ProposedAction::UseExisting { application_id: existing.id.clone() },
+            presented_application_ids: vec![existing.id.clone()],
+            idempotency_key: "p".into(),
+        })
+        .unwrap();
+    assert_eq!(p.state, IntakeState::Pending);
+}
+
+#[test]
+fn update_checks_version_and_refuses_out_of_order_steps() {
+    let (s, _) = store();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[Scope::EditApplications, Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    let v = a.get_application(&app.id).unwrap().version;
+    let up = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(v),
+            changes: ApplicationChanges {
+                status: Some(StatusChangeInput { to: ApplicationStatus::InProcess, close_reason: None, note: None }),
+                steps: Some(StepsInput {
+                    add: vec![
+                        NewStepInput { title: "Triagem".into(), ..Default::default() },
+                        NewStepInput { title: "Entrevista técnica".into(), ..Default::default() },
+                    ],
+                    ..Default::default()
+                }),
+                feedback: Some(FeedbackInput { received_on: date(2026, 12, 4), channel: None, content: "Retorno positivo".into() }),
+                next_action: Some(NextActionInput { description: "Preparar entrevista".into(), due_date: Some(date(2026, 12, 8)), due_time: None }),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    assert_eq!(up.applied, vec!["status", "steps", "feedback", "next_action"]);
+    let view = up.application.unwrap();
+    assert_eq!(view.status, ApplicationStatus::InProcess);
+    assert_eq!(view.steps.len(), 2);
+    // Old version → conflict with the current version (read scope).
+    let e = a
+        .update_application(UpdateApplicationInput { application_id: app.id.clone(), expected_version: Some(v), ..Default::default() })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::VersionConflict);
+    assert_eq!(e.details.as_ref().unwrap()["current_version"], view.version);
+    // Completing the second step before the first is refused with an explanation.
+    let second = view.steps[1].id.clone();
+    let e = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(view.version),
+            changes: ApplicationChanges {
+                feedback: Some(FeedbackInput { received_on: date(2026, 12, 5), channel: None, content: "x".into() }),
+                steps: Some(StepsInput { complete_step_id: Some(second), ..Default::default() }),
+                ..Default::default()
+            },
+        })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::StepOrder);
+    assert!(e.message.contains("current step"));
+    assert_eq!(s.list_feedback(&app.id).unwrap().len(), 1, "nothing applied on refusal");
+    // The current step can be completed.
+    let first = view.steps[0].id.clone();
+    a.update_application(UpdateApplicationInput {
+        application_id: app.id.clone(),
+        expected_version: Some(view.version),
+        changes: ApplicationChanges { steps: Some(StepsInput { complete_step_id: Some(first), ..Default::default() }), ..Default::default() },
+    })
+    .unwrap();
+    // Closing needs a reason.
+    let cur = a.get_application(&app.id).unwrap().version;
+    let e = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(cur),
+            changes: ApplicationChanges {
+                status: Some(StatusChangeInput { to: ApplicationStatus::Closed, close_reason: None, note: None }),
+                ..Default::default()
+            },
+        })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::MissingData);
+}
+
+#[test]
+fn edit_only_update_and_already_sent() {
+    let (s, _) = store();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[Scope::EditApplications]);
+    let a = AgentSession::new(&s, &token);
+    let up = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: None,
+            changes: ApplicationChanges {
+                already_sent: Some(AlreadySentInput { sent_on: Some(date(2026, 12, 1)), channel: Some("LinkedIn".into()), ..Default::default() }),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    assert!(up.application.is_none() && up.version.is_none());
+    assert_eq!(s.get_application(&app.id).unwrap().status, ApplicationStatus::Sent);
+    // Conflicts without read do not reveal the current version.
+    let e = a
+        .update_application(UpdateApplicationInput { application_id: app.id.clone(), expected_version: Some(1), ..Default::default() })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::VersionConflict);
+    assert!(e.details.as_ref().unwrap().get("current_version").is_none());
+}
+
+#[test]
+fn derived_references_without_read_scopes() {
+    // "Verificar acesso por referências derivadas"
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    s.set_description(&app.id, JOB_PT, &UI).unwrap();
+    let rev = approved(&s, &app.id, &ids);
+    let reference = s.revision_reference(&rev.id).unwrap();
+    let (conn_id, token) = connect(&s, &[Scope::GeneratePdf, Scope::EditApplications, Scope::PrepareResumes]);
+    let a = AgentSession::new(&s, &token);
+    assert_eq!(a.get_current_revision(&app.id).unwrap_err().code, ErrorCode::PermissionRequired);
+    assert_eq!(a.query_profile(Default::default()).unwrap_err().code, ErrorCode::PermissionRequired);
+    let job = a
+        .request_pdf_generation(RequestGenerationInput { revision: reference, expected_version: None, idempotency_key: "g".into() })
+        .unwrap();
+    assert_eq!(job.state, JobState::Pending);
+    assert!(job.guidance.iter().any(|g| g.code == GuidanceCode::ServiceUnavailable), "service not running yet");
+    s.process_next_job(&FakeEngine::new(FakeBehavior::Legible)).unwrap();
+    let done = a.get_generation(&job.job_id).unwrap();
+    let gen_id = done.generation_id.clone().unwrap();
+    let basic = a.get_analysis(GetAnalysisInput { generation_id: gen_id.clone(), description_number: None }).unwrap();
+    match basic.coverage {
+        CoverageView::Available { findings, requirements, .. } => {
+            assert!(findings.is_none());
+            assert!(requirements > 0);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(basic.lost_fragments.is_none());
+    // A draft saved without read scopes returns only its own references.
+    let d = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: None,
+            expected_version: None,
+            lang: None,
+            sections: draft_sections(&ids),
+            idempotency_key: Some("d1".into()),
+        })
+        .unwrap();
+    assert!(d.content.is_none() && d.gaps.is_none());
+    assert_eq!(d.number, 2);
+    // Generations requested by the interface are not visible without read access.
+    let ui_job = s.request_generation(&rev.id, None);
+    assert!(ui_job.is_err(), "revision 1 is no longer the latest");
+    // Granting read + profile unlocks the filtered findings.
+    s.set_scopes(&conn_id, ALL).unwrap();
+    let full = a.get_analysis(GetAnalysisInput { generation_id: gen_id, description_number: Some(99) }).unwrap();
+    assert!(!full.description_matches);
+    assert!(matches!(full.coverage, CoverageView::Available { findings: Some(_), .. }));
+    // Drafts replay by key.
+    let replay = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: None,
+            expected_version: None,
+            lang: None,
+            sections: draft_sections(&ids),
+            idempotency_key: Some("d1".into()),
+        })
+        .unwrap();
+    assert_eq!(replay.revision_id, d.revision_id);
+    assert!(replay.content.is_some());
+}
+
+#[test]
+fn repeating_a_generation_request_returns_the_original_job() {
+    // "Repetir pedido de geração"
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let rev = approved(&s, &app.id, &ids);
+    let other = new_app(&s, "Outra", "Empresa");
+    let other_rev = approved(&s, &other.id, &ids);
+    let (conn_id, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let req = || RequestGenerationInput { revision: rev.id.clone(), expected_version: Some(rev.version), idempotency_key: "g".into() };
+    let job = a.request_pdf_generation(req()).unwrap();
+    // Lost answer → same job.
+    assert_eq!(a.request_pdf_generation(req()).unwrap().job_id, job.job_id);
+    // Cancelled in the desktop → replay shows the cancellation, no new job.
+    s.cancel_job(&job.job_id).unwrap();
+    let again = a.request_pdf_generation(req()).unwrap();
+    assert_eq!((again.job_id.as_str(), again.state), (job.job_id.as_str(), JobState::Cancelled));
+    assert_eq!(again.guidance[0].code, GuidanceCode::GenerationCancelled);
+    // Edited revision, revoked and granted again → still the same job.
+    s.save_draft(&rev.id, None, apply_nook_core::resumes::DraftInput { content: content(&ids), lang: Some(Lang::EnUs), ignored_suggestions: vec![] }, &UI)
+        .unwrap();
+    s.set_scopes(&conn_id, &[]).unwrap();
+    s.set_scopes(&conn_id, ALL).unwrap();
+    assert_eq!(a.request_pdf_generation(req()).unwrap().job_id, job.job_id);
+    assert_eq!(s.list_jobs(10).unwrap().len(), 1);
+    // Same key, other content → conflict.
+    let e = a
+        .request_pdf_generation(RequestGenerationInput { revision: other_rev.id.clone(), expected_version: None, idempotency_key: "g".into() })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::IdempotencyConflict);
+    // New key on the edited (unapproved) revision → review pending.
+    let e = a
+        .request_pdf_generation(RequestGenerationInput { revision: rev.id.clone(), expected_version: None, idempotency_key: "g2".into() })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::ReviewPending);
+}
+
+#[test]
+fn spring_boot_brings_java_when_confirmed_and_is_a_review_point_otherwise() {
+    let (s, _) = store();
+    seed_profile(&s);
+    let (_, token) = connect(&s, &[Scope::ReadProfile]);
+    let a = AgentSession::new(&s, &token);
+    let q = || QueryProfileInput { terms: vec!["Spring Boot".into()], ..Default::default() };
+    let out = a.query_profile(q()).unwrap();
+    let d = out.dependencies.iter().find(|d| d.skill == "Spring Boot").unwrap();
+    assert_eq!(d.status, DependencyStatus::NeedsReview);
+    assert!(out.guidance.iter().any(|g| g.code == GuidanceCode::DependencyNeedsReview));
+
+    let exp = s.get_profile().unwrap().experiences[0].id.clone();
+    let java = s
+        .add_skill(SkillInput { name: "Java".into(), experience_ids: vec![exp.clone()], ..Default::default() })
+        .unwrap();
+    let out = a.query_profile(q()).unwrap();
+    let d = out.dependencies.iter().find(|d| d.skill == "Spring Boot").unwrap();
+    assert_eq!(d.status, DependencyStatus::ConfirmedInProfile);
+    assert_eq!(d.skill_id.as_deref(), Some(java.id.as_str()));
+    assert!(d.evidence.contains(&SourceRef::new(ProfileItemKind::Experience, exp)));
+    assert!(out.skills.iter().any(|s| s.id == java.id));
+}
+
+#[test]
+fn profile_suggestions_wait_for_the_person() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let (_, token) = connect(&s, &[Scope::ReadProfile]);
+    let a = AgentSession::new(&s, &token);
+    let v = a
+        .suggest_profile_skill(SuggestSkillInput {
+            skill_name: "GraphQL".into(),
+            aliases: vec![],
+            evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+        })
+        .unwrap();
+    assert_eq!(v.state, apply_nook_core::notifications::NotificationState::Pending);
+    assert!(s.find_skill_by_name("GraphQL").unwrap().is_none(), "profile unchanged");
+    let e = a.suggest_profile_skill(SuggestSkillInput { skill_name: "react".into(), ..Default::default() }).unwrap_err();
+    assert_eq!(e.code, ErrorCode::RuleViolation);
+    a.suggest_profile_evidence(SuggestEvidenceInput { skill_id: ids.jest.clone(), source: SourceRef::new(ProfileItemKind::Experience, ids.vela.clone()) })
+        .unwrap();
+}
+
+#[test]
+fn draft_needs_confirmed_facts_and_reports_gaps() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    s.set_description(&app.id, JOB_PT, &UI).unwrap();
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let only_skills = SaveDraftInput {
+        application_id: app.id.clone(),
+        revision_id: None,
+        expected_version: None,
+        lang: None,
+        sections: vec![DraftSectionInput { kind: ResumeSection::Skills, items: vec![DraftItemInput { id: ids.react.clone(), proposed_text: None }] }],
+        idempotency_key: None,
+    };
+    assert_eq!(a.save_resume_draft(only_skills).unwrap_err().code, ErrorCode::InsufficientEvidence);
+    let d = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            revision_id: None,
+            expected_version: None,
+            lang: Some(Lang::PtBr),
+            sections: draft_sections(&ids),
+            idempotency_key: None,
+        })
+        .unwrap();
+    assert_eq!(d.state, apply_nook_core::resumes::RevisionState::Draft);
+    assert!(d.gaps_count > 0);
+    assert_eq!(d.gaps.as_ref().unwrap().len(), d.gaps_count);
+    assert!(d.guidance.iter().any(|g| g.code == GuidanceCode::ReviewPending));
+    // Contact data come from the person's defaults, never from the agent.
+    let rev = s.get_revision(&d.revision_id).unwrap();
+    assert!(rev.content.contact.email);
+    // A DraftCreated notification was raised.
+    let n = s.list_notifications(apply_nook_core::notifications::NotificationState::Pending, None).unwrap();
+    assert!(n.iter().any(|n| n.kind == apply_nook_core::notifications::NotificationKind::DraftCreated));
+    let cur = a.get_current_revision(&app.id).unwrap();
+    assert!(cur.current.is_none());
+    assert_eq!(cur.latest.unwrap().revision_id, d.revision_id);
+}

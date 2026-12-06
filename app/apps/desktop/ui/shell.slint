@@ -1,0 +1,222 @@
+// Application shell: sidebar (wide windows) and top bar (narrow windows).
+// 01-navegacao-e-tema.md and 02-padroes-de-design.md "Menu lateral", "Contador do menu".
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Nav, Page } from "nav.slint";
+import { Locale } from "l10n.slint";
+import { Icon, ButtonBase, CountPill, CountPillKind } from "components/lib.slint";
+
+export enum ServiceTone { ok, busy, off, error }
+
+// Shell state written by Rust (app.rs): notification badge and MCP service box.
+export global Shell {
+    in property <int> notification-count;
+    in property <ServiceTone> service-tone: ServiceTone.ok;
+    in property <string> service-title;
+    in property <string> service-detail;
+}
+
+component NavItem inherits ButtonBase {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> active;
+    in property <string> trailing;
+    in property <int> badge;
+    in property <length> item-height: 44px;
+    height: item-height;
+    border-radius: 8px;
+    background: active ? Theme.side-active : self.hovered ? Theme.side-hover : transparent;
+    accessible-label: text;
+    accessible-item-selected: active;          // aria-current="page"
+    accessible-description: active ? @tr("página atual") : "";
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Icon { source: root.icon; tint: root.active || root.hovered ? Theme.side-text : Theme.side-muted; y: (parent.height - self.height) / 2; }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: 14px;
+            font-weight: 500;
+            color: root.active || root.hovered ? Theme.side-text : Theme.side-muted;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.badge > 0: VerticalLayout {
+            alignment: center;
+            CountPill { kind: CountPillKind.sidebar; count: root.badge; sr-suffix: @tr(" pendentes"); }
+        }
+        if root.trailing != "": Text { text: root.trailing; vertical-alignment: center; font-size: 12px; color: root.active || root.hovered ? Theme.side-text : Theme.side-muted; }
+    }
+}
+
+component Logo inherits HorizontalLayout {
+    spacing: 12px;
+    Rectangle {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        background: Theme.side-active;
+        // decorative (aria-hidden): the name next to it identifies the app
+        Image { source: Icons.logo; width: 24px; height: 16px; colorize: Theme.side-text; accessible-role: none; }
+    }
+    Text { text: "Apply Nook"; font-family: Theme.display-font; font-weight: 600; font-size: 18px; letter-spacing: -0.2px; color: Theme.side-text; vertical-alignment: center; }
+}
+
+component ServiceBox inherits Rectangle {
+    border-radius: 10px;
+    background: Theme.side-hover;
+    accessible-role: AccessibleRole.text;
+    accessible-label: Shell.service-title + ". " + Shell.service-detail;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: Shell.service-tone == ServiceTone.ok ? Theme.service-ok
+                    : Shell.service-tone == ServiceTone.busy ? #A9C2FF
+                    : Shell.service-tone == ServiceTone.error ? #FFA3A3 : transparent;
+                border-width: Shell.service-tone == ServiceTone.off ? 1.5px : 0px;
+                border-color: Theme.side-muted;
+            }
+            Text { text: Shell.service-title; font-size: 13px; font-weight: 600; color: Theme.side-text; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+        if Shell.service-detail != "": Text { text: Shell.service-detail; font-size: 12.5px; color: Theme.side-muted; wrap: word-wrap; }
+    }
+}
+
+// Fixed full-height sidebar (248px). Scrolls on its own when the window is shorter than it.
+export component Sidebar inherits Rectangle {
+    width: Theme.sidebar-width;
+    background: Theme.side;
+    accessible-role: groupbox;
+    accessible-label: @tr("Menu principal");
+    fl := Flickable {
+        content-height: max(self.height, lay.preferred-height);
+        lay := VerticalLayout {
+            height: fl.content-height;
+            padding-top: 20px;
+            padding-bottom: 20px;
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 28px;
+            Logo { padding-left: 8px; padding-top: 4px; padding-bottom: 4px; vertical-stretch: 0; }
+            VerticalLayout {
+                spacing: 2px;
+                vertical-stretch: 0;
+                NavItem { icon: Icons.home; text: @tr("Início"); active: Nav.menu-page == Page.home; clicked => { Nav.go(Page.home); } }
+                NavItem { icon: Icons.bell; text: @tr("Notificações"); badge: Shell.notification-count; active: Nav.menu-page == Page.notifications; clicked => { Nav.go(Page.notifications); } }
+                NavItem { icon: Icons.briefcase; text: @tr("Candidaturas"); active: Nav.menu-page == Page.applications; clicked => { Nav.go(Page.applications); } }
+                NavItem { icon: Icons.user; text: @tr("Perfil profissional"); active: Nav.menu-page == Page.profile; clicked => { Nav.go(Page.profile); } }
+                NavItem { icon: Icons.archive; text: @tr("Arquivadas"); active: Nav.menu-page == Page.archived; clicked => { Nav.go(Page.archived); } }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                vertical-stretch: 0;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-bottom: 8px;
+                    Text { text: @tr("FERRAMENTAS"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; color: Theme.side-muted; }
+                }
+                NavItem { icon: Icons.plug; text: @tr("Agente e MCP"); active: Nav.menu-page == Page.agent; clicked => { Nav.go(Page.agent); } }
+            }
+            Rectangle { vertical-stretch: 1; }
+            VerticalLayout {
+                spacing: 14px;
+                vertical-stretch: 0;
+                ServiceBox { }
+                NavItem {
+                    item-height: 40px;
+                    icon: Icons.settings;
+                    text: @tr("Configurações");
+                    trailing: Locale.lang;
+                    active: Nav.menu-page == Page.settings;
+                    clicked => { Nav.go(Page.settings); }
+                }
+            }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.side-border; }
+}
+
+// Compact item for the top bar.
+component TopItem inherits ButtonBase {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> active;
+    in property <int> badge;
+    height: 40px;
+    width: lay.preferred-width;
+    border-radius: 8px;
+    background: active ? Theme.side-active : self.hovered ? Theme.side-hover : transparent;
+    accessible-label: text;
+    accessible-item-selected: active;
+    accessible-description: active ? @tr("página atual") : "";
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Icon { source: root.icon; width: 16px; height: 16px; tint: root.active || root.hovered ? Theme.side-text : Theme.side-muted; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; font-size: 13.5px; font-weight: 500; color: root.active || root.hovered ? Theme.side-text : Theme.side-muted; vertical-alignment: center; }
+        if root.badge > 0: VerticalLayout {
+            alignment: center;
+            CountPill { kind: CountPillKind.sidebar; count: root.badge; sr-suffix: @tr(" pendentes"); }
+        }
+    }
+}
+
+// Narrow windows (< 820px): the menu sits above the content and scrolls with it.
+export component TopBar inherits Rectangle {
+    background: Theme.side;
+    accessible-role: groupbox;
+    accessible-label: @tr("Menu principal");
+    VerticalLayout {
+        padding: 14px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            Logo { }
+            Rectangle { horizontal-stretch: 1; }
+            TopItem {
+                icon: Icons.settings;
+                text: @tr("Configurações") + " · " + Locale.lang;
+                active: Nav.menu-page == Page.settings;
+                clicked => { Nav.go(Page.settings); }
+            }
+        }
+        FlexboxLayout {
+            spacing: 4px;
+            TopItem { icon: Icons.home; text: @tr("Início"); active: Nav.menu-page == Page.home; clicked => { Nav.go(Page.home); } }
+            TopItem { icon: Icons.bell; text: @tr("Notificações"); badge: Shell.notification-count; active: Nav.menu-page == Page.notifications; clicked => { Nav.go(Page.notifications); } }
+            TopItem { icon: Icons.briefcase; text: @tr("Candidaturas"); active: Nav.menu-page == Page.applications; clicked => { Nav.go(Page.applications); } }
+            TopItem { icon: Icons.user; text: @tr("Perfil profissional"); active: Nav.menu-page == Page.profile; clicked => { Nav.go(Page.profile); } }
+            TopItem { icon: Icons.archive; text: @tr("Arquivadas"); active: Nav.menu-page == Page.archived; clicked => { Nav.go(Page.archived); } }
+            TopItem { icon: Icons.plug; text: @tr("Agente e MCP"); active: Nav.menu-page == Page.agent; clicked => { Nav.go(Page.agent); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            padding-left: 4px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: Shell.service-tone == ServiceTone.ok ? Theme.service-ok
+                    : Shell.service-tone == ServiceTone.busy ? #A9C2FF
+                    : Shell.service-tone == ServiceTone.error ? #FFA3A3 : transparent;
+                border-width: Shell.service-tone == ServiceTone.off ? 1.5px : 0px;
+                border-color: Theme.side-muted;
+            }
+            Text { text: Shell.service-title; font-size: 12.5px; font-weight: 600; color: Theme.side-text; }
+            Text { text: Shell.service-detail; font-size: 12.5px; color: Theme.side-muted; overflow: elide; horizontal-stretch: 1; }
+        }
+    }
+}

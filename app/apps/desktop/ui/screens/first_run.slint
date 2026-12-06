@@ -1,0 +1,273 @@
+// Screen: Primeiro uso — docs/planning/interface/03-primeiro-uso.md
+// Full window (the shell hides the sidebar on this page), central card with
+// "Passo X de 3": 1 Boas-vindas, 2 Agente de IA (2a installation, 2b connect a client),
+// 3 Pronto. Logic in src/screens/first_run.rs.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import {
+    Icon, PrimaryButton, SecondaryButton, LinkButton, ButtonBase, ProgressStep, ProgressSteps, OverlayLayer,
+} from "../components/lib.slint";
+import { ClientLogo, ConnectGuide, ResultBox } from "agent_parts.slint";
+
+export global FirstRunState {
+    // 0 Boas-vindas, 1 Agente de IA, 2 Instalação, 3 Conectar um agente, 4 Pronto
+    in-out property <int> step: 0;
+    in property <[ProgressStep]> install-steps;
+    in property <string> install-error;
+    // 2b: chosen client (-1 none) and its guide
+    in property <int> client: -1;
+    in property <string> client-name;
+    in property <bool> guide-desktop;
+    in property <string> guide-step1;
+    in property <string> guide-command;
+    in property <string> guide-config-path;
+    in property <string> guide-step2;
+    in property <int> test-phase;
+    in property <string> test-result;
+    in property <string> guide-error;
+    // 3
+    in property <string> done-title;
+    in property <string> done-text;
+
+    callback start();
+    callback install();
+    callback skip();                 // "Agora não" / "Continuar sem o agente"
+    callback choose-client(int);
+    callback test-connection();
+    callback open-config-folder();
+    callback proceed();              // "Continuar" after the test
+    callback later();                // "Conectar depois"
+    callback finish(bool /* to profile */);
+}
+
+component Bullet inherits HorizontalLayout {
+    in property <string> lead;
+    in property <string> text;
+    spacing: 12px;
+    accessible-role: list-item;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 1px;
+        Icon { source: Icons.check-circle; width: 20px; height: 20px; tint: Theme.link; }
+    }
+    Text { text: root.lead + " " + root.text; font-size: 14.5px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+component FuNote inherits Rectangle {
+    in property <string> text;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon { source: Icons.info; width: 18px; height: 18px; tint: Theme.link; }
+        }
+        Text { text: root.text; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+}
+
+component FuTitle inherits Text {
+    font-family: Theme.display-font;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.4px;
+    color: Theme.text;
+    wrap: word-wrap;
+    accessible-role: AccessibleRole.text;
+}
+
+component FuText inherits Text {
+    font-size: 15px;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+// Client option of step 2b (pressed state = chosen).
+component ClientOption inherits ButtonBase {
+    in property <string> name;
+    in property <string> initials;
+    in property <bool> chosen;
+    min-height: 96px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: chosen ? Theme.link : Theme.border-strong;
+    background: chosen ? Theme.info-bg : self.hovered ? Theme.hover : transparent;
+    accessible-label: name;
+    accessible-checked: chosen;
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding: 12px;
+        HorizontalLayout { alignment: center; ClientLogo { initials: root.initials; } }
+        Text { text: root.name; font-size: 14px; font-weight: 600; color: Theme.text; horizontal-alignment: center; }
+    }
+}
+
+component StepIndicator inherits HorizontalLayout {
+    in property <int> index;   // 0..2
+    spacing: 8px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: @tr("Passo {} de 3", root.index + 1);
+    for i in 3: Rectangle {
+        width: 28px;
+        height: 4px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 2px;
+        background: i <= root.index ? Theme.link : Theme.border-strong;
+    }
+    Text { text: @tr("Passo {} de 3", root.index + 1); font-size: 12.5px; color: Theme.muted; vertical-alignment: center; }
+}
+
+export component FirstRunScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <int> index: FirstRunState.step == 0 ? 0 : FirstRunState.step == 4 ? 2 : 1;
+    property <length> card-w: min(640px, root.avail);
+    property <length> pad-x: root.card-w < 520px ? 22px : 40px;
+    padding-top: 8px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.card-w;
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding-left: root.pad-x;
+                padding-right: root.pad-x;
+                padding-top: 36px;
+                padding-bottom: 36px;
+                spacing: 22px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 9px;
+                        background: Theme.side-active;
+                        Image { source: Icons.logo; width: 24px; height: 16px; colorize: Theme.side-text; accessible-role: none; }
+                    }
+                    Text { text: "Apply Nook"; font-family: Theme.display-font; font-weight: 600; font-size: 18px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                    StepIndicator { index: root.index; }
+                }
+
+                // 1. Boas-vindas
+                if FirstRunState.step == 0: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: @tr("Boas-vindas ao Apply Nook"); }
+                    FuText { text: @tr("Organize suas candidaturas e prepare um currículo para cada vaga, sempre com fatos do seu perfil. Tudo fica neste computador."); }
+                    VerticalLayout {
+                        spacing: 12px;
+                        Bullet { lead: @tr("Candidaturas em um lugar só:"); text: @tr("a vaga, as etapas, os envios e as próximas ações."); }
+                        Bullet { lead: @tr("Currículos fiéis ao perfil:"); text: @tr("você escolhe o que entra, ajusta o texto e aprova cada versão."); }
+                        Bullet { lead: @tr("PDF conferido:"); text: @tr("o app verifica se o texto é legível e o que cobre da vaga antes de você baixar."); }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        PrimaryButton { text: @tr("Começar"); clicked => { FirstRunState.start(); } }
+                    }
+                }
+
+                // 2. Agente de IA
+                if FirstRunState.step == 1: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: @tr("Quer usar um agente de IA?"); }
+                    FuText { text: @tr("Com o serviço MCP, um agente como o Claude ou o Codex cadastra vagas, monta rascunhos e pede PDFs por você. A aprovação das versões e o download continuam aqui, com você."); }
+                    FuNote { text: @tr("O que o agente puder ler vai para o cliente de IA, que pode processar o conteúdo fora deste computador. Dados de contato, notas privadas, o PDF completo e as pastas onde você salva nunca passam pelo MCP. Você escolhe as permissões de cada agente."); }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        PrimaryButton { text: @tr("Instalar serviço MCP"); clicked => { FirstRunState.install(); } }
+                        SecondaryButton { text: @tr("Agora não"); clicked => { FirstRunState.skip(); } }
+                    }
+                    Text { text: @tr("A instalação leva um clique e não usa terminal. Dá para instalar depois em Agente e MCP."); font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                }
+
+                // 2a. Instalação
+                if FirstRunState.step == 2: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: @tr("Instalando o serviço MCP"); }
+                    ProgressSteps { steps: FirstRunState.install-steps; accessible-role: list; accessible-label: @tr("Etapas da instalação"); }
+                    if FirstRunState.install-error != "": ResultBox { text: FirstRunState.install-error; danger: true; }
+                    if FirstRunState.install-error != "": HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        PrimaryButton { text: @tr("Tentar de novo"); clicked => { FirstRunState.install(); } }
+                        SecondaryButton { text: @tr("Continuar sem o agente"); clicked => { FirstRunState.skip(); } }
+                    }
+                    if FirstRunState.install-error == "": Text { text: @tr("Isso leva alguns segundos."); font-size: 13px; color: Theme.muted; }
+                }
+
+                // 2b. Conectar um agente
+                if FirstRunState.step == 3: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: @tr("Qual agente você usa?"); }
+                    FuText { text: @tr("O serviço está instalado e ativo. Escolha o cliente para ver como conectar. Os outros podem ser conectados depois."); font-size: 14.5px; }
+                    if root.card-w >= 520px: HorizontalLayout {
+                        spacing: 10px;
+                        accessible-role: groupbox;
+                        accessible-label: @tr("Cliente de IA");
+                        ClientOption { name: "Claude Desktop"; initials: "CD"; chosen: FirstRunState.client == 0; clicked => { FirstRunState.choose-client(0); } }
+                        ClientOption { name: "Claude Code"; initials: "CC"; chosen: FirstRunState.client == 1; clicked => { FirstRunState.choose-client(1); } }
+                        ClientOption { name: "Codex"; initials: "CX"; chosen: FirstRunState.client == 2; clicked => { FirstRunState.choose-client(2); } }
+                    }
+                    if root.card-w < 520px: VerticalLayout {
+                        spacing: 10px;
+                        accessible-role: groupbox;
+                        accessible-label: @tr("Cliente de IA");
+                        ClientOption { name: "Claude Desktop"; initials: "CD"; chosen: FirstRunState.client == 0; clicked => { FirstRunState.choose-client(0); } }
+                        ClientOption { name: "Claude Code"; initials: "CC"; chosen: FirstRunState.client == 1; clicked => { FirstRunState.choose-client(1); } }
+                        ClientOption { name: "Codex"; initials: "CX"; chosen: FirstRunState.client == 2; clicked => { FirstRunState.choose-client(2); } }
+                    }
+                    if FirstRunState.client >= 0: ConnectGuide {
+                        is-desktop: FirstRunState.guide-desktop;
+                        step1: FirstRunState.guide-step1;
+                        command: FirstRunState.guide-command;
+                        config-path: FirstRunState.guide-config-path;
+                        step2: FirstRunState.guide-step2;
+                        step3: @tr("Teste a conexão. Ela começa sem permissões: você escolhe o que o agente pode acessar.");
+                        test-phase: FirstRunState.test-phase;
+                        result: FirstRunState.test-result;
+                        error: FirstRunState.guide-error;
+                        primary-test: false;
+                        test => { FirstRunState.test-connection(); }
+                        open-folder => { FirstRunState.open-config-folder(); }
+                    }
+                    if FirstRunState.client < 0 && FirstRunState.guide-error != "": ResultBox { text: FirstRunState.guide-error; danger: true; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        PrimaryButton { text: @tr("Continuar"); enabled: FirstRunState.test-phase == 2; clicked => { FirstRunState.proceed(); } }
+                        LinkButton { text: @tr("Conectar depois"); button-height: 44px; clicked => { FirstRunState.later(); } }
+                    }
+                }
+
+                // 3. Pronto
+                if FirstRunState.step == 4: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: FirstRunState.done-title; }
+                    FuText { text: FirstRunState.done-text; }
+                    FuNote { text: @tr("O próximo passo é o seu perfil profissional: experiências, projetos e competências. É dele que saem todos os currículos."); }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        PrimaryButton { text: @tr("Preencher o perfil"); clicked => { FirstRunState.finish(true); } }
+                        SecondaryButton { text: @tr("Ir para o Início"); clicked => { FirstRunState.finish(false); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FirstRunOverlays inherits OverlayLayer { }

@@ -1,0 +1,104 @@
+// Table helpers — 02-padroes-de-design.md "Tabela de candidaturas".
+// Column widths are computed by the screen from `avail` (never from the table's own width):
+//     property <length> tw: max(1000px, avail);
+//     TableBox { table-width: tw; TableHeader { HeaderCell { width: c0; ... } } for r in rows: TableRow { ... } }
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Icon, ButtonBase } from "base.slint";
+import { Card } from "layout.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Card with its own horizontal scroll when `table-width` exceeds the visible width.
+export component TableBox inherits Card {
+    in property <length> table-width: 1000px;
+    clip: true;
+    property <bool> scrolls: root.table-width > root.width + 1px;
+    height: body.preferred-height + (scrolls ? 14px : 0px) + 2px;
+    sv := ScrollView {
+        x: 1px;
+        y: 1px;
+        width: root.width - 2px;
+        height: root.height - 2px;
+        content-width: root.table-width - 2px;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: root.table-width - 2px;
+            @children
+        }
+    }
+}
+
+// Header row: --surface2, uppercase 12px muted labels (pass upper-case text in @tr).
+export component TableHeader inherits Rectangle {
+    in property <length> spacing: 20px;
+    background: Theme.surface2;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: root.spacing;
+        min-height: 42px;
+        @children
+    }
+}
+
+// Header cell; sortable ones are buttons showing the direction with a chevron.
+export component HeaderCell inherits ButtonBase {
+    in property <string> text;
+    in property <bool> sortable: true;
+    in property <bool> sorted;
+    in property <bool> descending;
+    in property <bool> align-right;
+    enabled: true;
+    cursor: sortable ? MouseCursor.pointer : MouseCursor.default;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-description: sorted ? (descending ? @tr("ordem decrescente") : @tr("ordem crescente")) : "";
+    HorizontalLayout {
+        alignment: root.align-right ? end : start;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            color: root.sorted ? Theme.text : Theme.muted;
+            vertical-alignment: center;
+        }
+        if root.sorted: Icon {
+            source: root.descending ? Icons.chevron-down : Icons.chevron-up;
+            width: 14px;
+            height: 14px;
+            tint: Theme.link;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+}
+
+// Body row: 1px --border on top, --hover on hover, clickable (Enter/Space too).
+// Children are the cells, laid out horizontally with 20px gaps.
+export component TableRow inherits ButtonBase {
+    in property <length> spacing: 20px;
+    in property <length> pad-y: 14px;
+    in property <string> label;  // accessible name (e.g. role + company)
+    background: self.hovered ? Theme.hover : transparent;
+    accessible-label: label;
+    Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: root.pad-y;
+        padding-bottom: root.pad-y;
+        spacing: root.spacing;
+        @children
+    }
+}
+
+// Empty state inside a table ("Nenhuma candidatura corresponde a este filtro.").
+export component TableEmpty inherits Rectangle {
+    in property <string> text;
+    height: 110px;
+    Rectangle { y: 0; height: 1px; background: Theme.border; }
+    Text { text: root.text; font-size: 14px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; width: parent.width - 40px; }
+}

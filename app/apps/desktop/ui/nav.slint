@@ -1,0 +1,63 @@
+// Navigation contract between the screens and Rust (src/nav.rs).
+//
+// Screens never assign Nav.page directly: they call `Nav.go(Page.x)` or
+// `Nav.navigate(Page.x, params)`. Rust updates `page`/`params`, pushes the back stack and
+// runs the target screen's `refresh()` before it is shown.
+
+export enum Page {
+    first-run,
+    home,
+    notifications,
+    applications,
+    detail,
+    profile,
+    builder,
+    review,
+    analysis,
+    archived,
+    agent,
+    settings,
+    // Developer-only component catalogue (`--screenshot components`); not in the menu.
+    catalog,
+}
+
+export struct NavParams {
+    application-id: string,
+    revision-id: string,
+    generation-id: string,
+    // Applications list: next-action filter (0 Qualquer, 1 Vencidas, 2 Hoje, 3 Próximos 7 dias, 4 Envios a documentar)
+    focus: int,
+    // Settings: 0 Geral, 1 Backup e restauração. Other screens may reuse it for their own tabs.
+    tab: int,
+    // Detail opened from Arquivadas: the menu highlights "Arquivadas" instead of "Candidaturas".
+    from-archived: bool,
+}
+
+export global Nav {
+    in-out property <Page> page: Page.home;
+    in-out property <NavParams> params;
+    in-out property <bool> can-go-back: false;
+
+    // Handled in Rust (nav.rs): set page + params, push history, refresh the target screen.
+    callback navigate(Page, NavParams);
+    // Handled in Rust: pop the history (no-op when empty).
+    callback back();
+
+    // Navigate without parameters.
+    public function go(p: Page) {
+        self.navigate(p, { application-id: "", revision-id: "", generation-id: "", focus: 0, tab: 0, from-archived: false });
+    }
+    // Open an application's detail.
+    public function open-application(id: string, from-archived: bool) {
+        self.navigate(Page.detail, { application-id: id, revision-id: "", generation-id: "", focus: 0, tab: 0, from-archived: from-archived });
+    }
+    // Open the list with a next-action filter preset.
+    public function open-list(focus: int) {
+        self.navigate(Page.applications, { application-id: "", revision-id: "", generation-id: "", focus: focus, tab: 0, from-archived: false });
+    }
+
+    // Which sidebar item is highlighted for the current page.
+    out property <Page> menu-page: (page == Page.detail && params.from-archived) ? Page.archived
+        : (page == Page.detail || page == Page.builder || page == Page.review || page == Page.analysis) ? Page.applications
+        : page;
+}

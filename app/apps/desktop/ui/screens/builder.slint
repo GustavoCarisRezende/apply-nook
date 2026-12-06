@@ -1,0 +1,759 @@
+// Screen: Montagem de currículo — docs/planning/interface/10-montagem-de-curriculo.md
+// Canvas: Montagem.dc.html. State in builder/state.slint, logic in src/screens/builder.rs.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import {
+    Icon, ButtonBase, FocusRing, PrimaryButton, SecondaryButton, LinkButton, IconButton, Card, Panel,
+    Select, SearchField, TextArea, SectionTabs, SelectableTag, SelectableTagKind, Badge, BadgeTone,
+    Notice, OverlayLayer, Dialog, HelpButton, HelpTone, Overline, MutedText
+} from "../components/lib.slint";
+import {
+    BuilderState, BuilderContact, BuilderItem, BuilderSection, BuilderChip, BuilderReq,
+    PreviewEntry, PreviewSection
+} from "builder/state.slint";
+
+export { BuilderState, BuilderContact, BuilderItem, BuilderSection, BuilderChip, BuilderReq, PreviewEntry, PreviewSection }
+
+// "Candidaturas / cargo / atual" trail (also used by the review screen).
+export component Breadcrumb inherits HorizontalLayout {
+    in property <string> role;
+    in property <string> application-id;
+    in property <string> current;
+    spacing: 4px;
+    alignment: start;
+    accessible-role: groupbox;
+    accessible-label: @tr("Trilha");
+    LinkButton { text: @tr("Candidaturas"); font-size: 13.5px; pad: 4px; clicked => { Nav.go(Page.applications); } }
+    Text { text: "/"; font-size: 13.5px; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
+    LinkButton { text: root.role; font-size: 13.5px; pad: 4px; clicked => { Nav.open-application(root.application-id, false); } }
+    Text { text: "/"; font-size: 13.5px; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
+    Text { text: root.current; font-size: 13.5px; color: Theme.muted; vertical-alignment: center; overflow: elide; }
+}
+
+// 20px checkbox square (drawn inside a larger click area).
+export component CheckSquare inherits Rectangle {
+    in property <bool> checked;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border-width: checked ? 0px : 1.5px;
+    border-color: Theme.border-strong;
+    background: checked ? Theme.primary : Theme.input;
+    if root.checked: Icon { source: Icons.check; width: 14px; height: 14px; tint: Theme.on-primary; }
+}
+
+// Light information strip used for language/description warnings ("mt-warn").
+component WarnBox inherits Rectangle {
+    in property <image> icon: Icons.info;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.banner-border;
+    background: Theme.info-bg;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon { source: root.icon; tint: Theme.link; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            @children
+        }
+    }
+}
+
+// Label + value block of the "Base do currículo" panel.
+component SetBlock inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <string> sub;
+    spacing: 6px;
+    alignment: start;
+    Text { text: root.label; font-size: 12.5px; font-weight: 500; color: Theme.muted; }
+    Text { text: root.value; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+    if root.sub != "": Text { text: root.sub; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    @children
+}
+
+// Section header: title, "N selecionados" and the section move buttons.
+component SectionHead inherits HorizontalLayout {
+    in property <BuilderSection> sec;
+    spacing: 12px;
+    Text { text: root.sec.title; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+    Text { text: root.sec.count-text; font-size: 13px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+    IconButton {
+        icon: Icons.arrow-up;
+        enabled: !root.sec.first;
+        label: @tr("Mover a seção {} para cima", root.sec.title);
+        clicked => { BuilderState.move-section(root.sec.kind, -1); }
+    }
+    IconButton {
+        icon: Icons.arrow-down;
+        enabled: !root.sec.last;
+        label: @tr("Mover a seção {} para baixo", root.sec.title);
+        clicked => { BuilderState.move-section(root.sec.kind, 1); }
+    }
+}
+
+// "Item selecionável": checkbox area covering the text, controls on the right, suggestion
+// reason, "Ignorar sugestão" and the inline text editor.
+component ItemRow inherits Rectangle {
+    in property <BuilderItem> it;
+    property <bool> open: BuilderState.open-id == it.id && BuilderState.open-kind == it.kind;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: it.selected ? Theme.border-strong : Theme.border;
+    background: it.selected ? Theme.surface2 : transparent;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        padding-left: 6px;
+        padding-right: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 12px;
+            pick := ButtonBase {
+                horizontal-stretch: 1;
+                border-radius: 8px;
+                background: self.hovered ? Theme.hover : transparent;
+                accessible-role: checkbox;
+                accessible-checked: root.it.selected;
+                accessible-label: root.it.title;
+                accessible-description: root.it.meta;
+                clicked => { BuilderState.toggle-item(root.it.kind, root.it.id); }
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-top: 1px;
+                        CheckSquare { checked: root.it.selected; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        Text { text: root.it.title; font-size: 14.5px; font-weight: root.it.selected ? 600 : 500; color: Theme.text; wrap: word-wrap; }
+                        if root.it.meta != "": Text { text: root.it.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                        if root.it.why != "": HorizontalLayout {
+                            spacing: 6px;
+                            padding-top: 4px;
+                            VerticalLayout {
+                                alignment: start;
+                                padding-top: 2px;
+                                Icon { source: Icons.sparkle; width: 15px; height: 15px; tint: Theme.link; }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: @tr("Sugerido: {}", root.it.why);
+                                font-size: 13px;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                padding-top: 4px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    if root.it.adjusted: VerticalLayout {
+                        alignment: center;
+                        Badge { text: @tr("Texto ajustado"); }
+                    }
+                    if root.it.can-edit: IconButton {
+                        icon: Icons.edit;
+                        label: @tr("Ajustar o texto de {}", root.it.title);
+                        accessible-expandable: true;
+                        accessible-expanded: root.open;
+                        clicked => { BuilderState.toggle-open(root.it.kind, root.it.id); }
+                    }
+                    IconButton {
+                        icon: Icons.arrow-up;
+                        enabled: !root.it.first;
+                        label: @tr("Mover {} para cima", root.it.title);
+                        clicked => { BuilderState.move-item(root.it.kind, root.it.id, -1); }
+                    }
+                    IconButton {
+                        icon: Icons.arrow-down;
+                        enabled: !root.it.last;
+                        label: @tr("Mover {} para baixo", root.it.title);
+                        clicked => { BuilderState.move-item(root.it.kind, root.it.id, 1); }
+                    }
+                }
+            }
+        }
+        if root.it.can-ignore: HorizontalLayout {
+            padding-left: 34px;
+            alignment: start;
+            LinkButton {
+                text: @tr("Ignorar sugestão");
+                accessible-label: @tr("Ignorar a sugestão de {}", root.it.title);
+                clicked => { BuilderState.ignore-suggestion(root.it.kind, root.it.id); }
+            }
+        }
+        if root.open: HorizontalLayout {
+            padding-left: 40px;
+            padding-right: 0px;
+            padding-bottom: 6px;
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: Theme.surface;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: start;
+                            padding-top: 1px;
+                            Icon { source: Icons.lock; width: 15px; height: 15px; tint: Theme.muted; }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.it.kind == 0
+                                ? @tr("Cargo, empresa e período vêm do perfil e não mudam aqui. Mantenha os fatos e os resultados ao reescrever.")
+                                : @tr("Nome, contexto e ano vêm do perfil e não mudam aqui. Mantenha os fatos e os resultados ao reescrever.");
+                            font-size: 13px;
+                            color: Theme.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    TextArea {
+                        label: root.it.kind == 0 ? @tr("Atividades e realizações neste currículo") : @tr("Descrição e contribuição neste currículo");
+                        hint: root.it.kind == 0 ? @tr("Um item por linha. Ajustar o texto aqui não altera o perfil.") : @tr("Ajustar o texto aqui não altera o perfil.");
+                        min-lines: 5;
+                        autofocus: true;
+                        text <=> BuilderState.edit-text;
+                        edited(t) => { BuilderState.text-edited(t); }
+                    }
+                    if root.it.adjusted: HorizontalLayout {
+                        alignment: start;
+                        LinkButton { text: @tr("Restaurar o texto do perfil"); pad: 0px; clicked => { BuilderState.restore-text(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// "Contato": always on top; name and headline always enter.
+component ContactPanel inherits Panel {
+    in property <bool> two-cols;
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Contato"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Text { text: @tr("Sempre no topo"); font-size: 13px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon { source: Icons.lock; width: 15px; height: 15px; tint: Theme.muted; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: @tr("Nome e título profissional sempre entram: {}, {}", BuilderState.contact-name, BuilderState.contact-headline);
+            font-size: 13px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+    }
+    // Two columns of contact options (one under ~700px).
+    GridLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 4px;
+        for c[i] in BuilderState.contact: ButtonBase {
+            row: root.two-cols ? floor(i / 2) : i;
+            col: root.two-cols ? mod(i, 2) : 0;
+            enabled: c.enabled;
+            disabled-opacity: 1;
+            border-radius: 8px;
+            background: self.hovered ? Theme.hover : transparent;
+            accessible-role: checkbox;
+            accessible-checked: c.checked;
+            accessible-label: c.label;
+            accessible-description: c.value;
+            clicked => { BuilderState.toggle-contact(c.key); }
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 1px;
+                    CheckSquare { checked: c.checked; opacity: c.enabled ? 1 : 0.45; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    Text { text: c.label; font-size: 14px; font-weight: 500; color: Theme.text; opacity: c.enabled ? 1 : 0.6; }
+                    Text { text: c.value; font-size: 13px; color: Theme.muted; font-italic: !c.enabled; overflow: elide; }
+                }
+            }
+        }
+    }
+}
+
+// "Competências": search with ping-pong, help button, selectable tags.
+component SkillsBody inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        search := SearchField {
+            width: min(420px, root.width - 42px);
+            label: @tr("Buscar competência");
+            placeholder: @tr("Buscar competência ou outro nome");
+            text <=> BuilderState.skill-query;
+            edited(t) => { BuilderState.skill-query-edited(t); }
+            cleared => { BuilderState.skill-query-edited(""); }
+            accepted => {
+                if BuilderState.skill-enter() {
+                    search.clear();
+                    search.focus();
+                }
+            }
+        }
+        if BuilderState.job-highlight: VerticalLayout {
+            alignment: start;
+            padding-top: 6px;
+            HelpButton {
+                tone: HelpTone.job;
+                label: @tr("O que significa o destaque");
+                tip: @tr("As competências em destaque, com o ícone de alvo, são as citadas na descrição da vaga que ainda não estão no currículo. Ao marcar uma delas, o destaque sai.");
+            }
+        }
+    }
+    Text { text: BuilderState.skill-helper; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+    if BuilderState.skill-no-match != "": HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        Text { text: BuilderState.skill-no-match; font-size: 13.5px; font-italic: true; color: Theme.muted; vertical-alignment: center; wrap: word-wrap; }
+        LinkButton { text: @tr("Cadastrar no perfil"); clicked => { Nav.go(Page.profile); } }
+    }
+    FlexboxLayout {
+        spacing: 8px;
+        accessible-role: groupbox;
+        accessible-label: @tr("Competências do currículo");
+        for ch in BuilderState.chips: SelectableTag {
+            text: ch.name;
+            selected: ch.selected;
+            kind: ch.job ? SelectableTagKind.job : SelectableTagKind.normal;
+            clicked => {
+                BuilderState.toggle-skill(ch.id);
+                if BuilderState.skill-query != "" {
+                    search.clear();
+                    search.focus();
+                }
+            }
+        }
+    }
+    if BuilderState.job-highlight: Text {
+        text: @tr("As competências citadas na vaga aparecem primeiro, em destaque, até serem marcadas. No currículo, elas seguem esta mesma ordem.");
+        font-size: 12.5px;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+}
+
+// One resume section panel (list of items or the skills tags).
+component SectionPanel inherits Panel {
+    in property <BuilderSection> sec;
+    spacing: 14px;
+    SectionHead { sec: root.sec; }
+    if root.sec.kind == 2: SkillsBody { }
+    if root.sec.kind != 2: VerticalLayout {
+        spacing: 8px;
+        for it in root.sec.items: ItemRow { it: it; }
+        if root.sec.items.length == 0: Text {
+            text: @tr("Nada cadastrado no perfil para esta seção.");
+            font-size: 13.5px;
+            font-italic: true;
+            color: Theme.muted;
+        }
+    }
+}
+
+// Main column: contact + sections in the chosen order.
+component MainColumn inherits VerticalLayout {
+    in property <length> col-width;
+    spacing: 20px;
+    ContactPanel { two-cols: root.col-width >= 700px; }
+    for sec in BuilderState.sections: SectionPanel { sec: sec; }
+}
+
+// Status icon of a requirement (only "Na seleção" uses the accent colour).
+component ReqIcon inherits Icon {
+    in property <int> status;
+    width: 20px;
+    height: 20px;
+    source: status == 0 ? Icons.check-circle : status == 1 ? Icons.half-circle : status == 2 ? Icons.empty-circle
+        : status == 3 ? Icons.dashed-circle : Icons.question-circle;
+    tint: status == 0 ? Theme.link : Theme.muted;
+}
+
+component ReqRow inherits VerticalLayout {
+    in property <BuilderReq> r;
+    in property <bool> first;
+    spacing: 0px;
+    if !root.first: Rectangle { height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-top: root.first ? 4px : 14px;
+        padding-bottom: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            ReqIcon { status: root.r.status; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: root.r.kind; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+            Text { text: "“" + root.r.quote + "”"; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+            Text {
+                text: root.r.status-text;
+                font-size: 13px;
+                font-weight: 600;
+                color: root.r.status == 0 ? Theme.link : root.r.status >= 3 ? Theme.muted : Theme.text;
+            }
+            if root.r.detail != "": Text {
+                text: root.r.detail;
+                font-size: 13px;
+                font-italic: root.r.status == 3;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            if root.r.can-fix: HorizontalLayout {
+                alignment: start;
+                padding-top: 4px;
+                SecondaryButton {
+                    text: @tr("Incluir na seleção");
+                    button-height: 36px;
+                    accessible-label: root.r.fix-label;
+                    clicked => { BuilderState.fix-requirement(root.r.index); }
+                }
+            }
+            if root.r.notif: HorizontalLayout {
+                alignment: start;
+                LinkButton { text: @tr("Ver sugestão nas notificações"); pad: 0px; font-size: 13px; clicked => { Nav.go(Page.notifications); } }
+            }
+        }
+    }
+}
+
+// The white "folha" of the preview (same in both themes: it represents the document).
+component PreviewSheet inherits Rectangle {
+    background: #FFFFFF;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #0000002e;
+    VerticalLayout {
+        padding-left: 26px;
+        padding-right: 26px;
+        padding-top: 28px;
+        padding-bottom: 28px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 3px;
+            Text { text: BuilderState.preview-name; font-size: 19px; font-weight: 700; color: #16181D; wrap: word-wrap; }
+            if BuilderState.preview-headline != "": Text { text: BuilderState.preview-headline; font-size: 12.5px; color: #3B4252; wrap: word-wrap; }
+            if BuilderState.preview-contact != "": Text { text: BuilderState.preview-contact; font-size: 11.5px; color: #3B4252; wrap: word-wrap; }
+        }
+        for ps in BuilderState.preview: VerticalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: ps.title; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; color: #16181D; }
+                Rectangle { height: 1px; background: #D5D9E0; }
+            }
+            for pe in ps.entries: VerticalLayout {
+                spacing: 2px;
+                if pe.title != "": Text { text: pe.title; font-size: 12.5px; font-weight: 600; color: #16181D; wrap: word-wrap; }
+                if pe.sub != "": Text { text: pe.sub; font-size: 11.5px; color: #4A5263; wrap: word-wrap; }
+                if pe.text != "": Text { text: pe.text; font-size: 12px; color: #16181D; wrap: word-wrap; }
+                if pe.bullets.length > 0: VerticalLayout {
+                    padding-top: 4px;
+                    spacing: 2px;
+                    for b in pe.bullets: HorizontalLayout {
+                        spacing: 6px;
+                        padding-left: 4px;
+                        Text { text: "•"; font-size: 12px; color: #16181D; vertical-alignment: top; }
+                        Text { text: b; font-size: 12px; color: #16181D; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+        if BuilderState.preview.length == 0: Text { text: @tr("Nenhum item selecionado ainda."); font-size: 12px; font-italic: true; color: #4A5263; }
+    }
+}
+
+// Side column: "Requisitos da vaga" and "Prévia".
+component SideColumn inherits Card {
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 16px;
+        padding-bottom: 22px;
+        spacing: 14px;
+        accessible-role: groupbox;
+        accessible-label: @tr("Apoio à montagem");
+        SectionTabs {
+            label: @tr("Painel de apoio");
+            items: [
+                { text: @tr("Requisitos da vaga"), hide-count: true },
+                { text: @tr("Prévia"), hide-count: true },
+            ];
+            current-index <=> BuilderState.side-tab;
+        }
+        if BuilderState.side-tab == 0: VerticalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                spacing: 4px;
+                padding-top: BuilderState.req-available ? 0px : 8px;
+                Text { text: BuilderState.req-title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                Text { text: BuilderState.req-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            }
+            if BuilderState.req-available: VerticalLayout {
+                for r[i] in BuilderState.reqs: ReqRow { r: r; first: i == 0; }
+            }
+        }
+        if BuilderState.side-tab == 1: VerticalLayout {
+            spacing: 12px;
+            Text {
+                text: @tr("Ordem e conteúdo como vão para o rascunho. O visual final é definido na geração do PDF, em uma coluna.");
+                font-size: 13px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            PreviewSheet { }
+        }
+    }
+}
+
+component BasePanel inherits Panel {
+    in property <bool> wide;
+    spacing: 14px;
+    GridLayout {
+        spacing-horizontal: 24px;
+        spacing-vertical: 16px;
+        Select {
+            row: 0;
+            col: 0;
+            label: @tr("Idioma do currículo");
+            options: [@tr("Português (Brasil)"), @tr("Inglês (EUA)")];
+            current-index <=> BuilderState.lang-index;
+            selected(i) => { BuilderState.lang-changed(i); }
+        }
+        SetBlock {
+            row: root.wide ? 0 : 1;
+            col: root.wide ? 1 : 0;
+            label: @tr("Descrição usada");
+            value: BuilderState.desc-value;
+            sub: BuilderState.desc-sub;
+        }
+        SetBlock {
+            row: root.wide ? 0 : 2;
+            col: root.wide ? 2 : 0;
+            label: @tr("Dados");
+            value: @tr("Perfil profissional atual");
+            HorizontalLayout {
+                alignment: start;
+                LinkButton { text: @tr("Atualizar o perfil antes de continuar"); pad: 0px; font-size: 13px; button-height: 28px; clicked => { Nav.go(Page.profile); } }
+            }
+        }
+    }
+    if BuilderState.lang-notice != "": WarnBox {
+        Text { text: BuilderState.lang-notice; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+    }
+    if BuilderState.desc-state == 1: WarnBox {
+        Text {
+            text: @tr("A candidatura não tem a descrição da vaga.");
+            font-size: 13.5px;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("Você pode montar e salvar o currículo, e o PDF terá a legibilidade verificada. A comparação com a vaga e as sugestões ficam indisponíveis até a descrição ser cadastrada.");
+            font-size: 13.5px;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text { text: @tr("Falta: o texto do anúncio com os requisitos e as competências pedidas."); font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton { text: @tr("Colar a descrição no detalhe da candidatura"); pad: 0px; clicked => { Nav.open-application(BuilderState.application-id, false); } }
+        }
+    }
+    if BuilderState.desc-state == 2: WarnBox {
+        Text { text: @tr("Não foi possível confirmar o idioma da vaga."); font-size: 13.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        Text {
+            text: @tr("O texto do anúncio é curto ou mistura português e inglês. Confirme o idioma para liberar a comparação com o currículo. A legibilidade do PDF continua sendo verificada.");
+            font-size: 13.5px;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            accessible-role: groupbox;
+            accessible-label: @tr("Idioma da vaga");
+            SecondaryButton { text: @tr("A vaga está em português"); clicked => { BuilderState.confirm-job-lang(0); } }
+            SecondaryButton { text: @tr("A vaga está em inglês"); clicked => { BuilderState.confirm-job-lang(1); } }
+        }
+    }
+}
+
+// Pilot suggestions box.
+component SuggestionsBox inherits Rectangle {
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.banner-border;
+    background: Theme.banner-bg;
+    accessible-role: AccessibleRole.text;
+    accessible-label: BuilderState.sugg-title + ". " + BuilderState.sugg-text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.sparkle; width: 20px; height: 20px; tint: Theme.link; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: BuilderState.sugg-title; font-size: 14.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: BuilderState.sugg-text; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        if BuilderState.sugg-pending: VerticalLayout {
+            alignment: center;
+            PrimaryButton { text: @tr("Incluir sugestões"); button-height: 40px; clicked => { BuilderState.include-suggestions(); } }
+        }
+    }
+}
+
+export component BuilderScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> two-cols: avail >= 980px;
+    property <length> side-w: (avail - 20px) * 3 / 8;
+    property <length> main-w: two-cols ? avail - 20px - side-w : avail;
+    property <bool> narrow-header: avail < 760px;
+    spacing: Theme.gap-blocks;
+
+    if !BuilderState.ready: Card {
+        height: 120px;
+        Text { text: BuilderState.load-error; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+    }
+    if BuilderState.ready: Breadcrumb {
+        role: BuilderState.role;
+        application-id: BuilderState.application-id;
+        current: BuilderState.is-new ? @tr("Nova versão do currículo") : @tr("Versão {} do currículo", BuilderState.number);
+    }
+    if BuilderState.ready: GridLayout {
+        spacing-horizontal: 20px;
+        spacing-vertical: 16px;
+        VerticalLayout {
+            row: 0;
+            col: 0;
+            spacing: 8px;
+            horizontal-stretch: 1;
+            Text {
+                text: BuilderState.is-new ? @tr("Nova versão do currículo") : @tr("Versão {} do currículo", BuilderState.number);
+                font-family: Theme.display-font;
+                font-size: 30px;
+                font-weight: 600;
+                letter-spacing: -0.4px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: BuilderState.is-new
+                    ? @tr("Para {} · {}. Esta será a versão {}. Escolha o que entra, ajuste a ordem e o texto e salve o rascunho para revisão.", BuilderState.company, BuilderState.role, BuilderState.number)
+                    : @tr("Para {} · {}. Você está editando o rascunho da versão {}. Salvar uma mudança pede uma nova aprovação.", BuilderState.company, BuilderState.role, BuilderState.number);
+                font-size: 14px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            row: root.narrow-header ? 1 : 0;
+            col: root.narrow-header ? 0 : 1;
+            spacing: 8px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: root.narrow-header ? start : end;
+                SecondaryButton { text: @tr("Cancelar"); button-height: 44px; clicked => { BuilderState.cancel(); } }
+                PrimaryButton { text: @tr("Salvar rascunho"); clicked => { BuilderState.save(); } }
+            }
+            if BuilderState.save-error != "": Text {
+                text: BuilderState.save-error;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: Theme.danger;
+                horizontal-alignment: root.narrow-header ? left : right;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+        }
+    }
+    if BuilderState.ready: BasePanel { wide: root.avail >= 900px; }
+    if BuilderState.ready && BuilderState.sugg-visible: SuggestionsBox { }
+    if BuilderState.ready && root.two-cols: HorizontalLayout {
+        spacing: 20px;
+        alignment: start;
+        MainColumn { width: root.main-w; col-width: root.main-w; }
+        VerticalLayout {
+            width: root.side-w;
+            alignment: start;
+            SideColumn { }
+        }
+    }
+    if BuilderState.ready && !root.two-cols: VerticalLayout {
+        spacing: 20px;
+        MainColumn { col-width: root.avail; }
+        SideColumn { }
+    }
+}
+
+// Saved dialog and the "unsaved changes" confirmation.
+export component BuilderOverlays inherits OverlayLayer {
+    if BuilderState.saved-open: Dialog {
+        title: BuilderState.saved-title;
+        text: BuilderState.saved-text;
+        icon: Icons.check-circle;
+        secondary-text: @tr("Continuar editando");
+        primary-text: @tr("Ir para a revisão");
+        secondary => { BuilderState.saved-open = false; }
+        primary => { BuilderState.saved-open = false; BuilderState.go-review(); }
+    }
+    if BuilderState.confirm-cancel: Dialog {
+        title: @tr("Sair sem salvar?");
+        text: @tr("As mudanças desta montagem ainda não foram salvas. Se você sair agora, elas se perdem. O perfil não muda.");
+        secondary-text: @tr("Continuar editando");
+        primary-text: @tr("Sair sem salvar");
+        danger: true;
+        secondary => { BuilderState.confirm-cancel = false; }
+        primary => { BuilderState.confirm-cancel = false; BuilderState.discard(); }
+    }
+}

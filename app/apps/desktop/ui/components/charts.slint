@@ -1,0 +1,328 @@
+// Charts — 02-padroes-de-design.md "Gráficos" and "Paleta dos gráficos".
+// Geometry that needs loops (hit test, line paths) lives in Rust (charts.rs) behind Util.
+// Colours come from Theme.chart in fixed order; texts and values use text colours.
+import { Theme } from "../theme.slint";
+import { Util } from "../l10n.slint";
+import { PieSlice, LineSeries } from "../types.slint";
+
+component LegendItem inherits Rectangle {
+    in property <color> swatch;
+    in property <string> label;
+    in property <string> count;
+    in property <string> pct;
+    in property <bool> hot;
+    in property <bool> dim;
+    in property <bool> last;
+    out property <bool> hovered: ta.has-hover;
+    height: 32px;
+    border-radius: 6px;
+    background: hot ? Theme.hover : transparent;
+    opacity: dim ? 0.45 : 1;
+    animate opacity, background { duration: 150ms; }
+    accessible-role: list-item;
+    accessible-label: label + ": " + count + " (" + pct + ")";
+    ta := TouchArea { }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
+        Rectangle { width: 12px; height: 12px; y: (parent.height - self.height) / 2; border-radius: 3px; background: root.swatch; }
+        Text { text: root.label; font-size: 13.5px; font-weight: root.hot ? 700 : 500; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Text { text: root.count; font-family: Theme.display-font; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Text { text: root.pct; width: 38px; font-size: 12.5px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; }
+    }
+    if !root.last: Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+}
+
+// Pie with numbers inside the slices, legend below (1 or 2 columns, ends with Total),
+// cross highlight slice <-> legend (others at 35% / 45%) and a tooltip.
+// `two-cols` is decided by the parent (card wider than 640px).
+export component PieChart inherits Rectangle {
+    in property <[PieSlice]> slices;
+    in property <int> total;
+    in property <string> total-label: @tr("Total");
+    in property <length> size: 172px;
+    in property <bool> two-cols;
+    in property <string> summary;          // textual description with all values (a11y)
+    in property <int> forced-hot: -1;      // screenshots/tests: force the highlighted slice
+    property <float> scale: size / 220px;  // canvas geometry: r = 106 in a 220 box
+    property <int> pie-hover: -1;
+    property <int> leg-hover: -1;
+    property <int> hot: forced-hot >= 0 ? forced-hot : leg-hover >= 0 ? leg-hover : pie-hover;
+    property <int> n: slices.length;
+    accessible-role: list;
+    accessible-label: summary;
+
+    lay := VerticalLayout {
+        spacing: 18px;
+        HorizontalLayout {
+            alignment: center;
+            pie := Rectangle {
+                width: root.size;
+                height: root.size;
+                for s[i] in root.slices: Path {
+                    width: root.size;
+                    height: root.size;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: 220;
+                    viewbox-height: 220;
+                    fill: Theme.chart[Math.mod(i, 5)];
+                    stroke: Theme.surface;
+                    stroke-width: 2.5px * root.scale;
+                    opacity: root.hot < 0 || root.hot == i ? 1 : 0.35;
+                    animate opacity { duration: 150ms; }
+                    MoveTo { x: 110; y: 110; }
+                    LineTo {
+                        x: 110 + 106 * Math.sin(s.start * 1deg);
+                        y: 110 - 106 * Math.cos(s.start * 1deg);
+                    }
+                    ArcTo {
+                        x: 110 + 106 * Math.sin((s.start + min(s.sweep, 359.99)) * 1deg);
+                        y: 110 - 106 * Math.cos((s.start + min(s.sweep, 359.99)) * 1deg);
+                        radius-x: 106;
+                        radius-y: 106;
+                        large-arc: s.sweep > 180;
+                        sweep: true;
+                    }
+                    Close { }
+                }
+                for s[i] in root.slices: Text {
+                    property <angle> mid: (s.start + s.sweep / 2) * 1deg;
+                    visible: s.count > 0;
+                    x: root.size / 2 + root.size * 0.30 * Math.sin(mid) - self.width / 2;
+                    y: root.size / 2 - root.size * 0.30 * Math.cos(mid) - self.height / 2;
+                    text: s.count;
+                    color: Theme.chart-ink[Math.mod(i, 5)];
+                    font-family: Theme.display-font;
+                    font-size: 18px * root.scale * 1.28;
+                    font-weight: 700;
+                    opacity: root.hot < 0 || root.hot == i ? 1 : 0.35;
+                    accessible-role: none;
+                }
+                ta := TouchArea {
+                    property <float> fx: (self.mouse-x - root.size / 2) / 1px;
+                    property <float> fy: (self.mouse-y - root.size / 2) / 1px;
+                    property <bool> inside: self.has-hover && Math.sqrt(fx * fx + fy * fy) <= 106 * root.scale;
+                    // angle clockwise from 12 o'clock, 0..360
+                    property <float> ang: Math.mod(Math.atan2(fx, -fy) / 1deg + 360, 360);
+                    changed inside => { root.pie-hover = self.inside ? Util.slice-at(root.slices, self.ang) : -1; }
+                    changed ang => { if self.inside { root.pie-hover = Util.slice-at(root.slices, self.ang); } }
+                }
+            }
+        }
+        // Legend: one column, or two (row-major) when the card is wide.
+        HorizontalLayout {
+            padding-left: root.two-cols ? 32px : 20px;
+            padding-right: root.two-cols ? 32px : 20px;
+            spacing: 32px;
+            VerticalLayout {
+                for s[i] in root.slices: LegendItem {
+                    visible: !root.two-cols || Math.mod(i, 2) == 0;
+                    height: self.visible ? 32px : 0px;
+                    swatch: Theme.chart[Math.mod(i, 5)];
+                    label: s.label;
+                    count: s.count;
+                    pct: s.pct;
+                    hot: root.hot == i;
+                    dim: root.hot >= 0 && root.hot != i;
+                    changed hovered => {
+                        if self.hovered { root.leg-hover = i; } else if root.leg-hover == i { root.leg-hover = -1; }
+                    }
+                }
+                if !root.two-cols || Math.mod(root.n, 2) == 0: LegendItem { label: root.total-label; count: root.total; pct: "100%"; swatch: transparent; last: true; }
+            }
+            if root.two-cols: VerticalLayout {
+                alignment: start;
+                for s[i] in root.slices: LegendItem {
+                    visible: Math.mod(i, 2) == 1;
+                    height: self.visible ? 32px : 0px;
+                    swatch: Theme.chart[Math.mod(i, 5)];
+                    label: s.label;
+                    count: s.count;
+                    pct: s.pct;
+                    hot: root.hot == i;
+                    dim: root.hot >= 0 && root.hot != i;
+                    changed hovered => {
+                        if self.hovered { root.leg-hover = i; } else if root.leg-hover == i { root.leg-hover = -1; }
+                    }
+                }
+                if Math.mod(root.n, 2) == 1: LegendItem { label: root.total-label; count: root.total; pct: "100%"; swatch: transparent; last: true; }
+            }
+        }
+    }
+
+    // Tooltip: follows the mouse over the pie; anchored at the slice when hovering the legend.
+    // Kept inside the chart's bounds (no z-order across siblings).
+    if root.hot >= 0 && root.hot < root.n: Rectangle {
+        property <angle> mid: (root.slices[root.hot].start + root.slices[root.hot].sweep / 2) * 1deg;
+        property <length> ax: root.pie-hover >= 0 ? ta.mouse-x : root.size / 2 + root.size * 0.42 * Math.sin(mid);
+        property <length> ay: root.pie-hover >= 0 ? ta.mouse-y : root.size / 2 - root.size * 0.42 * Math.cos(mid);
+        x: min(pie.absolute-position.x - root.absolute-position.x + ax + 14px, root.width - self.width);
+        y: pie.absolute-position.y - root.absolute-position.y + ay + 14px;
+        width: tip.preferred-width;
+        height: tip.preferred-height;
+        border-radius: 8px;
+        background: Theme.surface2;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #0000002e;
+        tip := HorizontalLayout {
+            padding: 10px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 2px; background: Theme.chart[Math.mod(root.hot, 5)]; }
+            Text {
+                text: root.slices[root.hot].label + ": " + root.slices[root.hot].count + " (" + root.slices[root.hot].pct + ")";
+                font-size: 12.5px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+        }
+    }
+}
+
+// Line chart: 2px round-capped strokes, horizontal grid in --border, axes in --border-strong,
+// axis labels outside (12px), legend above. Hover: vertical line, 4.5px points with a surface
+// outline and a tooltip with every series' value.
+export component LineChart inherits Rectangle {
+    in property <[LineSeries]> series;
+    in property <[string]> x-labels;
+    in property <[string]> x-tooltips;    // tooltip title per x ("Semana de 13 out")
+    in property <int> y-max: 4;
+    in property <string> y-title;
+    in property <string> x-title;
+    in property <length> plot-height: 200px;
+    in property <string> summary;         // textual description with all values (a11y)
+    in property <int> forced-index: -1;   // screenshots/tests: force the hovered x
+    property <int> ticks: y-max + 1;
+    property <int> count: x-labels.length;
+    property <length> x0: 14px;
+    property <length> step: count > 1 ? (plot.width - 28px) / (count - 1) : 0px;
+    property <int> hover-index: forced-index >= 0 ? forced-index
+        : plot-ta.has-hover && count > 0 ? Math.clamp(Math.round((plot-ta.mouse-x - x0) / max(step, 1px)), 0, count - 1) : -1;
+    pure function y-of(v: int) -> length { root.plot-height - 10px - v / max(root.y-max, 1) * (root.plot-height - 20px) }
+    accessible-role: image;
+    accessible-label: summary;
+
+    VerticalLayout {
+        spacing: 18px;
+        // legend
+        HorizontalLayout {
+            spacing: 20px;
+            alignment: start;
+            for s[k] in root.series: HorizontalLayout {
+                spacing: 8px;
+                Rectangle { width: 16px; height: 3px; y: (parent.height - self.height) / 2; border-radius: 2px; background: Theme.chart[Math.mod(k, 5)]; }
+                Text { text: s.label; font-size: 13px; font-weight: 500; color: Theme.text; }
+            }
+        }
+        VerticalLayout {
+            spacing: 0px;
+            if root.y-title != "": Text { text: root.y-title; font-size: 12px; font-weight: 500; color: Theme.muted; }
+            Rectangle { height: 8px; }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    width: 36px;
+                    height: root.plot-height;
+                    for t in root.ticks: Text {
+                        x: parent.width - self.width;
+                        y: root.y-of(t) - self.height / 2;
+                        text: t;
+                        font-size: 12px;
+                        color: Theme.muted;
+                    }
+                }
+                plot := Rectangle {
+                    height: root.plot-height;
+                    for t in root.ticks: Rectangle { y: root.y-of(t); height: 1px; background: Theme.border; }
+                    Rectangle { x: 0; y: 10px; width: 1px; height: root.plot-height - 20px; background: Theme.border-strong; }
+                    Rectangle { y: root.plot-height - 10px; height: 1px; background: Theme.border-strong; }
+                    if root.hover-index >= 0: Rectangle {
+                        x: root.x0 + root.hover-index * root.step;
+                        y: 10px;
+                        width: 1px;
+                        height: root.plot-height - 20px;
+                        background: Theme.muted;
+                    }
+                    for s[k] in root.series: Path {
+                        width: plot.width;
+                        height: plot.height;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: plot.width / 1px;
+                        viewbox-height: plot.height / 1px;
+                        commands: Util.line-path(s.values, root.y-max, plot.width / 1px, plot.height / 1px);
+                        stroke: Theme.chart[Math.mod(k, 5)];
+                        stroke-width: 2px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        fill: transparent;
+                    }
+                    if root.hover-index >= 0: Rectangle {
+                        for s[k] in root.series: Rectangle {
+                            x: root.x0 + root.hover-index * root.step - 6.5px;
+                            y: root.y-of(s.values[root.hover-index]) - 6.5px;
+                            width: 13px;
+                            height: 13px;
+                            border-radius: 6.5px;
+                            background: Theme.chart[Math.mod(k, 5)];
+                            border-width: 2px;
+                            border-color: Theme.surface;
+                        }
+                    }
+                    plot-ta := TouchArea { }
+                    if root.hover-index >= 0: Rectangle {
+                        property <length> hx: root.x0 + root.hover-index * root.step;
+                        x: root.hover-index <= 1 ? hx + 10px : root.hover-index >= root.count - 2 ? hx - self.width - 10px : hx - self.width / 2;
+                        y: 0;
+                        width: max(220px, tipl.preferred-width);
+                        height: tipl.preferred-height;
+                        border-radius: 8px;
+                        background: Theme.surface2;
+                        border-width: 1px;
+                        border-color: Theme.border-strong;
+                        drop-shadow-blur: 24px;
+                        drop-shadow-offset-y: 8px;
+                        drop-shadow-color: #0000002e;
+                        tipl := VerticalLayout {
+                            padding: 10px;
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 6px;
+                            Text { text: root.hover-index < root.x-tooltips.length ? root.x-tooltips[root.hover-index] : root.x-labels[root.hover-index]; font-size: 12.5px; font-weight: 600; color: Theme.text; }
+                            for s[k] in root.series: HorizontalLayout {
+                                spacing: 8px;
+                                Rectangle { width: 10px; height: 10px; y: (parent.height - self.height) / 2; border-radius: 2px; background: Theme.chart[Math.mod(k, 5)]; }
+                                Text { text: s.label; font-size: 12.5px; color: Theme.muted; horizontal-stretch: 1; }
+                                Text { text: s.values[root.hover-index]; font-size: 12.5px; font-weight: 600; color: Theme.text; }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { width: 36px; }
+                Rectangle {
+                    height: 30px;
+                    for w[i] in root.x-labels: Text {
+                        y: 6px;
+                        x: Math.clamp(root.x0 + i * root.step - self.width / 2, 0, parent.width - self.width);
+                        text: w;
+                        font-size: 12px;
+                        color: Theme.muted;
+                    }
+                }
+            }
+            if root.x-title != "": HorizontalLayout {
+                Rectangle { width: 44px; }
+                Text { text: root.x-title; font-size: 12px; font-weight: 500; color: Theme.muted; horizontal-alignment: center; horizontal-stretch: 1; }
+            }
+        }
+    }
+}

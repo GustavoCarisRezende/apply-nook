@@ -1,0 +1,63 @@
+// Screen: Detalhe da candidatura — docs/planning/interface/08-detalhe-da-candidatura.md,
+// 07-etapas-dinamicas.md. State: detail/state.slint (filled by src/screens/detail/).
+// Two columns 5/8 + 3/8 from 900px of `avail`, stacked below.
+import { Theme } from "../theme.slint";
+import { Nav, Page } from "../nav.slint";
+import { Card, MutedText, SecondaryButton } from "../components/lib.slint";
+import { DetailState, DetailStep, DetailDraftStep, DetailEvent, DetailVersion, DetailSubmission, DetailFact } from "detail/state.slint";
+import { DetailTrail, DetailHeader, DetailNotices, NextActionStrip } from "detail/header.slint";
+import { StepsPanel, HistoryPanel, DescriptionPanel } from "detail/main_panels.slint";
+import { ResumePanel, SubmissionsPanel, NotesPanel, DetailsPanel } from "detail/side_panels.slint";
+import { DetailOverlays } from "detail/overlays.slint";
+
+export { DetailState, DetailStep, DetailDraftStep, DetailEvent, DetailVersion, DetailSubmission, DetailFact, DetailOverlays }
+
+export component DetailScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> wide: avail >= 900px;
+    property <length> gap: 20px;
+    property <length> main-w: (avail - gap) * 5 / 8;
+    spacing: Theme.gap-blocks;
+
+    if !DetailState.found: VerticalLayout {
+        spacing: 16px;
+        Text { text: @tr("Candidatura não encontrada"); font-family: Theme.display-font; font-size: 30px; font-weight: 600; color: Theme.text; }
+        MutedText { text: @tr("Ela pode ter sido excluída. Volte para a lista para ver as candidaturas que existem."); }
+        HorizontalLayout { alignment: start; SecondaryButton { text: @tr("Ver candidaturas"); clicked => { Nav.go(Page.applications); } } }
+    }
+    if DetailState.found: DetailTrail { }
+    if DetailState.found: DetailHeader { wide: root.wide; }
+    if DetailState.found: DetailNotices { }
+    if DetailState.found && !DetailState.archived: NextActionStrip { wide: root.avail >= 720px; }
+
+    if DetailState.found && root.wide: HorizontalLayout {
+        spacing: root.gap;
+        VerticalLayout {
+            width: root.main-w;
+            alignment: start;
+            spacing: root.gap;
+            StepsPanel { }
+            HistoryPanel { }
+            DescriptionPanel { }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: root.gap;
+            ResumePanel { }
+            SubmissionsPanel { }
+            NotesPanel { }
+            DetailsPanel { }
+        }
+    }
+    if DetailState.found && !root.wide: VerticalLayout {
+        spacing: root.gap;
+        StepsPanel { }
+        HistoryPanel { }
+        DescriptionPanel { }
+        ResumePanel { }
+        SubmissionsPanel { }
+        NotesPanel { }
+        DetailsPanel { }
+    }
+}

@@ -1,0 +1,507 @@
+//! Profile facts (confirmed professional facts only) and profile suggestions.
+
+use super::{AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, GuidanceCode, Redactor};
+use crate::mcp::Scope;
+use crate::model::{Lang, YearMonth};
+use crate::notifications::NotificationState;
+use crate::profile::{EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
+use crate::resumes::assist::condition_skills;
+use crate::util::normalize;
+use apply_nook_ats as ats;
+use serde::{Deserialize, Serialize};
+
+/// "Consultar fatos do perfil".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QueryProfileInput {
+    /// Terms to look for (skills, technologies, roles…). Empty = every fact.
+    #[serde(default)]
+    pub terms: Vec<String>,
+    /// Restrict to these kinds (experience, project, skill, education, language,
+    /// certification, volunteer).
+    #[serde(default)]
+    pub kinds: Vec<ProfileItemKind>,
+    /// Application whose job requirements guide the search (needs `read_applications`).
+    #[serde(default)]
+    pub application_id: Option<String>,
+    /// Free text describing the purpose (logged nowhere; informative only).
+    #[serde(default)]
+    pub purpose: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperienceFact {
+    pub id: String,
+    pub revision: i64,
+    pub role: String,
+    pub org: String,
+    pub start: YearMonth,
+    pub end: Option<YearMonth>,
+    pub current: bool,
+    pub bullets: Vec<String>,
+    pub skill_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectFact {
+    pub id: String,
+    pub revision: i64,
+    pub name: String,
+    pub context: Option<String>,
+    pub period: Option<String>,
+    pub description: Option<String>,
+    pub skill_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillFact {
+    pub id: String,
+    pub revision: i64,
+    pub name: String,
+    pub aliases: Vec<String>,
+    /// Evidence links (experiences and projects).
+    pub experience_ids: Vec<String>,
+    pub project_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EducationFact {
+    pub id: String,
+    pub revision: i64,
+    pub course: String,
+    pub institution: String,
+    pub start_year: Option<i32>,
+    pub end_year: Option<i32>,
+    pub status: Option<EducationStatus>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LanguageFact {
+    pub id: String,
+    pub revision: i64,
+    pub name: String,
+    pub level: Option<LanguageLevel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CertificationFact {
+    pub id: String,
+    pub revision: i64,
+    pub name: String,
+    pub issuer: Option<String>,
+    pub year: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VolunteerFact {
+    pub id: String,
+    pub revision: i64,
+    pub role: String,
+    pub org: Option<String>,
+    pub period: Option<String>,
+}
+
+/// Status of a dependency between skills (e.g. Spring Boot → Java).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DependencyStatus {
+    /// The base skill is confirmed in the profile: it can be included with its references.
+    ConfirmedInProfile,
+    /// Not confirmed: a point for review. Ask the person; do not claim the skill.
+    NeedsReview,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DependencyHint {
+    /// Skill cited by the job or the terms.
+    pub skill: String,
+    /// Skill it depends on.
+    pub depends_on: String,
+    pub status: DependencyStatus,
+    pub skill_id: Option<String>,
+    /// Profile items that evidence the base skill.
+    pub evidence: Vec<SourceRef>,
+    /// The job also requires the base skill explicitly (it is a requirement of its own).
+    pub explicit_in_job: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JobRequirementView {
+    pub id: u32,
+    pub kind: ats::ReqKind,
+    /// Excerpt of the job posting (data); `None` when hidden by the filter.
+    pub excerpt: Option<String>,
+    pub skills: Vec<String>,
+    pub min_years: Option<f32>,
+    /// Skills of the requirement confirmed in the profile.
+    pub in_profile: Vec<String>,
+    /// Skills without a confirmed fact in the profile.
+    pub without_evidence: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JobContext {
+    pub application_id: String,
+    pub description_number: Option<u32>,
+    pub lang: Option<Lang>,
+    pub requirements: Vec<JobRequirementView>,
+}
+
+/// Confirmed professional facts. Identity, contact data and links are never returned.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProfileFacts {
+    pub experiences: Vec<ExperienceFact>,
+    pub projects: Vec<ProjectFact>,
+    pub skills: Vec<SkillFact>,
+    pub education: Vec<EducationFact>,
+    pub languages: Vec<LanguageFact>,
+    pub certifications: Vec<CertificationFact>,
+    pub volunteer: Vec<VolunteerFact>,
+    pub dependencies: Vec<DependencyHint>,
+    pub job: Option<JobContext>,
+    pub hidden_excerpts: usize,
+    pub guidance: Vec<Guidance>,
+}
+
+/// "Sugerir competência" for the profile (pending until the person confirms).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SuggestSkillInput {
+    pub skill_name: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    /// Experiences/projects that evidence it.
+    #[serde(default)]
+    pub evidence: Vec<SourceRef>,
+}
+
+/// "Sugerir evidência" for an existing skill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SuggestEvidenceInput {
+    pub skill_id: String,
+    pub source: SourceRef,
+}
+
+/// A suggestion waiting for the person.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SuggestionView {
+    pub notification_id: String,
+    pub state: NotificationState,
+    pub guidance: Vec<Guidance>,
+}
+
+fn term_matches(text: &str, terms: &[String]) -> bool {
+    let n = normalize(text);
+    terms.iter().any(|t| !t.is_empty() && (n == *t || (t.chars().count() >= 2 && n.contains(t.as_str()))))
+}
+
+fn skill_matches(p: &Profile, skill_id: &str, terms: &[String]) -> bool {
+    p.skill(skill_id).is_some_and(|s| {
+        term_matches(&s.name, terms) || s.aliases.iter().any(|a| term_matches(a, terms))
+    })
+}
+
+impl AgentSession<'_> {
+    /// "Consultar fatos do perfil" (`read_profile`). Only confirmed professional facts;
+    /// identity, contact data, links and notes are never returned. With an application
+    /// (and `read_applications`), the job requirements guide the search and the
+    /// dependent technologies are explained (Spring Boot → Java when confirmed).
+    pub fn query_profile(&self, input: QueryProfileInput) -> AgentResult<ProfileFacts> {
+        let conn = self.connect(&[Scope::ReadProfile])?;
+        let p = self.store.get_profile().agent(&conn)?;
+        let r = Redactor::from_profile(&p);
+        let mut out = ProfileFacts::default();
+        let mut terms: Vec<String> = input.terms.iter().map(|t| normalize(t)).filter(|t| !t.is_empty()).collect();
+        let mut job_skills: Vec<String> = Vec::new();
+
+        if let Some(app_id) = input.application_id.as_deref().filter(|s| !s.trim().is_empty()) {
+            if !conn.has(Scope::ReadApplications) {
+                out.guidance.push(Guidance::new(
+                    GuidanceCode::ReadScopeNeeded,
+                    "Reading the job requirements needs `read_applications`; the facts were filtered by the terms only.",
+                ));
+            } else {
+                self.store.get_application(app_id).agent(&conn)?;
+                let desc = self.store.current_description(app_id).agent(&conn)?;
+                let mut ctx = JobContext {
+                    application_id: app_id.to_owned(),
+                    description_number: desc.as_ref().map(|d| d.number),
+                    lang: desc.as_ref().and_then(|d| d.lang),
+                    requirements: Vec::new(),
+                };
+                match &desc {
+                    None => out.guidance.push(Guidance::new(
+                        GuidanceCode::NoDescription,
+                        "The application has no job description; ask the person for it or use update_application to add it.",
+                    )),
+                    Some(d) if d.lang.is_none() => out.guidance.push(Guidance::new(
+                        GuidanceCode::LanguageUndetermined,
+                        "The description language is undetermined; ask the person to confirm it in the desktop.",
+                    )),
+                    Some(d) => {
+                        let vocab = ats::merge_vocab(&p.vocab());
+                        let reqs = ats::extract_requirements(&d.text, d.lang.expect("checked").to_ats(), &vocab);
+                        for q in reqs {
+                            let skills = condition_skills(&q.condition);
+                            let (in_profile, without): (Vec<String>, Vec<String>) =
+                                skills.iter().cloned().partition(|s| p.skill_named(s).is_some());
+                            for s in &skills {
+                                if !job_skills.contains(s) {
+                                    job_skills.push(s.clone());
+                                }
+                            }
+                            let excerpt = r.filter(&q.excerpt);
+                            if excerpt.is_none() {
+                                out.hidden_excerpts += 1;
+                            }
+                            ctx.requirements.push(JobRequirementView {
+                                id: q.id,
+                                kind: q.kind,
+                                excerpt,
+                                skills,
+                                min_years: q.min_years,
+                                in_profile,
+                                without_evidence: without,
+                            });
+                        }
+                    }
+                }
+                out.job = Some(ctx);
+            }
+        }
+        terms.extend(job_skills.iter().map(|s| normalize(s)));
+        let all = terms.is_empty() && out.job.is_none();
+        let want = |k: ProfileItemKind| input.kinds.is_empty() || input.kinds.contains(&k);
+
+        if want(ProfileItemKind::Skill) {
+            for s in &p.skills {
+                if all || skill_matches(&p, &s.id, &terms) {
+                    out.skills.push(SkillFact {
+                        id: s.id.clone(),
+                        revision: s.revision,
+                        name: s.name.clone(),
+                        aliases: s.aliases.clone(),
+                        experience_ids: s.experience_ids.clone(),
+                        project_ids: s.project_ids.clone(),
+                    });
+                }
+            }
+        }
+        if want(ProfileItemKind::Experience) {
+            for e in &p.experiences {
+                let hit = all
+                    || term_matches(&e.role, &terms)
+                    || term_matches(&e.org, &terms)
+                    || e.bullets.iter().any(|b| term_matches(b, &terms))
+                    || e.skill_ids.iter().any(|s| skill_matches(&p, s, &terms));
+                if hit {
+                    let (bullets, hidden) = r.filter_list(&e.bullets);
+                    out.hidden_excerpts += hidden;
+                    out.experiences.push(ExperienceFact {
+                        id: e.id.clone(),
+                        revision: e.revision,
+                        role: e.role.clone(),
+                        org: e.org.clone(),
+                        start: e.start,
+                        end: e.end,
+                        current: e.current,
+                        bullets,
+                        skill_ids: e.skill_ids.clone(),
+                    });
+                }
+            }
+        }
+        if want(ProfileItemKind::Project) {
+            for pr in &p.projects {
+                let hit = all
+                    || term_matches(&pr.name, &terms)
+                    || pr.description.as_deref().is_some_and(|d| term_matches(d, &terms))
+                    || pr.skill_ids.iter().any(|s| skill_matches(&p, s, &terms));
+                if hit {
+                    let description = pr.description.as_deref().and_then(|d| {
+                        let f = r.filter(d);
+                        if f.is_none() {
+                            out.hidden_excerpts += 1;
+                        }
+                        f
+                    });
+                    out.projects.push(ProjectFact {
+                        id: pr.id.clone(),
+                        revision: pr.revision,
+                        name: r.filter(&pr.name).unwrap_or_else(|| super::filter::REDACTED.into()),
+                        context: r.filter_opt(pr.context.as_deref()),
+                        period: pr.period.clone(),
+                        description,
+                        skill_ids: pr.skill_ids.clone(),
+                    });
+                }
+            }
+        }
+        if want(ProfileItemKind::Education) {
+            for e in &p.education {
+                if all || term_matches(&e.course, &terms) || term_matches(&e.institution, &terms) {
+                    out.education.push(EducationFact {
+                        id: e.id.clone(),
+                        revision: e.revision,
+                        course: e.course.clone(),
+                        institution: e.institution.clone(),
+                        start_year: e.start_year,
+                        end_year: e.end_year,
+                        status: e.status,
+                    });
+                }
+            }
+        }
+        if want(ProfileItemKind::Language) {
+            for l in &p.languages {
+                if all || term_matches(&l.name, &terms) || out.job.is_some() {
+                    out.languages.push(LanguageFact { id: l.id.clone(), revision: l.revision, name: l.name.clone(), level: l.level });
+                }
+            }
+        }
+        if want(ProfileItemKind::Certification) {
+            for c in &p.certifications {
+                if all || term_matches(&c.name, &terms) || c.issuer.as_deref().is_some_and(|i| term_matches(i, &terms)) {
+                    out.certifications.push(CertificationFact {
+                        id: c.id.clone(),
+                        revision: c.revision,
+                        name: c.name.clone(),
+                        issuer: c.issuer.clone(),
+                        year: c.year,
+                    });
+                }
+            }
+        }
+        if want(ProfileItemKind::Volunteer) {
+            for v in &p.volunteer {
+                if all || term_matches(&v.role, &terms) {
+                    out.volunteer.push(VolunteerFact { id: v.id.clone(), revision: v.revision, role: v.role.clone(), org: v.org.clone(), period: v.period.clone() });
+                }
+            }
+        }
+
+        // Dependencies between skills (03-curriculos-e-ats.md, "Dependências entre competências").
+        let cited: Vec<String> = input.terms.iter().cloned().chain(job_skills.iter().cloned()).collect();
+        for (dep, base) in ats::builtin_dependencies() {
+            let is_cited = cited.iter().any(|c| normalize(c) == normalize(dep))
+                || p.skill_named(dep).is_some_and(|s| cited.iter().any(|c| s.answers_to(c)));
+            if !is_cited || out.dependencies.iter().any(|d| d.skill == dep) {
+                continue;
+            }
+            let base_skill = p.skill_named(base);
+            let explicit = job_skills.iter().any(|s| normalize(s) == normalize(base));
+            let hint = match base_skill {
+                Some(s) => {
+                    let mut evidence: Vec<SourceRef> =
+                        s.experience_ids.iter().map(|i| SourceRef::new(ProfileItemKind::Experience, i.clone())).collect();
+                    evidence.extend(s.project_ids.iter().map(|i| SourceRef::new(ProfileItemKind::Project, i.clone())));
+                    DependencyHint {
+                        skill: dep.into(),
+                        depends_on: base.into(),
+                        status: DependencyStatus::ConfirmedInProfile,
+                        skill_id: Some(s.id.clone()),
+                        evidence,
+                        explicit_in_job: explicit,
+                    }
+                }
+                None => {
+                    out.guidance.push(Guidance::new(
+                        GuidanceCode::DependencyNeedsReview,
+                        format!(
+                            "{dep} usually implies {base}, which is not confirmed in the profile. Treat it as a point for review: ask the person; do not claim {base} nor change the profile."
+                        ),
+                    ));
+                    DependencyHint {
+                        skill: dep.into(),
+                        depends_on: base.into(),
+                        status: DependencyStatus::NeedsReview,
+                        skill_id: None,
+                        evidence: Vec::new(),
+                        explicit_in_job: explicit,
+                    }
+                }
+            };
+            if let Some(id) = &hint.skill_id {
+                if want(ProfileItemKind::Skill) && !out.skills.iter().any(|s| &s.id == id) {
+                    let s = p.skill(id).expect("exists");
+                    out.skills.push(SkillFact {
+                        id: s.id.clone(),
+                        revision: s.revision,
+                        name: s.name.clone(),
+                        aliases: s.aliases.clone(),
+                        experience_ids: s.experience_ids.clone(),
+                        project_ids: s.project_ids.clone(),
+                    });
+                }
+            }
+            out.dependencies.push(hint);
+        }
+        if let Some(job) = &out.job {
+            if job.requirements.iter().any(|q| !q.without_evidence.is_empty()) {
+                out.guidance.push(Guidance::new(
+                    GuidanceCode::InsufficientEvidence,
+                    "Some requirements have no confirmed fact in the profile. Keep them as visible gaps and ask the person to confirm; never invent dates, seniority, certifications, results or technologies.",
+                ));
+            }
+        }
+        if out.hidden_excerpts > 0 {
+            out.guidance.push(Guidance::new(
+                GuidanceCode::ExcerptsHidden,
+                "Some excerpts were hidden because they may contain personal data; the person can see them in the desktop.",
+            ));
+        }
+        Ok(out)
+    }
+
+    /// Suggests a new skill for the profile (`read_profile`). It stays pending in
+    /// Notificações until the person confirms; the profile is not changed.
+    pub fn suggest_profile_skill(&self, input: SuggestSkillInput) -> AgentResult<SuggestionView> {
+        let conn = self.connect(&[Scope::ReadProfile])?;
+        if input.skill_name.trim().is_empty() {
+            return Err(AgentError::missing("skill_name"));
+        }
+        let p = self.store.get_profile().agent(&conn)?;
+        for e in &input.evidence {
+            if !matches!(e.kind, ProfileItemKind::Experience | ProfileItemKind::Project) || p.revision_of(e).is_none() {
+                return Err(AgentError::from_core(crate::CoreError::not_found("profile item", e.id.clone()), Some(&conn)));
+            }
+        }
+        if p.skill_named(&input.skill_name).is_some() {
+            return Err(AgentError::from_core(
+                crate::CoreError::NameTaken { name: String::new(), existing_id: String::new(), existing_name: String::new() },
+                Some(&conn),
+            ));
+        }
+        let n = self
+            .store
+            .suggest_skill(&conn.origin(), &input.skill_name, input.aliases, input.evidence)
+            .agent(&conn)?;
+        Ok(suggestion(n.id, n.state))
+    }
+
+    /// Suggests an experience/project as evidence of an existing skill (`read_profile`).
+    pub fn suggest_profile_evidence(&self, input: SuggestEvidenceInput) -> AgentResult<SuggestionView> {
+        let conn = self.connect(&[Scope::ReadProfile])?;
+        if !matches!(input.source.kind, ProfileItemKind::Experience | ProfileItemKind::Project) {
+            return Err(AgentError::new(
+                super::ErrorCode::InvalidInput,
+                "Evidence must be an experience or a project.",
+                "Use an experience or project id from query_profile.",
+            ));
+        }
+        let n = self
+            .store
+            .suggest_evidence(&conn.origin(), &input.skill_id, input.source)
+            .agent(&conn)?;
+        Ok(suggestion(n.id, n.state))
+    }
+}
+
+fn suggestion(id: String, state: NotificationState) -> SuggestionView {
+    SuggestionView {
+        notification_id: id,
+        state,
+        guidance: vec![Guidance::new(
+            GuidanceCode::AwaitingDesktopConfirmation,
+            "The suggestion waits for the person in Apply Nook > Notificações; the profile only changes if they confirm it.",
+        )],
+    }
+}

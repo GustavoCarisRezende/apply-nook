@@ -1,0 +1,91 @@
+// Building blocks shared by every component: tinted icon, focus ring, dashed border,
+// and the focusable/clickable base used by all buttons.
+import { Theme } from "../theme.slint";
+
+// Stroke icon from ui/icons (see Icons global). Decorative by default (no accessible role);
+// set `accessible-role: image` + `accessible-label` when the icon carries information.
+export component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    width: 18px;
+    height: 18px;
+    colorize: tint;
+    image-fit: contain;
+}
+
+// 2px ring in Theme.focus with 2px offset around a target of size `w` x `h`
+// (place as the target's last child: `FocusRing { w: parent.width; h: parent.height; ... }`).
+export component FocusRing inherits Rectangle {
+    in property <bool> show;
+    in property <length> radius: 8px;
+    in property <length> w;
+    in property <length> h;
+    x: -4px;
+    y: -4px;
+    width: w + 8px;
+    height: h + 8px;
+    border-radius: radius + 4px;
+    border-width: show ? 2px : 0px;
+    border-color: Theme.focus;
+}
+
+// Dashed rectangular outline (Slint has no dashed borders). Place as a child filling its parent.
+export component DashedBorder inherits Rectangle {
+    in property <color> dash-color: Theme.border-strong;
+    in property <length> dash: 5px;
+    in property <length> gap: 4px;
+    in property <length> thickness: 1px;
+    in property <length> inset: 6px; // keeps dashes away from rounded corners
+    property <int> nx: max(0, floor((self.width - 2 * inset + gap) / (dash + gap)));
+    property <int> ny: max(0, floor((self.height - 2 * inset + gap) / (dash + gap)));
+    property <length> ox: (self.width - nx * (dash + gap) + gap) / 2;
+    property <length> oy: (self.height - ny * (dash + gap) + gap) / 2;
+    for i in nx: Rectangle { x: root.ox + i * (root.dash + root.gap); y: 0; width: root.dash; height: root.thickness; background: root.dash-color; }
+    for i in nx: Rectangle { x: root.ox + i * (root.dash + root.gap); y: root.height - root.thickness; width: root.dash; height: root.thickness; background: root.dash-color; }
+    for i in ny: Rectangle { y: root.oy + i * (root.dash + root.gap); x: 0; height: root.dash; width: root.thickness; background: root.dash-color; }
+    for i in ny: Rectangle { y: root.oy + i * (root.dash + root.gap); x: root.width - root.thickness; height: root.dash; width: root.thickness; background: root.dash-color; }
+}
+
+// Focusable, clickable surface: mouse click, Enter/Space, accessibility default action,
+// keyboard-only focus ring and disabled state. Children are drawn above the touch area.
+export component ButtonBase inherits Rectangle {
+    in property <bool> enabled: true;
+    // Opacity applied when disabled (35% for buttons, 45% for checkboxes).
+    in property <float> disabled-opacity: 0.35;
+    in property <MouseCursor> cursor: MouseCursor.pointer;
+    out property <bool> hovered: ta.has-hover && enabled;
+    out property <bool> pressed: ta.pressed;
+    out property <bool> has-focus: fs.has-focus;
+    out property <bool> focus-visible: fs.has-focus && kb-focus;
+    property <bool> kb-focus;
+    callback clicked;
+    // Extra keys (arrows, Home/End...) for composite widgets such as tabs. Unhandled = reject.
+    callback key(event: KeyEvent) -> EventResult;
+
+    forward-focus: fs;
+
+    accessible-role: button;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    opacity: enabled ? 1 : disabled-opacity;
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-gained(r) => { root.kb-focus = r == FocusReason.tab-navigation || r == FocusReason.programmatic; }
+        focus-lost(r) => { root.kb-focus = false; }
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return root.key(e);
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? root.cursor : MouseCursor.not-allowed;
+        clicked => { root.clicked(); }
+    }
+    @children
+    FocusRing { show: root.focus-visible; radius: root.border-radius; w: root.width; h: root.height; }
+}

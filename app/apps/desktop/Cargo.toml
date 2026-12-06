@@ -1,0 +1,29 @@
+[package]
+name = "apply-nook-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "apply-nook"
+path = "src/main.rs"
+
+[features]
+# Skia is the production renderer; the software renderer is always compiled in as a
+# fallback (`SLINT_BACKEND=winit-software`) and powers `--screenshot` (headless).
+default = ["skia", "software"]
+skia = ["slint/renderer-skia"]
+software = ["slint/renderer-software"]
+
+[dependencies]
+apply-nook-core = { workspace = true }
+slint = { workspace = true }
+rfd = { workspace = true }
+chrono = { workspace = true }
+png = "0.17"
+serde_json = { workspace = true }
+
+[build-dependencies]
+slint-build = { workspace = true }

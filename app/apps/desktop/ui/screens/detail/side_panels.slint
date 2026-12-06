@@ -1,0 +1,233 @@
+// Detalhe da candidatura — side column: resume versions, submissions, notes, job details.
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Nav, Page } from "../../nav.slint";
+import {
+    Icon, Panel, PanelHeader, SecondaryButton, PrimaryButton, DangerButton, LinkButton, Badge,
+    BadgeTone, MutedText, TextArea, Divider
+} from "../../components/lib.slint";
+import { DetailState, DetailVersion, DetailSubmission, DetailFact } from "state.slint";
+
+// Pulsing 9px dot of a running generation (ring when cancelled).
+component GenDot inherits Rectangle {
+    in property <bool> running;
+    property <bool> dim;
+    width: 9px;
+    height: 9px;
+    border-radius: 4.5px;
+    background: running ? Theme.link : transparent;
+    border-width: running ? 0px : 2px;
+    border-color: Theme.muted;
+    opacity: running && dim ? 0.35 : 1;
+    animate opacity { duration: 700ms; easing: ease-in-out; }
+    Timer {
+        interval: 700ms;
+        running: root.running;
+        triggered => { root.dim = !root.dim; }
+    }
+}
+
+component GenStatus inherits Rectangle {
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    accessible-role: AccessibleRole.text;
+    accessible-label: DetailState.gen-title + ". " + DetailState.gen-detail;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        VerticalLayout { alignment: start; padding-top: 5px; GenDot { running: DetailState.gen-state == 1; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: DetailState.gen-title; font-size: 13.5px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+            Text { text: DetailState.gen-detail; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+    }
+}
+
+component SmallButton inherits SecondaryButton {
+    button-height: 36px;
+}
+
+component VersionCard inherits Rectangle {
+    in property <DetailVersion> v;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: v.main ? Theme.border-strong : Theme.border;
+    background: Theme.surface2;
+    accessible-role: groupbox;
+    accessible-label: v.title + ", " + v.badge;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.v.title; font-size: root.v.main ? 15px : 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            if root.v.badge != "": Badge { text: root.v.badge; tone: root.v.badge-tone; }
+        }
+        if root.v.meta != "": Text { text: root.v.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        if root.v.file-name != "": HorizontalLayout {
+            spacing: 8px;
+            Icon { source: Icons.file; width: 16px; height: 16px; tint: Theme.muted; y: (parent.height - self.height) / 2; }
+            Text { text: root.v.file-name; font-size: 13px; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+        }
+        if root.v.analysis != "": Text { text: root.v.analysis; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        if root.v.main && DetailState.gen-state != 0: GenStatus { }
+        if root.v.main && DetailState.gen-state != 0: HorizontalLayout {
+            alignment: start;
+            padding-top: 4px;
+            if DetailState.gen-state == 1: DangerButton { text: @tr("Cancelar geração"); button-height: 36px; clicked => { DetailState.cancel-generation(); } }
+            if DetailState.gen-state == 2: SmallButton { text: @tr("Gerar o PDF de novo"); icon: Icons.refresh; clicked => { DetailState.restart-generation(); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-top: 4px;
+            if root.v.generation-id != "": SmallButton {
+                text: @tr("Ver análise");
+                clicked => {
+                    Nav.navigate(Page.analysis, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: root.v.generation-id, focus: 0, tab: 0, from-archived: false });
+                }
+            }
+            SmallButton {
+                text: root.v.review-text;
+                clicked => {
+                    Nav.navigate(Page.review, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
+                }
+            }
+        }
+    }
+}
+
+export component ResumePanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Currículo para esta vaga");
+    function open-builder() {
+        Nav.navigate(Page.builder, { application-id: DetailState.app-id, revision-id: "", generation-id: "", focus: 0, tab: 0, from-archived: false });
+    }
+    PanelHeader { title: @tr("Currículo para esta vaga"); }
+    for v in DetailState.versions: VersionCard { v: v; }
+    if DetailState.versions.length == 0: VerticalLayout {
+        spacing: 14px;
+        MutedText { text: @tr("Nenhum currículo montado para esta vaga ainda. Escolha no seu perfil o que mostrar e revise antes de gerar o PDF."); }
+        HorizontalLayout { alignment: start; PrimaryButton { text: @tr("Criar currículo para esta vaga"); icon: Icons.plus; clicked => { root.open-builder(); } } }
+    }
+    if DetailState.versions.length > 0: HorizontalLayout {
+        alignment: start;
+        SecondaryButton { text: @tr("Criar nova versão"); icon: Icons.plus; clicked => { root.open-builder(); } }
+    }
+}
+
+component SubmissionRow inherits VerticalLayout {
+    in property <DetailSubmission> s;
+    in property <bool> first;
+    spacing: 10px;
+    if !root.first: Divider { }
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon {
+                source: root.s.kind == 0 ? Icons.file-check : root.s.kind == 3 ? Icons.file : Icons.mail;
+                tint: root.s.kind == 3 ? Theme.muted : Theme.link;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.s.title;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: root.s.kind == 3 ? Theme.muted : Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                if root.s.badge != "": VerticalLayout { alignment: start; Badge { text: root.s.badge; tone: root.s.badge-tone; } }
+            }
+            Text { text: root.s.text; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        }
+    }
+    if root.s.kind == 1: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        padding-left: 30px;
+        SmallButton { text: @tr("Documentar o envio"); clicked => { DetailState.open-submission(1, root.s.id); } }
+        LinkButton { text: @tr("Não enviei esta versão"); fg: Theme.muted; clicked => { DetailState.discard-submission(root.s.id); } }
+    }
+    if root.s.kind == 2: HorizontalLayout {
+        alignment: start;
+        padding-left: 30px;
+        SmallButton { text: @tr("Completar a referência"); clicked => { DetailState.open-submission(2, root.s.id); } }
+    }
+}
+
+export component SubmissionsPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Envios");
+    PanelHeader {
+        title: @tr("Envios");
+        LinkButton { pad: 0px; text: @tr("Registrar envio"); clicked => { DetailState.open-submission(0, ""); } }
+    }
+    if DetailState.submissions.length == 0: MutedText { text: @tr("Nenhum envio registrado."); }
+    VerticalLayout {
+        spacing: 14px;
+        for s[i] in DetailState.submissions: SubmissionRow { s: s; first: i == 0; }
+    }
+}
+
+export component NotesPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Notas privadas");
+    PanelHeader {
+        title: @tr("Notas privadas");
+        Text { text: DetailState.notes-status; font-size: 12.5px; color: Theme.muted; vertical-alignment: center; }
+    }
+    TextArea {
+        min-lines: 6;
+        placeholder: @tr("Preparação para entrevistas, perguntas, observações. Só você vê.");
+        text <=> DetailState.notes;
+        edited => { DetailState.notes-edited(); }
+    }
+}
+
+component FactLine inherits HorizontalLayout {
+    in property <DetailFact> f;
+    spacing: 16px;
+    Text { text: root.f.label; font-size: 14px; color: Theme.muted; vertical-alignment: top; }
+    Text {
+        horizontal-stretch: 1;
+        text: root.f.value;
+        font-size: 14px;
+        font-weight: root.f.empty ? 400 : 500;
+        font-italic: root.f.empty;
+        color: root.f.empty ? Theme.muted : Theme.text;
+        horizontal-alignment: right;
+        wrap: word-wrap;
+    }
+}
+
+export component DetailsPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Detalhes da vaga");
+    PanelHeader {
+        title: @tr("Detalhes da vaga");
+        LinkButton { pad: 0px; text: @tr("Editar"); clicked => { DetailState.open-details(); } }
+    }
+    VerticalLayout {
+        spacing: 10px;
+        for f in DetailState.facts: FactLine { f: f; }
+    }
+}

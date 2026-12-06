@@ -1,0 +1,94 @@
+{
+ "lang": "en-US",
+ "name": "John Carter",
+ "headline": "Senior backend engineer",
+ "contact": [
+  "john.carter@example.com",
+  "+1 512 555 0142",
+  "Austin, TX",
+  "github.com/jcarter"
+ ],
+ "sections": [
+  {
+   "kind": "Experience",
+   "title": "Experience",
+   "entries": [
+    {
+     "title": "Senior software engineer",
+     "subtitle": "Shopline · Austin, TX",
+     "period": "Jan 2021 – Present",
+     "text": null,
+     "bullets": [
+      "Led the migration of the pricing engine from C++ to C# on .NET 8, cutting latency by 41%.",
+      "Designed the GraphQL gateway used by 12 product teams.",
+      "Introduced contract testing and automated tests in the CI/CD pipeline."
+     ],
+     "tags": []
+    },
+    {
+     "title": "Software engineer",
+     "subtitle": "River Analytics · Remote",
+     "period": "Jun 2017 – Dec 2020",
+     "text": null,
+     "bullets": [
+      "Built data ingestion pipelines in Python and Kafka processing 3 TB per day.",
+      "Maintained the Kubernetes clusters on AWS and the Terraform modules."
+     ],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Skills",
+   "title": "Skills",
+   "entries": [
+    {
+     "title": "",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": [
+      "C++",
+      "C#",
+      ".NET",
+      "Python",
+      "Kafka",
+      "GraphQL",
+      "AWS",
+      "Kubernetes",
+      "Terraform"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "Education",
+   "title": "Education",
+   "entries": [
+    {
+     "title": "B.S. in Computer Science",
+     "subtitle": "The University of Texas at Austin",
+     "period": "2013 – 2017",
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Links",
+   "title": "Links",
+   "entries": [
+    {
+     "title": "https://jcarter.dev",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  }
+ ]
+}

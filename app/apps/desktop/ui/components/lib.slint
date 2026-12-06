@@ -1,0 +1,13 @@
+// Single import point for the component library:
+//     import { PrimaryButton, Field, Panel, ... } from "../components/lib.slint";
+// (Slint allows only one `export *` per file, hence the explicit lists.)
+export { Icon, FocusRing, DashedBorder, ButtonBase } from "base.slint";
+export { PrimaryButton, SecondaryButton, DangerButton, LinkButton, IconButton, InfoButton, AddButton } from "buttons.slint";
+export { FieldLabel, FieldMessage, TextBox, Field, TextArea, SearchField, DateField, Select, CheckBox, RadioButton, RadioOption, RadioGroup, SegmentItem, Segmented } from "inputs.slint";
+export { Card, Panel, PanelHeader, PageHeader, BlockTitle, Overline, MutedText, Divider, IconBox, FactRow } from "layout.slint";
+export { TabItem, PillTabs, FilterButtons, SectionTabs } from "tabs.slint";
+export { TagTone, Tag, SelectableTagKind, SelectableTag, BadgeTone, Badge, CountPillKind, CountPill, DotKind, StatusDot, EmptyValue, StatusCell } from "badges.slint";
+export { NoticeTone, Notice, ConfirmationStrip, StepState, StepCircle, StepItem, ProgressStep, ProgressSteps, TimelineItem, CheckKind, CheckListItem, CopyableReference } from "feedback.slint";
+export { OverlayLayer, Scrim, Dialog, Drawer, HelpTone, HelpButton, TooltipText } from "overlays.slint";
+export { TableBox, TableHeader, HeaderCell, TableRow, TableEmpty } from "data.slint";
+export { PieChart, LineChart } from "charts.slint";

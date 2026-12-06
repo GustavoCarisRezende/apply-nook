@@ -1,0 +1,62 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/pdf-model",
+    "crates/ats",
+    "apps/desktop",
+    "apps/mcp",
+    "apps/pdf",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.85"
+
+# Every crate takes its versions from here so the desktop, the MCP service and the
+# PDF helper are built against the same SQLite and the same contracts.
+[workspace.dependencies]
+apply-nook-core = { path = "crates/core" }
+apply-nook-pdf-model = { path = "crates/pdf-model" }
+apply-nook-ats = { path = "crates/ats" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "serde"] }
+uuid = { version = "1.29", features = ["v4", "serde"] }
+sha2 = "0.11"
+base64 = "0.23"
+dirs = "7"
+thiserror = "2"
+anyhow = "1"
+unicode-normalization = "0.1.26"
+regex = "1.13"
+
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "accessibility"] }
+slint-build = "1.19.1"
+rfd = "0.18"
+
+typst = "0.15.1"
+typst-pdf = "0.15.1"
+typst-layout = "0.15.1"
+pdf-extract = "0.12.1"
+
+tempfile = "3"
+
+# MCP adapter and service (apps/mcp)
+rmcp = { version = "3.12", features = ["server", "macros", "transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "signal", "time", "sync"] }
+schemars = "1"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4
+
+# Debug builds of the UI stay usable; dependencies are optimised (typst, skia, sqlite).
+[profile.dev.package."*"]
+opt-level = 2

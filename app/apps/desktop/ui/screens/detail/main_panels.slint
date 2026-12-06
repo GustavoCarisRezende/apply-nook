@@ -1,0 +1,202 @@
+// Detalhe da candidatura — main column: steps, history, job description.
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import {
+    Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, PrimaryButton, LinkButton, StepCircle,
+    StepState, TimelineItem, MutedText, Notice
+} from "../../components/lib.slint";
+import { DetailState, DetailStep } from "state.slint";
+
+// Step row: number, name, date, description, comment and, on the right, the >=136px zone
+// that is the only part that toggles the step (07-etapas-dinamicas.md "Ordem obrigatória").
+component StepRow inherits Rectangle {
+    in property <DetailStep> step;
+    in property <bool> line;
+    min-height: 60px;
+    border-radius: 10px;
+    background: step.current ? Theme.info-bg : transparent;
+    if root.line: Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 12px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            StepCircle {
+                number: root.step.number;
+                state: root.step.done ? StepState.done : root.step.current ? StepState.current : StepState.pending;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 3px;
+            Text {
+                text: root.step.name;
+                font-size: 14.5px;
+                font-weight: root.step.done ? 500 : 600;
+                color: root.step.done ? Theme.muted : Theme.text;
+                wrap: word-wrap;
+            }
+            Text { text: root.step.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            if root.step.desc != "": Text { text: root.step.desc; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            if root.step.comment != "": HorizontalLayout {
+                spacing: 6px;
+                Icon { source: Icons.comment; width: 14px; height: 14px; tint: Theme.muted; y: 2px; }
+                Text {
+                    text: root.step.comment;
+                    font-size: 13px;
+                    font-italic: true;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    accessible-label: @tr("Comentário:") + " " + root.step.comment;
+                }
+            }
+        }
+        zone := ButtonBase {
+            min-width: 136px;
+            border-radius: 10px;
+            enabled: !root.step.locked;
+            disabled-opacity: 1;
+            accessible-role: checkbox;
+            accessible-checked: root.step.done;
+            accessible-label: (root.step.done ? @tr("Desmarcar:") : @tr("Marcar como concluída:")) + " " + root.step.name;
+            accessible-description: root.step.hint;
+            clicked => { DetailState.toggle-step(root.step.id, !root.step.done); }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 12px;
+                padding-left: 12px;
+                padding-right: 16px;
+                if root.step.current: Text {
+                    text: @tr("ATUAL");
+                    font-size: 12px;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    color: Theme.link;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 20px;
+                        height: 20px;
+                        border-radius: 4px;
+                        border-width: root.step.done ? 0px : 1.5px;
+                        border-color: zone.hovered ? Theme.link : Theme.border-strong;
+                        background: root.step.done ? Theme.primary : Theme.input;
+                        opacity: root.step.locked ? 0.45 : 1;
+                        if root.step.done: Icon { source: Icons.check; width: 14px; height: 14px; tint: Theme.on-primary; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component StepsPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Etapas do processo");
+    PanelHeader {
+        title: @tr("Etapas do processo");
+        subtitle: DetailState.steps.length > 1 ? @tr("As etapas são concluídas em ordem. Para desmarcar uma etapa, desmarque antes as seguintes.") : "";
+        VerticalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Gerenciar etapas"); icon: Icons.sliders; clicked => { DetailState.open-steps(); } }
+        }
+    }
+    if DetailState.steps.length == 0: MutedText {
+        text: @tr("Nenhuma etapa cadastrada. Use Gerenciar etapas para montar o processo desta vaga.");
+    }
+    VerticalLayout {
+        for s[i] in DetailState.steps: StepRow {
+            step: s;
+            line: i > 0 && !s.current && !DetailState.steps[i - 1].current;
+        }
+    }
+}
+
+export component HistoryPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Histórico");
+    PanelHeader {
+        title: @tr("Histórico");
+        VerticalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Registrar retorno"); icon: Icons.mail; clicked => { DetailState.open-feedback(); } }
+        }
+    }
+    if DetailState.events.length == 0: MutedText { text: @tr("Nada registrado ainda."); }
+    VerticalLayout {
+        accessible-role: list;
+        for e[i] in DetailState.events: TimelineItem {
+            date: e.date;
+            title: e.title;
+            meta: e.meta;
+            last: i == DetailState.events.length - 1;
+        }
+    }
+}
+
+export component DescriptionPanel inherits Panel {
+    accessible-role: groupbox;
+    accessible-label: @tr("Descrição da vaga");
+    property <length> collapsed-h: 150px;
+    PanelHeader {
+        title: @tr("Descrição da vaga");
+        subtitle: DetailState.desc-meta;
+        if DetailState.has-description: VerticalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Editar"); icon: Icons.edit; clicked => { DetailState.open-desc-editor(); } }
+        }
+    }
+    if DetailState.has-description && DetailState.desc-lang-unknown: Notice {
+        title: @tr("Confirme o idioma da vaga");
+        text: @tr("Não foi possível identificar o idioma do anúncio. Ele é usado para comparar o currículo com a vaga.");
+        SecondaryButton { text: @tr("A vaga está em português"); clicked => { DetailState.confirm-lang(true); } }
+        SecondaryButton { text: @tr("A vaga está em inglês"); clicked => { DetailState.confirm-lang(false); } }
+    }
+    if DetailState.has-description: VerticalLayout {
+        spacing: 8px;
+        body := Rectangle {
+            property <bool> overflows: t.preferred-height > root.collapsed-h;
+            height: DetailState.desc-expanded || !self.overflows ? t.preferred-height : root.collapsed-h;
+            clip: true;
+            t := Text {
+                y: 0;
+                height: self.preferred-height;
+                text: DetailState.desc-text;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+                vertical-alignment: top;
+            }
+            if !DetailState.desc-expanded && body.overflows: Rectangle {
+                y: parent.height - 56px;
+                height: 56px;
+                background: @linear-gradient(180deg, Theme.surface.with-alpha(0) 0%, Theme.surface 100%);
+            }
+        }
+        if body.overflows: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                pad: 0px;
+                text: DetailState.desc-expanded ? @tr("Mostrar menos") : @tr("Mostrar descrição completa");
+                accessible-expanded: DetailState.desc-expanded;
+                clicked => { DetailState.desc-expanded = !DetailState.desc-expanded; }
+            }
+        }
+    }
+    if !DetailState.has-description: VerticalLayout {
+        spacing: 14px;
+        MutedText {
+            text: @tr("Esta candidatura ainda não tem a descrição da vaga. Cole o anúncio para guardar uma cópia, mesmo que o link expire, e comparar o currículo com a vaga.");
+        }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryButton { text: @tr("Colar a descrição"); icon: Icons.file-text; clicked => { DetailState.open-desc-editor(); } }
+        }
+    }
+}

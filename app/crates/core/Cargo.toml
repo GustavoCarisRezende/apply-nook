@@ -1,0 +1,24 @@
+[package]
+name = "apply-nook-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Domain rules and SQLite persistence shared by the Apply Nook desktop and MCP service."
+
+[dependencies]
+apply-nook-pdf-model = { workspace = true }
+apply-nook-ats = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rusqlite = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+dirs = { workspace = true }
+thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

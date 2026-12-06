@@ -1,0 +1,301 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en_US\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# Source strings are pt-BR (@tr in ui/**/*.slint). Keep entries sorted by area when adding.
+
+msgid " pendentes"
+msgstr " pending"
+
+msgid "(citada na vaga)"
+msgstr "(mentioned in the job ad)"
+
+msgid ", {} pendentes"
+msgstr ", {} pending"
+
+msgid "A escolha fica salva neste computador e vale na próxima abertura."
+msgstr "Your choice is saved on this computer and applies the next time you open the app."
+
+msgid "Abre um painel com a explicação"
+msgstr "Opens a panel with the explanation"
+
+msgid "Abrir candidatura"
+msgstr "Open application"
+
+msgid "Adicionar candidatura"
+msgstr "Add application"
+
+msgid "Agente e MCP"
+msgstr "Agent & MCP"
+
+msgid "Análise e download"
+msgstr "Analysis & download"
+
+msgid "Aprovado:"
+msgstr "Passed:"
+
+msgid "Arquivadas"
+msgstr "Archived"
+
+msgid "Ativas"
+msgstr "Active"
+
+msgid "ATUAL"
+msgstr "CURRENT"
+
+msgid "ATUALIZADA"
+msgstr "UPDATED"
+
+msgid "Aviso:"
+msgstr "Warning:"
+
+msgid "Ações vencidas"
+msgstr "Overdue actions"
+
+msgid "Backup e restauração"
+msgstr "Backup & restore"
+
+msgid "Boas-vindas ao Apply Nook"
+msgstr "Welcome to Apply Nook"
+
+msgid "Buscar por cargo ou empresa"
+msgstr "Search by role or company"
+
+msgid "Cadastro rápido"
+msgstr "Quick add"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Candidaturas"
+msgstr "Applications"
+
+msgid "Candidaturas ativas por situação"
+msgstr "Active applications by status"
+
+msgid "Cargo"
+msgstr "Role"
+
+msgid "Claro"
+msgstr "Light"
+
+msgid "concluída"
+msgstr "done"
+
+msgid "Configurações"
+msgstr "Settings"
+
+msgid "Copiada"
+msgstr "Copied"
+
+msgid "Copiar"
+msgstr "Copy"
+
+msgid "CURRÍCULO"
+msgstr "RESUME"
+
+msgid "Data inválida. Use o formato {}."
+msgstr "Invalid date. Use the format {}."
+
+msgid "Descrição e link podem ser completados depois."
+msgstr "Description and link can be added later."
+
+msgid "Detalhe da candidatura"
+msgstr "Application details"
+
+msgid "em andamento"
+msgstr "in progress"
+
+msgid "Em construção"
+msgstr "Under construction"
+
+msgid "Em preparação"
+msgstr "Preparing"
+
+msgid "Em processo"
+msgstr "In process"
+
+msgid "Empresa"
+msgstr "Company"
+
+msgid "Encerrada"
+msgstr "Closed"
+
+msgid "Encerradas"
+msgstr "Closed"
+
+msgid "Enviada"
+msgstr "Submitted"
+
+msgid "Envios a documentar"
+msgstr "Submissions to document"
+
+msgid "Escuro"
+msgstr "Dark"
+
+msgid "Ex.: Desenvolvedor Back-end Pleno"
+msgstr "E.g. Mid-level Back-end Developer"
+
+msgid "Ex.: Quintal Tech"
+msgstr "E.g. Quintal Tech"
+
+msgid "Falha:"
+msgstr "Failed:"
+
+msgid "falhou"
+msgstr "failed"
+
+msgid "Fechar"
+msgstr "Close"
+
+msgid "FERRAMENTAS"
+msgstr "TOOLS"
+
+msgid "Filtrar por situação"
+msgstr "Filter by status"
+
+msgid "Geral"
+msgstr "General"
+
+msgid "Hoje"
+msgstr "Today"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Idioma da interface"
+msgstr "Interface language"
+
+msgid "Início"
+msgstr "Home"
+
+msgid "Já enviei o currículo"
+msgstr "I already sent my resume"
+
+msgid "Limpar busca"
+msgstr "Clear search"
+
+msgid "Limpar filtros"
+msgstr "Clear filters"
+
+msgid "Lista de candidaturas"
+msgstr "Applications list"
+
+msgid "Menu principal"
+msgstr "Main menu"
+
+msgid "Montagem de currículo"
+msgstr "Resume builder"
+
+msgid "Muda os textos do app e a apresentação dos relatórios. Não muda o idioma dos currículos nem os trechos citados das vagas."
+msgstr "Changes the app's texts and how reports are presented. It does not change the language of your resumes or the quoted job ad excerpts."
+
+msgid "Nenhuma candidatura corresponde a este filtro."
+msgstr "No application matches this filter."
+
+msgid "Notificações"
+msgstr "Notifications"
+
+msgid "Não informado"
+msgstr "Not provided"
+
+msgid "O que precisa da sua atenção"
+msgstr "What needs your attention"
+
+msgid "O que significa o destaque"
+msgstr "What the highlight means"
+
+msgid "Oferta"
+msgstr "Offer"
+
+msgid "ordem crescente"
+msgstr "ascending order"
+
+msgid "ordem decrescente"
+msgstr "descending order"
+
+msgid "Para hoje"
+msgstr "Due today"
+
+msgid "pendente"
+msgstr "pending"
+
+msgid "Perfil profissional"
+msgstr "Professional profile"
+
+msgid "Por semana, nas últimas 8 semanas. Você teve atividade em {} delas."
+msgstr "Per week, over the last 8 weeks. You were active in {} of them."
+
+msgid "Preferências do app e cópias de segurança dos seus dados."
+msgstr "App preferences and backups of your data."
+
+msgid "Processo finalizado"
+msgstr "Process finished"
+
+msgid "Próxima ação"
+msgstr "Next action"
+
+msgid "PRÓXIMA AÇÃO"
+msgstr "NEXT ACTION"
+
+msgid "Próximos 7 dias"
+msgstr "Next 7 days"
+
+msgid "página atual"
+msgstr "current page"
+
+msgid "Qualquer"
+msgstr "Any"
+
+msgid "Registros"
+msgstr "Records"
+
+msgid "Revisão de currículo"
+msgstr "Resume review"
+
+msgid "Salva"
+msgstr "Saved"
+
+msgid "Selecione"
+msgstr "Select"
+
+msgid "Semana iniciada em"
+msgstr "Week starting on"
+
+msgid "Seus dados ficam só neste computador. Faça cópias para não perdê-los e restaure uma cópia quando trocar de computador ou precisar voltar atrás."
+msgstr "Your data stays on this computer only. Make backups so you don't lose it, and restore one when you change computers or need to go back."
+
+msgid "Seções das configurações"
+msgstr "Settings sections"
+
+msgid "SITUAÇÃO"
+msgstr "STATUS"
+
+msgid "Sua atividade"
+msgstr "Your activity"
+
+msgid "Tema"
+msgstr "Theme"
+
+msgid "Todas as etapas concluídas, oferta recebida"
+msgstr "All steps done, offer received"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "VAGA"
+msgstr "JOB"
+
+msgid "Vencidas"
+msgstr "Overdue"
+
+msgid "Ver todas"
+msgstr "See all"
+
+msgid "{} ativas · ordenadas pela próxima ação"
+msgstr "{} active · sorted by next action"
+
+msgid "{} de {} etapas concluídas"
+msgstr "{} of {} steps done"

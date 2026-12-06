@@ -1,0 +1,227 @@
+// State of the "Detalhe da candidatura" screen (filled by src/screens/detail/).
+// Every model, form field and open flag lives here so it survives `if` rebuilds.
+import { AppStatus, WhenTone } from "../../types.slint";
+import { BadgeTone } from "../../components/lib.slint";
+
+// A step of the "Etapas do processo" list.
+export struct DetailStep {
+    id: string,
+    number: int,
+    name: string,
+    meta: string,          // "Concluída em 20 nov" / "Prevista para hoje, 15:00" / "Sem data prevista"
+    desc: string,
+    comment: string,
+    done: bool,
+    current: bool,
+    locked: bool,          // the order rule forbids toggling it
+    hint: string,          // why it is locked
+}
+
+// A collapsed/expanded item of the "Gerenciar etapas" drawer.
+export struct DetailDraftStep {
+    number: int,
+    title: string,         // "Etapa sem título" when empty
+    summary: string,       // "Concluída em 20 nov" / "Pendente · prevista para 5 dez, 10:30"
+    done: bool,
+    expanded: bool,
+    up-enabled: bool,
+    down-enabled: bool,
+    remove-enabled: bool,
+    done-enabled: bool,
+    done-hint: string,
+    label: string,         // accessible suffix: step title or "etapa 3"
+}
+
+// History timeline item.
+export struct DetailEvent {
+    date: string,
+    title: string,
+    meta: string,
+}
+
+// A resume version of "Currículo para esta vaga".
+export struct DetailVersion {
+    revision-id: string,
+    generation-id: string, // latest generation of the version ("" = none)
+    title: string,         // "Versão 3"
+    badge: string,
+    badge-tone: BadgeTone,
+    main: bool,            // latest version, highlighted
+    meta: string,
+    file-name: string,
+    analysis: string,
+    review-text: string,   // "Ver revisão" / "Ver conteúdo"
+}
+
+// A submission ("Envios"). kind: 0 documented, 1 presumed, 2 document pending, 3 history.
+export struct DetailSubmission {
+    id: string,
+    title: string,
+    text: string,
+    badge: string,
+    badge-tone: BadgeTone,
+    kind: int,
+}
+
+// A line of "Detalhes da vaga".
+export struct DetailFact {
+    label: string,
+    value: string,
+    empty: bool,
+}
+
+export global DetailState {
+    // ---- header
+    in property <bool> found: true;
+    in property <string> app-id;
+    in property <string> title;
+    in property <string> company;
+    in property <string> mode;              // "Híbrido" ("" = not informed)
+    in property <string> origin-line;       // "Cadastrada em 10 nov pelo Claude Desktop"
+    in property <bool> has-url;
+    in property <AppStatus> status;
+    in property <int> done;
+    in property <int> total;
+    in property <bool> archived;
+    in property <string> archived-title;    // "Candidatura arquivada em 21 nov."
+    // Confirmation strip ("Candidatura recuperada.") and error notice.
+    in-out property <string> strip-title;
+    in-out property <string> strip-text;
+    in-out property <string> error-text;
+
+    // ---- next action
+    in property <bool> has-next;
+    in property <string> next-overline;     // "PRÓXIMA AÇÃO · HOJE, 15:00"
+    in property <WhenTone> next-tone;
+    in property <string> next-title;
+    in property <bool> next-is-step;        // completing it completes the current step
+    in property <string> sent-revision-id;  // version that was sent ("" = none)
+    in property <string> sent-version-text; // "versão 2 do currículo"
+    in property <bool> can-add-next: true;
+
+    // ---- steps
+    in property <[DetailStep]> steps;
+    in-out property <bool> comment-open;
+    in property <string> comment-step-name;
+    in-out property <string> comment-text;
+    in-out property <bool> steps-open;
+    in property <[DetailDraftStep]> draft;
+    in property <string> draft-summary;
+    in property <bool> draft-expanded-done; // the expanded item is done (shows "Concluída em")
+    in-out property <string> ed-title;
+    in-out property <string> ed-desc;
+    in-out property <string> ed-comment;
+    in-out property <string> ed-date;
+    in-out property <string> ed-time;
+    in-out property <string> ed-done-date;
+    in property <string> ed-time-error;
+    in property <string> draft-error;
+
+    // ---- history
+    in property <[DetailEvent]> events;
+    in-out property <bool> fb-open;
+    in-out property <string> fb-date;
+    in-out property <string> fb-channel;
+    in-out property <string> fb-content;
+    in property <string> fb-error;
+
+    // ---- description
+    in property <bool> has-description;
+    in property <string> desc-meta;
+    in property <string> desc-text;
+    in property <bool> desc-lang-unknown;
+    in-out property <bool> desc-expanded;
+    in-out property <bool> desc-view-open;  // read-only drawer opened from the next action
+    in-out property <bool> desc-edit-open;
+    in-out property <string> desc-edit-text;
+    in property <bool> desc-has-approvals;
+    in property <string> desc-edit-error;
+
+    // ---- resume
+    in property <[DetailVersion]> versions;
+    in property <int> gen-state;            // 0 none, 1 pending/running, 2 cancelled
+    in property <string> gen-title;
+    in property <string> gen-detail;
+
+    // ---- submissions
+    in property <[DetailSubmission]> submissions;
+    in-out property <bool> sub-open;
+    in property <int> sub-mode;             // 0 register, 1 document a presumed one, 2 complete the reference
+    in-out property <string> sub-date;
+    in-out property <string> sub-channel;
+    in-out property <string> sub-note;
+    in property <[string]> sub-doc-options; // generated versions…, "Outro arquivo, fora do Apply Nook"
+    in-out property <int> sub-doc-index: -1;
+    in-out property <string> sub-ext-name;
+    in property <string> sub-error;
+    in property <string> sub-ext-error;
+
+    // ---- notes
+    in-out property <string> notes;
+    in property <string> notes-status;
+
+    // ---- job details
+    in property <[DetailFact]> facts;
+    in-out property <bool> det-open;
+    in-out property <string> det-title;
+    in-out property <string> det-company;
+    in-out property <string> det-url;
+    in-out property <string> det-source;
+    in-out property <string> det-location;
+    in-out property <int> det-mode-index;   // 0 not informed, 1 remote, 2 hybrid, 3 on-site
+    in-out property <string> det-contract;
+    in-out property <string> det-salary;
+    in property <string> det-title-error;
+    in property <string> det-company-error;
+
+    // ---- status dialog
+    in-out property <bool> status-open;
+    in-out property <int> status-index;
+    in-out property <int> close-reason-index: -1;
+    in-out property <string> status-note;
+    in property <string> close-reason-error;
+
+    // ---- next action dialog (reschedule / add)
+    in-out property <bool> next-open;
+    in property <bool> next-adding;
+    in-out property <string> next-desc;
+    in-out property <string> next-date;
+    in-out property <string> next-time;
+    in property <string> next-desc-error;
+    in property <string> next-time-error;
+
+    in-out property <bool> delete-open;
+
+    // ---- callbacks (src/screens/detail/)
+    callback open-url();
+    callback open-status();
+    callback save-status();
+    callback archive();
+    callback restore();
+    callback delete-app();
+    callback open-next-editor(bool);        // true = add a new action
+    callback save-next();
+    callback complete-next();
+    callback toggle-step(string, bool);
+    callback save-comment();
+    callback open-steps();
+    callback draft-toggle(int);
+    callback draft-move(int, int);
+    callback draft-remove(int);
+    callback draft-add();
+    callback draft-done(int);
+    callback save-steps();
+    callback open-feedback();
+    callback save-feedback();
+    callback confirm-lang(bool);            // true = pt-BR, false = en-US
+    callback open-desc-editor();
+    callback save-description();
+    callback cancel-generation();
+    callback restart-generation();
+    callback open-submission(int, string);  // mode, submission id
+    callback save-submission();
+    callback discard-submission(string);
+    callback notes-edited();
+    callback open-details();
+    callback save-details();
+}

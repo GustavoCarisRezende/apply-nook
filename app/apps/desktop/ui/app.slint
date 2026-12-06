@@ -1,0 +1,113 @@
+// Apply Nook main window: shell + routing + window-level overlay layer.
+import "../fonts/inter/Inter-Regular.ttf";
+import "../fonts/inter/Inter-Medium.ttf";
+import "../fonts/inter/Inter-SemiBold.ttf";
+import "../fonts/inter/Inter-Bold.ttf";
+import "../fonts/space-grotesk/SpaceGrotesk-Variable.ttf";
+
+import { ScrollView, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Nav, Page, NavParams } from "nav.slint";
+import { L10n, Locale, Util } from "l10n.slint";
+import { AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
+import { Shell, ServiceTone, Sidebar, TopBar } from "shell.slint";
+
+import { FirstRunScreen, FirstRunState, FirstRunOverlays } from "screens/first_run.slint";
+import { HomeScreen, HomeState, HomeOverlays } from "screens/home.slint";
+import { NotificationsScreen, NotificationsState, NotificationsOverlays, NotifCard, NotifAction } from "screens/notifications.slint";
+import { ApplicationsScreen, ApplicationsState, ApplicationsOverlays, AppRow, DupItem } from "screens/applications.slint";
+import { DetailScreen, DetailState, DetailOverlays } from "screens/detail.slint";
+import { ProfileScreen, ProfileState, ProfileOverlays } from "screens/profile.slint";
+import { BuilderScreen, BuilderState, BuilderOverlays } from "screens/builder.slint";
+import { ReviewScreen, ReviewState, ReviewOverlays } from "screens/review.slint";
+import { AnalysisScreen, AnalysisState, AnalysisOverlays, AnBanner, AnCheck, AnFilter, AnFinding, AnFact } from "screens/analysis.slint";
+import { ArchivedScreen, ArchivedState, ArchivedOverlays, ArchivedRow } from "screens/archived.slint";
+import { AgentScreen, AgentState, AgentOverlays } from "screens/agent.slint";
+import { SettingsScreen, SettingsState, SettingsOverlays, BackupCheck } from "screens/settings.slint";
+import { CatalogScreen, CatalogState, CatalogOverlays } from "screens/catalog.slint";
+
+// Everything Rust needs to reach.
+export { Theme, Icons, Nav, Page, NavParams, L10n, Locale, Util, AppStatus, WhenTone, PieSlice, LineSeries, Shell, ServiceTone }
+export { FirstRunState, HomeState, NotificationsState, ApplicationsState, AppRow, DupItem, DetailState, ProfileState }
+export { BuilderState, ReviewState, AnalysisState, ArchivedState, ArchivedRow, AgentState, SettingsState, BackupCheck, CatalogState }
+export { NotifCard, NotifAction }
+export { AnBanner, AnCheck, AnFilter, AnFinding, AnFact }
+
+export component AppWindow inherits Window {
+    title: "Apply Nook";
+    preferred-width: 1440px;
+    preferred-height: 960px;
+    min-width: 600px;
+    min-height: 560px;
+    default-font-family: "Inter";
+    background: Theme.bg;
+
+    // Narrow window: the sidebar becomes a top bar inside the scrolling content.
+    out property <bool> compact: root.width < Theme.compact-breakpoint;
+    // Content geometry, exposed for overlays and Rust (e.g. tests).
+    out property <length> content-pad: sv.pad;
+    out property <length> content-avail: sv.avail;
+    out property <length> content-x: (root.compact || Nav.page == Page.first-run ? 0px : Theme.sidebar-width) + sv.pad;
+
+    // std-widgets (ScrollView scrollbars) follow the app theme, not the OS one.
+    property <bool> dark: Theme.dark;
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
+    // New page: back to the top.
+    property <Page> page: Nav.page;
+    changed page => { sv.content-y = 0; }
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        if !root.compact && Nav.page != Page.first-run: Sidebar { }
+        sv := ScrollView {
+            // Content padding: 20–40px on the sides (3% of the width), 32px on top.
+            property <length> pad: clamp(self.visible-width * 0.03, 20px, 40px);
+            // `avail`: the only width screens use for their breakpoints and column sizes.
+            property <length> avail: self.visible-width - 2 * pad;
+            content-height: content.preferred-height;
+            content := VerticalLayout {
+                width: sv.visible-width;
+                if root.compact && Nav.page != Page.first-run: TopBar { }
+                VerticalLayout {
+                    padding-top: 32px;
+                    padding-bottom: 48px;
+                    padding-left: sv.pad;
+                    padding-right: sv.pad;
+                    if Nav.page == Page.first-run: FirstRunScreen { avail: sv.avail; }
+                    if Nav.page == Page.home: HomeScreen { avail: sv.avail; }
+                    if Nav.page == Page.notifications: NotificationsScreen { avail: sv.avail; }
+                    if Nav.page == Page.applications: ApplicationsScreen { avail: sv.avail; }
+                    if Nav.page == Page.detail: DetailScreen { avail: sv.avail; }
+                    if Nav.page == Page.profile: ProfileScreen { avail: sv.avail; }
+                    if Nav.page == Page.builder: BuilderScreen { avail: sv.avail; }
+                    if Nav.page == Page.review: ReviewScreen { avail: sv.avail; }
+                    if Nav.page == Page.analysis: AnalysisScreen { avail: sv.avail; }
+                    if Nav.page == Page.archived: ArchivedScreen { avail: sv.avail; }
+                    if Nav.page == Page.agent: AgentScreen { avail: sv.avail; }
+                    if Nav.page == Page.settings: SettingsScreen { avail: sv.avail; }
+                    if Nav.page == Page.catalog: CatalogScreen { avail: sv.avail; }
+                }
+            }
+        }
+    }
+
+    // Window-level overlay layer: one host per screen, drawn above sidebar and content.
+    if Nav.page == Page.first-run: FirstRunOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.home: HomeOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.notifications: NotificationsOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.applications: ApplicationsOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.detail: DetailOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.profile: ProfileOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.builder: BuilderOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.review: ReviewOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.analysis: AnalysisOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.archived: ArchivedOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.agent: AgentOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.settings: SettingsOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.catalog: CatalogOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+}

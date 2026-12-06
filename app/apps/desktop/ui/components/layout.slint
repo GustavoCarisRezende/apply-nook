@@ -1,0 +1,156 @@
+// Layout primitives — cards, panels, page header, labels.
+// Responsive rule: components never decide layout from their own width; screens receive
+// `avail` (content width) from the window and pass sizes/flags down.
+import { Theme } from "../theme.slint";
+import { Icon } from "base.slint";
+
+// Surface card: --surface, 1px --border, 12px corners. Put a layout inside.
+export component Card inherits Rectangle {
+    background: Theme.surface;
+    border-color: Theme.border;
+    border-width: 1px;
+    border-radius: Theme.radius;
+}
+
+// Panel (Detalhe da candidatura): card with 22/24px padding and 16px between children.
+// Optional `title` renders a simple header; for header actions use PanelHeader as the first child:
+//     Panel { PanelHeader { title: @tr("Etapas"); LinkButton { text: @tr("Gerenciar"); } } ... }
+export component Panel inherits Card {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <length> spacing: 16px;
+    in property <length> pad-x: 24px;
+    in property <length> pad-y: 22px;
+    VerticalLayout {
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        padding-top: root.pad-y;
+        padding-bottom: root.pad-y;
+        spacing: root.spacing;
+        if root.title != "": VerticalLayout {
+            spacing: 4px;
+            Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            if root.subtitle != "": Text { text: root.subtitle; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        }
+        @children
+    }
+}
+
+// Panel header: title (15px/600) + optional subtitle on the left, children (actions) on the right.
+export component PanelHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 12px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 4px;
+        Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        if root.subtitle != "": Text { text: root.subtitle; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    }
+    HorizontalLayout {
+        horizontal-stretch: 0;
+        spacing: 8px;
+        alignment: end;
+        @children
+    }
+}
+
+// Screen title block: optional overline (e.g. the date), title in Space Grotesk 30px,
+// optional subtitle; children go to the right (search field, info button, actions),
+// bottom-aligned like the canvas header.
+export component PageHeader inherits HorizontalLayout {
+    in property <string> overline;
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: end;
+        spacing: 6px;
+        if root.overline != "": Text { text: root.overline; font-size: 14px; font-weight: 500; color: Theme.muted; }
+        Text {
+            text: root.title;
+            font-family: Theme.display-font;
+            font-size: 30px;
+            font-weight: 600;
+            letter-spacing: -0.4px;
+            color: Theme.text;
+            wrap: word-wrap;
+
+        }
+        if root.subtitle != "": Text { text: root.subtitle; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: end;
+        HorizontalLayout {
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+// Block title inside a screen (15px/600).
+export component BlockTitle inherits Text {
+    font-size: 15px;
+    font-weight: 600;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+// Uppercase small label ("ATIVIDADES", table header, sidebar group). Pass the text already
+// in upper case in @tr (Slint has no text-transform).
+export component Overline inherits Text {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: Theme.muted;
+}
+
+// Secondary body text (13.5px muted, wraps).
+export component MutedText inherits Text {
+    font-size: 13.5px;
+    color: Theme.muted;
+    wrap: word-wrap;
+}
+
+// 1px horizontal rule in --border.
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// Square icon box (44px/10px corners or 36px/8px, 40px for avatars/initials).
+export component IconBox inherits Rectangle {
+    in property <image> icon;
+    in property <color> fg: Theme.link;
+    in property <length> size: 44px;
+    in property <string> initials; // shown instead of the icon when set
+    width: size;
+    height: size;
+    border-radius: size >= 44px ? 10px : size >= 40px ? 10px : 8px;
+    background: Theme.info-bg;
+    if root.initials == "": Icon { source: root.icon; width: root.size / 2; height: root.size / 2; tint: root.fg; }
+    if root.initials != "": Text { text: root.initials; font-size: 14px; font-weight: 700; color: root.fg; }
+}
+
+// Label/value line of a fact list (dl): label 13px muted on the left column, value on the right.
+// Empty values must be passed as EmptyValue text ("Não informado") with `empty: true`.
+export component FactRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> empty;
+    in property <length> label-width: 140px;
+    spacing: 12px;
+    Text { width: root.label-width; text: root.label; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    Text {
+        horizontal-stretch: 1;
+        text: root.value;
+        font-size: 14px;
+        font-italic: root.empty;
+        color: root.empty ? Theme.muted : Theme.text;
+        font-weight: root.empty ? 400 : 500;
+        wrap: word-wrap;
+    }
+}

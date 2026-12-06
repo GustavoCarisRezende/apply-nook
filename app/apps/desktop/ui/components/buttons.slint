@@ -1,0 +1,134 @@
+// Buttons — 02-padroes-de-design.md "Botões", "Botão de exclusão", "Botão de informação",
+// icon buttons of "Item editável".
+import { Theme } from "../theme.slint";
+import { Icon, ButtonBase, DashedBorder } from "base.slint";
+
+// Main action: --primary fill, white 14px/600 text, 44px. One per block.
+export component PrimaryButton inherits ButtonBase {
+    in property <string> text;
+    in property <image> icon;
+    in property <length> button-height: 44px;
+    height: button-height;
+    min-width: lay.preferred-width;
+    border-radius: 8px;
+    background: root.hovered ? Theme.primary-hover : Theme.primary;
+    accessible-label: text;
+    lay := HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: Icon { source: root.icon; width: 16px; height: 16px; tint: Theme.on-primary; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: Theme.on-primary; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+// Alternative action: --border-strong outline, transparent, 40px.
+export component SecondaryButton inherits ButtonBase {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> fg: Theme.text;
+    in property <color> hover-bg: Theme.hover;
+    in property <color> outline: Theme.border-strong;
+    in property <length> button-height: 40px;
+    height: button-height;
+    min-width: lay.preferred-width;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: outline;
+    background: root.hovered ? hover-bg : transparent;
+    accessible-label: text;
+    lay := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: Icon { source: root.icon; width: 16px; height: 16px; tint: root.fg; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: root.fg; font-size: 14px; font-weight: 500; vertical-alignment: center; }
+    }
+}
+
+// Destructive action: secondary button with --danger text/icon and --danger-bg hover.
+// `strong` also paints the outline in --danger (e.g. "Excluir definitivamente").
+export component DangerButton inherits SecondaryButton {
+    in property <bool> strong: false;
+    fg: Theme.danger;
+    hover-bg: Theme.danger-bg;
+    outline: strong ? Theme.danger : Theme.border-strong;
+}
+
+// Light action: --link text, 600, no background ("Limpar filtros", "Ver todas").
+export component LinkButton inherits ButtonBase {
+    in property <string> text;
+    in property <length> font-size: 13.5px;
+    in property <image> icon;
+    in property <color> fg: Theme.link;
+    in property <length> button-height: 36px;
+    in property <length> pad: 8px;
+    height: button-height;
+    min-width: lay.preferred-width;
+    border-radius: 6px;
+    accessible-label: text;
+    lay := HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: 6px;
+        alignment: center;
+        if root.icon.width > 0: Icon { source: root.icon; width: 16px; height: 16px; tint: root.hovered ? Theme.text : root.fg; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            alignment: center;
+            lbl := Text { text: root.text; color: root.hovered ? Theme.text : root.fg; font-size: root.font-size; font-weight: 600; }
+            // underline on hover (canvas: text-decoration underline)
+            Rectangle { height: 1px; background: root.hovered ? Theme.text : transparent; }
+        }
+    }
+}
+
+// Square icon-only button with outline: 36px (default, compact lists) or 40px.
+// Always give `label` (accessible name, e.g. "Mover para cima").
+export component IconButton inherits ButtonBase {
+    in property <image> icon;
+    in property <string> label;
+    in property <length> size: 36px;
+    in property <bool> danger: false;
+    in property <bool> outlined: true;
+    width: size;
+    height: size;
+    border-radius: 8px;
+    border-width: outlined ? 1px : 0px;
+    border-color: Theme.border-strong;
+    background: root.hovered ? (danger ? Theme.danger-bg : Theme.hover) : transparent;
+    accessible-label: label;
+    Icon { source: root.icon; width: 18px; height: 18px; tint: root.danger ? Theme.danger : Theme.text; }
+}
+
+// Round 32px "i" button next to a screen title; opens a drawer with the long explanation.
+export component InfoButton inherits ButtonBase {
+    in property <string> label; // descriptive, e.g. "Como funcionam os dados e as permissões"
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    border-width: 1.5px;
+    border-color: root.hovered ? Theme.link : Theme.border-strong;
+    background: root.hovered ? Theme.hover : transparent;
+    accessible-label: label;
+    accessible-description: @tr("Abre um painel com a explicação");
+    Text { text: "i"; font-family: "Inter"; font-size: 17px; font-weight: 700; font-italic: true; color: Theme.link; }
+}
+
+// Dashed full-width "add" button at the end of an editable list ("Adicionar etapa").
+export component AddButton inherits ButtonBase {
+    in property <string> text;
+    min-height: 48px;
+    border-radius: 8px;
+    background: root.hovered ? Theme.hover : transparent;
+    accessible-label: text;
+    DashedBorder { dash-color: root.hovered ? Theme.link : Theme.border-strong; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding: 12px;
+        Text { text: "+"; font-size: 16px; font-weight: 600; color: Theme.link; vertical-alignment: center; }
+        Text { text: root.text; font-size: 14px; font-weight: 600; color: Theme.link; vertical-alignment: center; }
+    }
+}
