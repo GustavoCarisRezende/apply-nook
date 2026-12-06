@@ -335,19 +335,20 @@ component GeneralTab inherits VerticalLayout {
         }
         MutedText { text: @tr("A escolha fica salva neste computador e vale na próxima abertura."); font-size: 13px; }
     }
-    Panel {
-        title: @tr("Restaurar padrão de fábrica");
-        MutedText { text: @tr("Apaga todos os dados do Apply Nook neste computador e abre o tutorial inicial, como na primeira vez."); font-size: 13px; }
-        HorizontalLayout {
-            alignment: start;
-            DangerButton {
-                text: @tr("Apagar tudo e recomeçar");
-                icon: Icons.trash;
-                clicked => {
-                    SettingsState.reset-error = "";
-                    SettingsState.reset-copy = true;
-                    SettingsState.reset-open = true;
-                }
+}
+
+component ResetPanel inherits Panel {
+    title: @tr("Restaurar padrão de fábrica");
+    MutedText { text: @tr("Apaga todos os dados do Apply Nook neste computador e abre o tutorial inicial, como na primeira vez."); font-size: 13px; }
+    HorizontalLayout {
+        alignment: start;
+        DangerButton {
+            text: @tr("Apagar tudo e recomeçar");
+            icon: Icons.trash;
+            clicked => {
+                SettingsState.reset-error = "";
+                SettingsState.reset-copy = true;
+                SettingsState.reset-open = true;
             }
         }
     }
@@ -368,12 +369,13 @@ component BackupTab inherits VerticalLayout {
         spacing: 20px;
         alignment: start;
         VerticalLayout { width: root.col-w; alignment: start; CopyPanel { two-lists: root.col-w > 520px; } }
-        VerticalLayout { width: root.col-w; alignment: start; RestorePanel { } }
+        VerticalLayout { width: root.col-w; alignment: start; spacing: 20px; RestorePanel { } ResetPanel { } }
     }
     if !root.wide: VerticalLayout {
         spacing: 20px;
         CopyPanel { two-lists: root.col-w > 520px; }
         RestorePanel { }
+        ResetPanel { }
     }
 }
 

@@ -85,7 +85,6 @@ export global AgentState {
     in property <string> connect-error;
     callback open-connect(int /* kind */);
     callback close-connect();
-    callback test-connection();
     callback finish-connect();
     callback open-config-folder();
 
@@ -480,11 +479,10 @@ export component AgentOverlays inherits OverlayLayer {
             command: AgentState.connect-command;
             config-path: AgentState.connect-config-path;
             step2: AgentState.connect-step2;
-            step3: @tr("Teste a conexão. Uma conexão nova começa sem permissões: depois do teste, escolha o que o agente pode acessar.");
+            step3: @tr("Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela começa sem permissões.");
             test-phase: AgentState.connect-phase;
             result: AgentState.connect-result;
             error: AgentState.connect-error;
-            test => { AgentState.test-connection(); }
             open-folder => { AgentState.open-config-folder(); }
         }
     }

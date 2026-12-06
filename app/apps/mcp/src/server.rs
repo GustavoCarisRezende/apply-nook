@@ -215,8 +215,17 @@ impl ServerHandler for ApplyNookServer {
 /// Serves MCP over stdin/stdout until the client disconnects.
 pub async fn serve_stdio(store: Arc<StoreHandle>, token: String) -> anyhow::Result<()> {
     use rmcp::ServiceExt;
-    let server = ApplyNookServer::new(store, token);
+    let server = ApplyNookServer::new(store.clone(), token.clone());
     let running = server.serve(rmcp::transport::stdio()).await?;
+    // The client finished the MCP handshake: record the contact now, so the desktop shows the
+    // connection without waiting for the agent to use a tool. A failure is not fatal here,
+    // because every tool call authenticates again and explains the problem to the agent.
+    tokio::task::spawn_blocking(move || {
+        if let Some(conn) = store.get().ok().and_then(|s| s.authenticate(&token).ok()) {
+            log("mcp", "connected", Some(&conn.id), &[]);
+        }
+    })
+    .await?;
     running.waiting().await?;
     Ok(())
 }

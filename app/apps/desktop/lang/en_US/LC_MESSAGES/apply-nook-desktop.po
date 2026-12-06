@@ -2571,3 +2571,39 @@ msgstr "Make a copy of the data before erasing"
 #: ui/screens/settings.slint
 msgid "A cópia vai para {}"
 msgstr "The copy goes to {}"
+
+#: ui/screens/agent.slint
+msgid "Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela começa sem permissões."
+msgstr "No click needed: when the client opens, it calls Apply Nook with the credential from step 1 and this screen shows the connection. It starts without permissions."
+
+#: ui/screens/first_run.slint
+msgid "Importar meus dados"
+msgstr "Import my data"
+
+#: ui/screens/first_run.slint
+msgid "Já usou o Apply Nook? Importe uma cópia de segurança e pule o preenchimento."
+msgstr "Used Apply Nook before? Import a backup copy and skip the filling in."
+
+#: ui/screens/first_run.slint
+msgid "Esta cópia não pode ser importada"
+msgstr "This copy can't be imported"
+
+#: ui/screens/first_run.slint
+msgid "Importar esta cópia?"
+msgstr "Import this copy?"
+
+#: ui/screens/first_run.slint
+msgid "Arquivo"
+msgstr "File"
+
+#: ui/screens/first_run.slint
+msgid "Importando…"
+msgstr "Importing…"
+
+#: ui/screens/first_run.slint
+msgid "Importar"
+msgstr "Import"
+
+#: ui/screens/first_run.slint
+msgid "Seus dados foram importados. O perfil e as candidaturas já estão aqui."
+msgstr "Your data was imported. The profile and applications are already here."

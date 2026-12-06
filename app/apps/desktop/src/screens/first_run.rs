@@ -11,6 +11,7 @@ use std::rc::Rc;
 use slint::ComponentHandle;
 
 use super::agent::{self, ConnectSession, InstallView};
+use super::settings;
 use crate::ctx::AppCtx;
 use crate::i18n::Lang;
 use crate::service_ctl::{self, Action, Event, CLIENTS};
@@ -22,6 +23,7 @@ const AGENT: i32 = 1;
 const INSTALLING: i32 = 2;
 const CLIENT: i32 = 3;
 const DONE: i32 = 4;
+const IMPORT: i32 = 5;
 
 #[derive(Default)]
 struct Local {
@@ -64,7 +66,13 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
         local(|l| l.skipped = true);
         finish_steps(app, ctx);
     }));
-    st.on_test_connection(on(test_connection));
+    st.on_choose_import(on(|app, ctx| {
+        if settings::choose_file(app, ctx) {
+            go_step(app, IMPORT);
+        }
+    }));
+    st.on_import(on(settings::import_chosen));
+    st.on_cancel_import(on(|app, _| go_step(app, WELCOME)));
     st.on_open_config_folder(on(|_, ctx| {
         let err = agent::open_config_folder(ctx.lang()).unwrap_or_default();
         local(|l| l.error = err);
@@ -91,13 +99,18 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
         let Some(app) = weak.upgrade() else { return };
         let Some(ctx) = ctx_of() else { return };
         choose_client(&ctx, i);
+        wait_connection(&app);
         refresh(&app, &ctx);
     });
     let weak = app.as_weak();
     st.on_finish(move |to_profile| {
         let Some(app) = weak.upgrade() else { return };
         let Some(ctx) = ctx_of() else { return };
-        leave(&app, &ctx, if to_profile { Page::ProfileSetup } else { Page::Home });
+        leave(&app, &ctx, match (to_profile, app.global::<FirstRunState>().get_imported()) {
+            (true, false) => Page::ProfileSetup,
+            (true, true) => Page::Profile,
+            (false, _) => Page::Home,
+        });
     });
 }
 
@@ -123,6 +136,15 @@ fn leave(app: &AppWindow, ctx: &Rc<AppCtx>, page: Page) {
     ctx.history.borrow_mut().clear();
     nav::go(app, ctx, page, nav::no_params(), false);
     crate::app::update_shell(app, ctx);
+}
+
+/// The chosen copy was restored: the person skips the manual filling and goes on to the
+/// optional agent step (connections are never part of a copy).
+pub(crate) fn imported(app: &AppWindow, ctx: &Rc<AppCtx>) {
+    let _ = ctx.store.set_first_run_completed(true);
+    app.global::<FirstRunState>().set_imported(true);
+    go_step(app, AGENT);
+    refresh(app, ctx);
 }
 
 fn drop_session(ctx: &Rc<AppCtx>) {
@@ -173,9 +195,10 @@ fn choose_client(ctx: &Rc<AppCtx>, index: i32) {
     });
 }
 
-fn test_connection(app: &AppWindow, _ctx: &Rc<AppCtx>) {
+/// Starts waiting for the chosen client (already received connections stay as they are).
+fn wait_connection(app: &AppWindow) {
     let Some(id) = local(|l| {
-        let s = l.session.as_mut()?;
+        let s = l.session.as_mut().filter(|s| s.phase == 0)?;
         s.phase = 1;
         Some(s.connection_id.clone())
     }) else {

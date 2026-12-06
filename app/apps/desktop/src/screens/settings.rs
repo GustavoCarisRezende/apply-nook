@@ -66,7 +66,9 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     };
     st.on_choose_folder(on(choose_folder));
     st.on_make_backup(on(make_backup));
-    st.on_choose_file(on(choose_file));
+    st.on_choose_file(on(|app, ctx| {
+        choose_file(app, ctx);
+    }));
     st.on_ask_restore(on(ask_restore));
     st.on_confirm_restore(on(confirm_restore));
     st.on_restored(on(after_restore));
@@ -261,16 +263,18 @@ fn make_backup(app: &AppWindow, ctx: &Rc<AppCtx>) {
 
 // ------------------------------------------------------------------ restore
 
-fn choose_file(app: &AppWindow, ctx: &Rc<AppCtx>) {
+/// Native picker + inspection; false when the person cancelled.
+pub(crate) fn choose_file(app: &AppWindow, ctx: &Rc<AppCtx>) -> bool {
     let lang = ctx.lang();
     let picked = rfd::FileDialog::new()
         .set_title(lang.pick("Escolher arquivo de cópia", "Choose a backup file"))
         .set_directory(backup_dir(ctx))
         .add_filter("Apply Nook", &[apply_nook_core::backup::BACKUP_EXTENSION, "json"])
         .pick_file();
-    if let Some(path) = picked {
-        load_file(app, ctx, &path);
+    if let Some(path) = &picked {
+        load_file(app, ctx, path);
     }
+    picked.is_some()
 }
 
 /// Inspects the chosen file and shows its summary, checks and impact (or why it can't
@@ -499,6 +503,15 @@ fn set_progress(app: &AppWindow, steps: Vec<ProgressStep>) {
     app.global::<SettingsState>().set_rs_steps(ModelRc::new(VecModel::from(steps)));
 }
 
+/// Restores the copy chosen in the first run. There is normally nothing to keep; if there is,
+/// it is copied first.
+pub(crate) fn import_chosen(app: &AppWindow, ctx: &Rc<AppCtx>) {
+    let used = CHOSEN.with(|c| c.borrow().as_ref().is_some_and(|c| c.inspection.current_applications > 0))
+        || ctx.store.get_profile().map_or(true, |p| !p.identity.display_name.is_empty());
+    app.global::<SettingsState>().set_copy_first(used);
+    confirm_restore(app, ctx);
+}
+
 fn confirm_restore(app: &AppWindow, ctx: &Rc<AppCtx>) {
     let st = app.global::<SettingsState>();
     st.set_confirm_open(false);
@@ -579,6 +592,12 @@ fn after_restore(app: &AppWindow, ctx: &Rc<AppCtx>) {
     CHOSEN.with(|c| c.borrow_mut().take());
     ctx.history.borrow_mut().clear();
     app.global::<crate::Nav>().set_can_go_back(false);
+    if app.global::<crate::Nav>().get_page() == crate::Page::FirstRun {
+        let st = app.global::<SettingsState>();
+        st.set_rs_state(0);
+        st.set_copy_first(true);
+        super::first_run::imported(app, ctx);
+    }
     crate::app::refresh_current(app, ctx);
 }
 

@@ -75,6 +75,13 @@ fn tools_follow_the_granted_permissions() {
     let new = store.create_connection(ClientKind::ClaudeCode, "Claude Code").unwrap();
     let mut c = Client::start(dir.path(), &new.token);
 
+    // Opening the client is enough for the desktop to see the connection.
+    let seen = (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        store.get_connection(&new.connection.id).unwrap().last_seen_at.is_some()
+    });
+    assert!(seen);
+
     let tools = c.request("tools/list", json!({}));
     let names = tools["result"]["tools"].as_array().unwrap();
     assert_eq!(names.len(), 14, "{names:?}");
