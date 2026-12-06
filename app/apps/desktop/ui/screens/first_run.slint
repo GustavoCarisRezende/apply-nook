@@ -5,12 +5,13 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import {
-    Icon, PrimaryButton, SecondaryButton, LinkButton, ButtonBase, ProgressStep, ProgressSteps, OverlayLayer,
+    Icon, PrimaryButton, SecondaryButton, LinkButton, ButtonBase, ProgressStep, ProgressSteps, OverlayLayer, FactRow,
 } from "../components/lib.slint";
+import { SettingsState } from "settings.slint";
 import { ClientLogo, ConnectGuide, ResultBox } from "agent_parts.slint";
 
 export global FirstRunState {
-    // 0 Boas-vindas, 1 Agente de IA, 2 Instalação, 3 Conectar um agente, 4 Pronto
+    // 0 Boas-vindas, 1 Agente de IA, 2 Instalação, 3 Conectar um agente, 4 Pronto, 5 Importar uma cópia
     in-out property <int> step: 0;
     in property <[ProgressStep]> install-steps;
     in property <string> install-error;
@@ -29,11 +30,14 @@ export global FirstRunState {
     in property <string> done-title;
     in property <string> done-text;
 
+    in property <bool> imported;     // data came from a copy: nothing to fill in by hand
     callback start();
+    callback choose-import();        // native file picker + inspection (SettingsState.rs-*)
+    callback import();               // restores the chosen copy
+    callback cancel-import();
     callback install();
     callback skip();                 // "Agora não" / "Continuar sem o agente"
     callback choose-client(int);
-    callback test-connection();
     callback open-config-folder();
     callback proceed();              // "Continuar" after the test
     callback later();                // "Conectar depois"
@@ -132,7 +136,7 @@ component StepIndicator inherits HorizontalLayout {
 
 export component FirstRunScreen inherits VerticalLayout {
     in property <length> avail;
-    property <int> index: FirstRunState.step == 0 ? 0 : FirstRunState.step == 4 ? 2 : 1;
+    property <int> index: FirstRunState.step == 0 || FirstRunState.step == 5 ? 0 : FirstRunState.step == 4 ? 2 : 1;
     property <length> card-w: min(640px, root.avail);
     property <length> pad-x: root.card-w < 520px ? 22px : 40px;
     padding-top: 56px;
@@ -176,7 +180,35 @@ export component FirstRunScreen inherits VerticalLayout {
                     }
                     HorizontalLayout {
                         alignment: start;
+                        spacing: 10px;
                         PrimaryButton { text: @tr("Começar"); clicked => { FirstRunState.start(); } }
+                        SecondaryButton { text: @tr("Importar meus dados"); icon: Icons.upload; button-height: 44px; clicked => { FirstRunState.choose-import(); } }
+                    }
+                    Text { text: @tr("Já usou o Apply Nook? Importe uma cópia de segurança e pule o preenchimento."); font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                }
+
+                // 1a. Importar uma cópia (same checks and restore as Configurações › Backup)
+                if FirstRunState.step == 5: VerticalLayout {
+                    spacing: 22px;
+                    FuTitle { text: SettingsState.rs-state == 5 ? @tr("Esta cópia não pode ser importada") : @tr("Importar esta cópia?"); }
+                    if SettingsState.rs-state == 5: ResultBox { text: SettingsState.rs-invalid; danger: true; }
+                    if SettingsState.rs-state != 5: VerticalLayout {
+                        spacing: 8px;
+                        FactRow { label: @tr("Arquivo"); value: SettingsState.rs-file-name; }
+                        FactRow { label: @tr("Criada em"); value: SettingsState.rs-created; }
+                        FactRow { label: @tr("Conteúdo"); value: SettingsState.rs-content; }
+                    }
+                    if SettingsState.rs-state == 4: ResultBox { text: SettingsState.rs-result-title + " " + SettingsState.rs-result-text; danger: true; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        if SettingsState.rs-state != 5: PrimaryButton {
+                            text: SettingsState.rs-state == 2 ? @tr("Importando…") : @tr("Importar");
+                            enabled: SettingsState.rs-state != 2;
+                            clicked => { FirstRunState.import(); }
+                        }
+                        SecondaryButton { text: @tr("Escolher outro arquivo"); button-height: 44px; enabled: SettingsState.rs-state != 2; clicked => { FirstRunState.choose-import(); } }
+                        LinkButton { text: @tr("Voltar"); button-height: 44px; enabled: SettingsState.rs-state != 2; clicked => { FirstRunState.cancel-import(); } }
                     }
                 }
 
@@ -237,12 +269,10 @@ export component FirstRunScreen inherits VerticalLayout {
                         command: FirstRunState.guide-command;
                         config-path: FirstRunState.guide-config-path;
                         step2: FirstRunState.guide-step2;
-                        step3: @tr("Teste a conexão. Ela começa sem permissões: você escolhe o que o agente pode acessar.");
+                        step3: @tr("Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela começa sem permissões.");
                         test-phase: FirstRunState.test-phase;
                         result: FirstRunState.test-result;
                         error: FirstRunState.guide-error;
-                        primary-test: false;
-                        test => { FirstRunState.test-connection(); }
                         open-folder => { FirstRunState.open-config-folder(); }
                     }
                     if FirstRunState.client < 0 && FirstRunState.guide-error != "": ResultBox { text: FirstRunState.guide-error; danger: true; }
@@ -259,8 +289,15 @@ export component FirstRunScreen inherits VerticalLayout {
                     spacing: 22px;
                     FuTitle { text: FirstRunState.done-title; }
                     FuText { text: FirstRunState.done-text; }
-                    FuNote { text: @tr("O próximo passo é o seu perfil profissional: experiências, projetos e competências. É dele que saem todos os currículos."); }
-                    HorizontalLayout {
+                    if !FirstRunState.imported: FuNote { text: @tr("O próximo passo é o seu perfil profissional: experiências, projetos e competências. É dele que saem todos os currículos."); }
+                    if FirstRunState.imported: FuNote { text: @tr("Seus dados foram importados. O perfil e as candidaturas já estão aqui."); }
+                    if FirstRunState.imported: HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        PrimaryButton { text: @tr("Ir para o Início"); clicked => { FirstRunState.finish(false); } }
+                        SecondaryButton { text: @tr("Ver o perfil"); button-height: 44px; clicked => { FirstRunState.finish(true); } }
+                    }
+                    if !FirstRunState.imported: HorizontalLayout {
                         alignment: start;
                         spacing: 10px;
                         PrimaryButton { text: @tr("Preencher o perfil"); clicked => { FirstRunState.finish(true); } }

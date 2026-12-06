@@ -80,9 +80,8 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 | 5 | Rosa | `#E24D8B` | `#EE7FAC` | Oferta |
 
 - As cores são atribuídas sempre nessa ordem, nunca sorteadas.
-- No modo claro, as cores 2 a 5 têm menos de 3:1 de contraste com o fundo branco. Por isso todo gráfico mostra os valores em texto: número dentro da fatia, legenda com valores e balão ao passar o mouse.
+- No modo claro, as cores 2 a 5 têm menos de 3:1 de contraste com o fundo branco. Por isso todo gráfico mostra os valores em texto: legenda com valores e balão ao passar o mouse.
 - Textos e valores dos gráficos usam as cores de texto, nunca a cor da série.
-- Número dentro de fatia: branco sobre o azul e azul-marinho escuro (`#0A1122` / `#0D1830`) sobre as outras cores.
 - Ponto em aberto: os dois gráficos do Início reaproveitam as mesmas cores com significados diferentes.
 
 ## Tipografia
@@ -178,7 +177,7 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 ### Gráficos
 
 - Ficam dentro de cards (`chart-card`) com título e, quando fizer sentido, um link "Ver todas".
-- Pizza: fatias separadas por 2,5 px da cor da superfície, quantidade dentro de cada fatia e legenda sempre abaixo.
+- Pizza: fatias separadas por 2,5 px da cor da superfície, sem número dentro das fatias e legenda sempre abaixo.
 - Linhas: traço de 2 px com pontas arredondadas, grade horizontal em `--border` e eixos em `--border-strong`. Os rótulos dos eixos ficam fora do gráfico, em 12 px, e a legenda fica acima.
 - Ao passar o mouse: na pizza, a fatia e o item da legenda em foco são destacados juntos, nos dois sentidos. A fatia mantém a cor, o item ganha fundo `--hover` e nome em negrito, e as demais fatias ficam com 35% de opacidade e os demais itens com 45%; nas linhas, aparecem a linha vertical, os pontos (4,5 px de raio com contorno da superfície) e um balão com os valores.
 - Lado a lado, em proporção 3/8 e 5/8. Em telas estreitas, um embaixo do outro.

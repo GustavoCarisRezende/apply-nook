@@ -38,7 +38,7 @@ Regras:
 
 Gráfico de pizza com a quantidade de candidaturas ativas em cada situação: **Salva**, **Em preparação**, **Enviada**, **Em processo** e **Oferta**. **Encerrada** fica de fora.
 
-- Cada fatia mostra a quantidade dentro dela. Ao passar o mouse sobre uma fatia, ela e o item correspondente da legenda ficam em destaque e o restante fica esmaecido. Um balão mostra a situação, a quantidade e o percentual.
+- As fatias não têm número. As quantidades ficam na legenda e no balão. Ao passar o mouse sobre uma fatia, ela e o item correspondente da legenda ficam em destaque e o restante fica esmaecido. Um balão mostra a situação, a quantidade e o percentual.
 - O destaque também funciona no sentido inverso: passar o mouse sobre um item da legenda destaca a fatia correspondente.
 - A legenda fica sempre abaixo do gráfico, com cor, situação, quantidade e percentual, e termina com a linha **Total**. Ela ocupa uma coluna quando o card é estreito e duas quando o card tem mais de 640 px.
 - O gráfico ocupa 3/8 da linha e o gráfico de atividade, 5/8. Em telas estreitas, os dois ficam um embaixo do outro.

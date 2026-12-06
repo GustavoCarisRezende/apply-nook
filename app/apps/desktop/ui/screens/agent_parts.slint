@@ -3,7 +3,7 @@
 // "Testar a conexão" block.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Icon, LinkButton, PrimaryButton, SecondaryButton, StepCircle, StepState } from "../components/lib.slint";
+import { Icon, LinkButton, SecondaryButton, StepCircle, StepState } from "../components/lib.slint";
 
 // Client icon box with the initials (the brand icons wait for trademark approval).
 export component ClientLogo inherits Rectangle {
@@ -123,8 +123,6 @@ export component ConnectGuide inherits VerticalLayout {
     in property <int> test-phase;
     in property <string> result;
     in property <string> error;
-    in property <bool> primary-test: true;
-    callback test();
     callback open-folder();
     spacing: 16px;
     GuideStep {
@@ -145,21 +143,14 @@ export component ConnectGuide inherits VerticalLayout {
     GuideStep {
         number: 3;
         Text { text: root.step3; font-size: 14px; color: Theme.text; wrap: word-wrap; }
-        HorizontalLayout {
+        if root.test-phase != 2: HorizontalLayout {
+            spacing: 10px;
             alignment: start;
-            if root.primary-test: PrimaryButton {
-                text: root.test-phase == 1 ? @tr("Aguardando a conexão…") : @tr("Testar a conexão");
-                enabled: root.test-phase != 1 && root.test-phase != 2;
-                clicked => { root.test(); }
-            }
-            if !root.primary-test: SecondaryButton {
-                text: root.test-phase == 1 ? @tr("Aguardando a conexão…") : @tr("Testar a conexão");
-                enabled: root.test-phase != 1 && root.test-phase != 2;
-                clicked => { root.test(); }
-            }
+            VerticalLayout { alignment: center; Icon { source: Icons.clock; width: 18px; height: 18px; tint: Theme.link; } }
+            Text { text: @tr("Aguardando a conexão…"); font-size: 14px; font-weight: 600; color: Theme.link; vertical-alignment: center; }
         }
     }
     if root.test-phase == 2: ResultBox { text: root.result; }
-    if root.test-phase == 3: ResultBox { text: root.result; danger: true; }
+    if root.test-phase == 3: ResultBox { text: root.result; }
     if root.error != "": ResultBox { text: root.error; danger: true; }
 }

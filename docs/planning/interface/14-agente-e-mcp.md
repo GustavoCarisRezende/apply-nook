@@ -40,7 +40,7 @@ O protótipo tem um seletor **Simular estado do serviço**, marcado como "só no
 - Cliente conectado: data do último acesso, as cinco permissões como caixas de seleção e **Revogar acesso**.
 - Retirar **Gerar PDF** ou **Editar candidaturas** cancela na hora os pedidos pendentes e em execução daquela conexão. Um aviso diz quantos foram cancelados e que marcar de novo não os retoma. Retirar **Editar candidaturas** também cancela os cadastros que aguardam confirmação.
 - **Revogar acesso** pede confirmação, retira todas as permissões e cancela os pedidos e cadastros pendentes da conexão.
-- **Conectar** abre um painel lateral com os passos do cliente: o instalador da extensão no Claude Desktop, ou um comando com **Copiar** no Claude Code e no Codex. **Testar a conexão** confirma que a conexão chegou. Só depois o botão **Escolher as permissões** fica disponível.
+- **Conectar** abre um painel lateral com os passos do cliente: o instalador da extensão no Claude Desktop, ou um comando com **Copiar** no Claude Code e no Codex. A tela espera a conexão sozinha ([como é reconhecida](03-primeiro-uso.md#como-a-conexão-é-reconhecida)). Só depois o botão **Escolher as permissões** fica disponível.
 - Uma conexão nova começa sem permissões, como pede a especificação. O cartão avisa isso até a pessoa marcar alguma.
 - **A confirmar:** os comandos mostrados (`claude mcp add apply-nook -- apply-nook-mcp` e o equivalente do Codex) são ilustrativos. O nome do executável será definido na implementação.
 

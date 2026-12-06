@@ -22,6 +22,10 @@ Aba **Backup e restauração** da tela [Configurações](15-configuracoes.md), d
 - **Sucesso:** a tela confirma a restauração, informa onde ficou a cópia dos dados anteriores e mostra o próximo passo, **Conectar os agentes**, que leva à tela Agente e MCP.
 - **Falha:** a tela avisa que nada mudou e que o app voltou a usar os dados de antes, mostra o motivo e a etapa que falhou e oferece **Tentar de novo** e **Escolher outro arquivo**. O protótipo tem a caixa **Simular falha na troca da base**, marcada como "só no protótipo".
 
+## Restaurar padrão de fábrica
+
+Painel abaixo de **Restaurar uma cópia**. **Apagar tudo e recomeçar** remove o perfil, as candidaturas, os currículos, o histórico, as preferências, as conexões dos agentes e o serviço MCP. Pede confirmação e, por padrão, faz uma cópia antes. Se a cópia ou a remoção do serviço falhar, nada é apagado. Depois, o app reinicia no [primeiro uso](03-primeiro-uso.md). PDFs e cópias salvos continuam nas pastas.
+
 ## Pontos em aberto
 
 - Se o app oferece cópias automáticas periódicas.

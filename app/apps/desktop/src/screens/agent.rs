@@ -248,8 +248,9 @@ pub(crate) fn stop_polls() {
     POLL_GEN.with(|g| g.set(g.get() + 1));
 }
 
-/// Polls `get_connection` until `last_seen_at` is set or the time runs out, then calls
-/// `done(app, ctx, received)`.
+/// Waits until the client reaches the MCP server with this connection's credential
+/// (`last_seen_at`) and calls `done(app, ctx, true)`. After a while without news it also calls
+/// `done(app, ctx, false)` once, to show what to check, and keeps waiting.
 pub(crate) fn poll_connection(app: &AppWindow, connection_id: String, done: fn(&AppWindow, &Rc<AppCtx>, bool)) {
     stop_polls();
     let generation = POLL_GEN.with(|g| g.get());
@@ -269,10 +270,11 @@ fn schedule_poll(
         }
         let (Some(app), Some(ctx)) = (weak.upgrade(), CTX.with(|c| c.borrow().clone())) else { return };
         let seen = ctx.store.get_connection(&id).map(|c| c.last_seen_at.is_some()).unwrap_or(false);
-        if seen || attempt + 1 >= TEST_ATTEMPTS {
+        if seen || attempt + 1 == TEST_ATTEMPTS {
             done(&app, &ctx, seen);
-        } else {
-            schedule_poll(weak, id, done, generation, attempt + 1);
+        }
+        if !seen {
+            schedule_poll(weak, id, done, generation, attempt.saturating_add(1));
         }
     });
 }
@@ -314,12 +316,12 @@ pub(crate) fn guide_texts(lang: Lang, session: &ConnectSession) -> GuideTexts {
             "Save the file and restart Claude Desktop so it loads Apply Nook.",
         ),
         ClientKind::ClaudeCode => lang.pick(
-            "Abra o Claude Code e rode /mcp para conferir se o Apply Nook aparece na lista.",
-            "Open Claude Code and run /mcp to check that Apply Nook is listed.",
+            "Abra uma sessão nova do Claude Code. Se já houver uma aberta, feche e abra de novo.",
+            "Open a new Claude Code session. If one is already open, close and reopen it.",
         ),
         _ => lang.pick(
-            "Abra o Codex e confira se o Apply Nook aparece na lista de servidores MCP.",
-            "Open Codex and check that Apply Nook appears among the MCP servers.",
+            "Abra uma sessão nova do Codex. Se já houver uma aberta, feche e abra de novo.",
+            "Open a new Codex session. If one is already open, close and reopen it.",
         ),
     };
     let config_path = if desktop {
@@ -334,8 +336,8 @@ pub(crate) fn guide_texts(lang: Lang, session: &ConnectSession) -> GuideTexts {
 pub(crate) fn timeout_text(lang: Lang, kind: ClientKind) -> String {
     let name = service_ctl::client_name(kind);
     match lang {
-        Lang::PtBr => format!("Ainda não recebemos a conexão do {name}. Confira se o passo 1 foi feito e se o cliente foi reiniciado; depois teste de novo."),
-        Lang::EnUs => format!("No connection from {name} yet. Check that step 1 was done and the client was restarted, then test again."),
+        Lang::PtBr => format!("Ainda não recebemos a conexão do {name}. Confira se o passo 1 foi feito e feche e abra o cliente de novo. Continuamos esperando."),
+        Lang::EnUs => format!("No connection from {name} yet. Check that step 1 was done, then close and reopen the client. We keep waiting."),
     }
 }
 
@@ -414,7 +416,6 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.on_test_service(on(test_service));
     st.on_disable_service(on(disable_service));
     st.on_close_connect(on(close_connect));
-    st.on_test_connection(on(test_connection));
     st.on_finish_connect(on(finish_connect));
     st.on_open_config_folder(on(|app, ctx| {
         let err = open_config_folder(ctx.lang()).unwrap_or_default();
@@ -600,6 +601,7 @@ fn open_connect(app: &AppWindow, ctx: &Rc<AppCtx>, kind: i32) {
         }
     }
     app.global::<AgentState>().set_connect_kind(kind_index(kind) as i32);
+    test_connection(app, ctx);
 }
 
 fn close_connect(app: &AppWindow, ctx: &Rc<AppCtx>) {
