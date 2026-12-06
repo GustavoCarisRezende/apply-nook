@@ -74,9 +74,13 @@ fn candidates() -> Vec<PathBuf> {
     out
 }
 
-/// The path shown in the client instructions: the located binary, or its bare name.
+/// The path shown in the client instructions: the installed copy (it stays put when the app
+/// moves), else the located binary, else its bare name.
 pub fn display_path() -> String {
-    locate().map(|p| p.display().to_string()).unwrap_or_else(|| exe_name().to_string())
+    let installed = apply_nook_core::db::default_data_dir().join("bin").join(exe_name());
+    Some(installed)
+        .filter(|p| p.is_file())
+        .or_else(locate).map(|p| p.display().to_string()).unwrap_or_else(|| exe_name().to_string())
 }
 
 // ------------------------------------------------------------------ install progress

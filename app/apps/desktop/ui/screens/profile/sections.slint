@@ -339,7 +339,8 @@ export component SkillsTab inherits Panel {
                     spacing: 16px;
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        width: 0px;
+                        min-width: 0px;
+                        preferred-width: 0px;
                         spacing: 3px;
                         alignment: center;
                         Text { text: s.name; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
@@ -347,7 +348,8 @@ export component SkillsTab inherits Panel {
                     }
                     VerticalLayout {
                         horizontal-stretch: 1;
-                        width: 0px;
+                        min-width: 0px;
+                        preferred-width: 0px;
                         spacing: 3px;
                         alignment: center;
                         Text {

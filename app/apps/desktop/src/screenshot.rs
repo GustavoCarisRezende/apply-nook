@@ -16,9 +16,12 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferTyp
 use slint::platform::{Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, Rgb8Pixel};
 
+use apply_nook_core::dashboard::ListQuery;
+use apply_nook_core::pdf_engine::{FakeBehavior, FakeEngine, HelperEngine};
+
 use crate::ctx::{AppCtx, StoreSource};
 use crate::i18n::Lang;
-use crate::{app, arg_value, nav, CatalogState, HomeState, NavParams, Page};
+use crate::{app, arg_value, nav, AppWindow, CatalogState, HomeState, NavParams, Page};
 
 struct Headless {
     window: Rc<MinimalSoftwareWindow>,
@@ -68,7 +71,7 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
         },
     };
     let page = nav::page_from_name(base).ok_or_else(|| format!("unknown page '{page_name}'"))?;
-    let mut params = NavParams::default();
+    let mut params = demo_params(&ctx, page, variant);
     if page == Page::Settings && variant.starts_with("backup") {
         params.tab = 1;
     }
@@ -97,6 +100,9 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     }
     if page == Page::Agent {
         crate::screens::agent::debug_variant(&ui, &ctx, variant);
+    }
+    if page == Page::Analysis && !variant.is_empty() {
+        analysis_variant(&ui, &ctx, variant)?;
     }
     if page == Page::FirstRun {
         crate::screens::first_run::demo_step(&ui, &ctx, variant);
@@ -172,5 +178,56 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     enc.write_header()?.write_image_data(&bytes)?;
     eprintln!("saved {out} ({pw}x{ph})");
     drop(ui);
+    Ok(())
+}
+
+/// Route params that open the pages which need a record on the demo Rota Fintech application
+/// (`detail-archived` opens the first archived one).
+fn demo_params(ctx: &AppCtx, page: Page, variant: &str) -> NavParams {
+    let mut params = NavParams::default();
+    if !matches!(page, Page::Detail | Page::Builder | Page::Review | Page::Analysis) {
+        return params;
+    }
+    let store = &ctx.store;
+    let id = if variant == "archived" {
+        params.from_archived = true;
+        store.list_archived("").ok().and_then(|rows| rows.into_iter().next().map(|r| r.id))
+    } else {
+        let query = ListQuery { search: "Rota Fintech".into(), ..Default::default() };
+        store.list_applications(&query).ok().and_then(|l| l.rows.into_iter().next().map(|r| r.id))
+    };
+    let Some(id) = id else { return params };
+    if page == Page::Review {
+        if let Some(rev) = store.list_revisions(&id).ok().and_then(|r| r.into_iter().next()) {
+            params.revision_id = rev.id.into();
+        }
+    }
+    if page == Page::Analysis {
+        if let Some(g) = store.list_generations(&id).ok().and_then(|g| g.into_iter().max_by_key(|g| g.number)) {
+            params.generation_id = g.id.into();
+        }
+    }
+    params.application_id = id.into();
+    params
+}
+
+/// `analysis-new` renders with the real PDF helper, `analysis-<inconclusive|failed|render>` with
+/// a fake engine, and the remaining variants show a download state.
+fn analysis_variant(ui: &AppWindow, ctx: &Rc<AppCtx>, variant: &str) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::screens::analysis;
+    let behavior = match variant {
+        "new" => {
+            analysis::generate_now(ui, ctx, &HelperEngine::locate()?, false);
+            return Ok(());
+        }
+        "inconclusive" => FakeBehavior::Inconclusive,
+        "failed" => FakeBehavior::FailedLegibility,
+        "render" => FakeBehavior::RenderFailure,
+        _ => {
+            analysis::debug_download_state(ui, ctx, variant);
+            return Ok(());
+        }
+    };
+    analysis::generate_now(ui, ctx, &FakeEngine::new(behavior), false);
     Ok(())
 }
