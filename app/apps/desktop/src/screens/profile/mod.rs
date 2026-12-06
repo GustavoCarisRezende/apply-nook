@@ -3,6 +3,7 @@
 
 mod editor;
 mod format;
+pub mod setup;
 
 use std::rc::Rc;
 
@@ -74,6 +75,7 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
             .map(|v| mini(&v.id, &v.role, format::join_dot([v.org.clone().unwrap_or_default(), v.period.clone().unwrap_or_default()])))
             .collect(),
     ));
+    setup::refresh(app);
 }
 
 /// Screenshot helper (`--screenshot profile-<variant>`): opens a tab or a drawer on demo data.

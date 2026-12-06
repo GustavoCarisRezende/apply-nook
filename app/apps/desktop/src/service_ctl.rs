@@ -247,6 +247,18 @@ where
     });
 }
 
+/// Removes the service and waits for it (call from a worker thread). Nothing to do when the
+/// binary is not part of this installation.
+pub fn uninstall_blocking() -> Result<(), Failure> {
+    let Some(bin) = locate() else { return Ok(()) };
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err(Failure::Busy);
+    }
+    let result = run(&bin, Action::Uninstall, &|_| {});
+    BUSY.store(false, Ordering::SeqCst);
+    result
+}
+
 /// True while an install/uninstall runs.
 pub fn busy() -> bool {
     BUSY.load(Ordering::SeqCst)

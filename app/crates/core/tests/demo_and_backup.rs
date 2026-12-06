@@ -190,3 +190,34 @@ fn inspect_rejects_tampered_or_newer_or_broken_backups() {
     assert!(s.inspect_backup(&path).is_ok());
     let _ = (JobState::Pending, NotificationState::Pending);
 }
+
+#[test]
+fn factory_reset_erases_everything_including_the_file_content() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("apply-nook.db");
+    let s = Store::open(&path).unwrap();
+    seed_demo(&s, s.clock()).unwrap();
+    s.set_first_run_completed(true).unwrap();
+    s.set_theme(apply_nook_core::settings::Theme::Light).unwrap();
+    let old = s.instance_id().unwrap();
+
+    s.factory_reset().unwrap();
+
+    let p = s.get_profile().unwrap();
+    assert!(p.identity.display_name.is_empty() && p.experiences.is_empty() && p.skills.is_empty());
+    assert!(s.list_applications(&ListQuery::default()).unwrap().rows.is_empty());
+    assert!(s.list_archived("").unwrap().is_empty());
+    assert!(s.list_connections().unwrap().is_empty());
+    assert_eq!(s.pending_notification_count().unwrap(), 0);
+    assert_eq!(s.settings().unwrap(), Store::open_in_memory().unwrap().settings().unwrap());
+    assert!(!s.service_status().unwrap().installed);
+    assert_ne!(s.instance_id().unwrap(), old);
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(!bytes.windows(13).any(|w| w == b"Marina Duarte"));
+
+    // The database keeps working, here and for a new opening.
+    drop(s);
+    let s = Store::open(&path).unwrap();
+    assert!(!s.settings().unwrap().first_run_completed);
+    assert!(seed_demo(&s, s.clock()).unwrap().seeded);
+}

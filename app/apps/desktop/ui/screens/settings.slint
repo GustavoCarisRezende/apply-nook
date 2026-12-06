@@ -6,7 +6,7 @@ import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
 import {
     PageHeader, SectionTabs, Panel, Select, Segmented, OverlayLayer, MutedText, Icon, PrimaryButton,
-    SecondaryButton, CheckBox, CheckKind, CheckListItem, ProgressStep, ProgressSteps, Dialog, FieldLabel,
+    SecondaryButton, DangerButton, CheckBox, CheckKind, CheckListItem, ProgressStep, ProgressSteps, Dialog, FieldLabel,
     FactRow, LinkButton
 } from "../components/lib.slint";
 
@@ -45,6 +45,13 @@ export global SettingsState {
     in-out property <bool> confirm-open;
     in property <string> confirm-title;
     in property <string> confirm-text;
+    // ---- Restaurar padrão de fábrica
+    in-out property <bool> reset-open;
+    in-out property <bool> reset-copy: true;  // make a backup in `folder` before erasing
+    in-out property <bool> reset-running;
+    in-out property <string> reset-error;
+    callback confirm-reset();                 // worker thread; the app restarts at the end
+
     callback choose-file();                   // native file picker + inspection
     callback ask-restore();                   // fills the confirmation, opens it
     callback confirm-restore();               // worker thread
@@ -328,6 +335,22 @@ component GeneralTab inherits VerticalLayout {
         }
         MutedText { text: @tr("A escolha fica salva neste computador e vale na próxima abertura."); font-size: 13px; }
     }
+    Panel {
+        title: @tr("Restaurar padrão de fábrica");
+        MutedText { text: @tr("Apaga todos os dados do Apply Nook neste computador e abre o tutorial inicial, como na primeira vez."); font-size: 13px; }
+        HorizontalLayout {
+            alignment: start;
+            DangerButton {
+                text: @tr("Apagar tudo e recomeçar");
+                icon: Icons.trash;
+                clicked => {
+                    SettingsState.reset-error = "";
+                    SettingsState.reset-copy = true;
+                    SettingsState.reset-open = true;
+                }
+            }
+        }
+    }
 }
 
 // Two panels side by side (stacked under ~900px of content).
@@ -383,5 +406,19 @@ export component SettingsOverlays inherits OverlayLayer {
         primary-text: @tr("Restaurar e substituir os dados");
         secondary => { SettingsState.confirm-open = false; }
         primary => { SettingsState.confirm-restore(); }
+    }
+    if SettingsState.reset-open: Dialog {
+        title: @tr("Apagar tudo e recomeçar?");
+        text: @tr("Esta ação não pode ser desfeita. Ela remove o perfil, as candidaturas, os currículos, o histórico, as preferências, as conexões dos agentes e o serviço MCP. Os PDFs e as cópias que você salvou continuam nas pastas.");
+        icon: Icons.triangle-warning;
+        danger-icon: true;
+        danger: true;
+        primary-enabled: !SettingsState.reset-running;
+        primary-text: SettingsState.reset-running ? @tr("Apagando…") : @tr("Apagar tudo");
+        secondary => { if !SettingsState.reset-running { SettingsState.reset-open = false; } }
+        primary => { SettingsState.confirm-reset(); }
+        CheckBox { text: @tr("Fazer uma cópia dos dados antes de apagar"); checked <=> SettingsState.reset-copy; enabled: !SettingsState.reset-running; }
+        if SettingsState.reset-copy: MutedText { text: @tr("A cópia vai para {}", SettingsState.folder); font-size: 13px; }
+        if SettingsState.reset-error != "": Text { text: SettingsState.reset-error; font-size: 13.5px; color: Theme.danger; wrap: word-wrap; }
     }
 }

@@ -97,7 +97,7 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.on_finish(move |to_profile| {
         let Some(app) = weak.upgrade() else { return };
         let Some(ctx) = ctx_of() else { return };
-        leave(&app, &ctx, if to_profile { Page::Profile } else { Page::Home });
+        leave(&app, &ctx, if to_profile { Page::ProfileSetup } else { Page::Home });
     });
 }
 

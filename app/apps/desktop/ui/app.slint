@@ -14,6 +14,7 @@ import { AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
 import { Shell, ServiceTone, Sidebar, TopBar } from "shell.slint";
 
 import { FirstRunScreen, FirstRunState, FirstRunOverlays } from "screens/first_run.slint";
+import { ProfileSetupScreen, ProfileSetupOverlays } from "screens/profile_setup.slint";
 import { HomeScreen, HomeState, HomeOverlays } from "screens/home.slint";
 import { NotificationsScreen, NotificationsState, NotificationsOverlays, NotifCard, NotifAction } from "screens/notifications.slint";
 import { ApplicationsScreen, ApplicationsState, ApplicationsOverlays, AppRow, DupItem } from "screens/applications.slint";
@@ -45,10 +46,12 @@ export component AppWindow inherits Window {
 
     // Narrow window: the sidebar becomes a top bar inside the scrolling content.
     out property <bool> compact: root.width < Theme.compact-breakpoint;
+    // Guided flows use the whole window, without the menu.
+    property <bool> full-page: Nav.page == Page.first-run || Nav.page == Page.profile-setup;
     // Content geometry, exposed for overlays and Rust (e.g. tests).
     out property <length> content-pad: sv.pad;
     out property <length> content-avail: sv.avail;
-    out property <length> content-x: (root.compact || Nav.page == Page.first-run ? 0px : Theme.sidebar-width) + sv.pad;
+    out property <length> content-x: (root.compact || root.full-page ? 0px : Theme.sidebar-width) + sv.pad;
 
     // std-widgets (ScrollView scrollbars) follow the app theme, not the OS one.
     property <bool> dark: Theme.dark;
@@ -57,13 +60,15 @@ export component AppWindow inherits Window {
     // New page: back to the top.
     property <Page> page: Nav.page;
     changed page => { sv.content-y = 0; }
+    property <int> setup-step: ProfileState.setup-step;
+    changed setup-step => { sv.content-y = 0; }
 
     HorizontalLayout {
         x: 0;
         y: 0;
         width: root.width;
         height: root.height;
-        if !root.compact && Nav.page != Page.first-run: Sidebar { }
+        if !root.compact && !root.full-page: Sidebar { }
         sv := ScrollView {
             // Content padding: 20–40px on the sides (3% of the width), 32px on top.
             property <length> pad: clamp(self.visible-width * 0.03, 20px, 40px);
@@ -72,13 +77,14 @@ export component AppWindow inherits Window {
             content-height: content.preferred-height;
             content := VerticalLayout {
                 width: sv.visible-width;
-                if root.compact && Nav.page != Page.first-run: TopBar { }
+                if root.compact && !root.full-page: TopBar { }
                 VerticalLayout {
                     padding-top: 32px;
                     padding-bottom: 48px;
                     padding-left: sv.pad;
                     padding-right: sv.pad;
                     if Nav.page == Page.first-run: FirstRunScreen { avail: sv.avail; }
+                    if Nav.page == Page.profile-setup: ProfileSetupScreen { avail: sv.avail; }
                     if Nav.page == Page.home: HomeScreen { avail: sv.avail; }
                     if Nav.page == Page.notifications: NotificationsScreen { avail: sv.avail; }
                     if Nav.page == Page.applications: ApplicationsScreen { avail: sv.avail; }
@@ -98,6 +104,7 @@ export component AppWindow inherits Window {
 
     // Window-level overlay layer: one host per screen, drawn above sidebar and content.
     if Nav.page == Page.first-run: FirstRunOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
+    if Nav.page == Page.profile-setup: ProfileSetupOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
     if Nav.page == Page.home: HomeOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
     if Nav.page == Page.notifications: NotificationsOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }
     if Nav.page == Page.applications: ApplicationsOverlays { width: root.width; height: root.height; content-x: root.content-x; avail: sv.avail; pad: sv.pad; compact: root.compact; }

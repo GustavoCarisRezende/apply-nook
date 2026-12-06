@@ -3,7 +3,7 @@
 // Links e publicações, Complementares) and edit drawers. Filled by src/screens/profile/.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { PageHeader, SectionTabs, OverlayLayer, Drawer, Dialog } from "../components/lib.slint";
+import { PageHeader, SectionTabs, Notice, LinkButton, OverlayLayer, Drawer, Dialog } from "../components/lib.slint";
 import { ProfileState, EditKind } from "profile/state.slint";
 import {
     IdentityPanel, ExperiencesTab, EducationTab, ProjectsTab, SkillsTab, LinksTab, ComplementaryTab
@@ -19,6 +19,11 @@ export component ProfileScreen inherits VerticalLayout {
     PageHeader {
         title: @tr("Perfil profissional");
         subtitle: @tr("É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas: rascunhos afetados pedem uma nova revisão.");
+    }
+    if ProfileState.counts[0] == 0 && ProfileState.counts[2] == 0: Notice {
+        title: @tr("Preencha o perfil passo a passo");
+        text: @tr("Responda uma seção por vez. O que você já cadastrou continua aqui.");
+        LinkButton { text: @tr("Começar"); clicked => { ProfileState.setup-start(); } }
     }
     VerticalLayout {
         spacing: 20px;
