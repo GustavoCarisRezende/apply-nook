@@ -47,6 +47,10 @@ pub fn enter(app: &AppWindow, ctx: &Rc<AppCtx>, page: Page, params: &NavParams) 
         Page::Settings => settings::enter(app, ctx, params),
         Page::Builder => builder::enter(app, ctx, params),
         Page::Review => review::enter(app, ctx, params),
+        Page::ProfileSetup => {
+            refresh(app, ctx, page);
+            profile::setup::start(app);
+        }
         _ => refresh(app, ctx, page),
     }
 }
@@ -58,7 +62,7 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>, page: Page) {
         Page::Notifications => notifications::refresh(app, ctx),
         Page::Applications => applications::refresh(app, ctx),
         Page::Detail => detail::refresh(app, ctx),
-        Page::Profile => profile::refresh(app, ctx),
+        Page::Profile | Page::ProfileSetup => profile::refresh(app, ctx),
         Page::Builder => builder::refresh(app, ctx),
         Page::Review => review::refresh(app, ctx),
         Page::Analysis => analysis::refresh(app, ctx),

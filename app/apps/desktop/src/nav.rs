@@ -65,6 +65,7 @@ pub fn back(app: &AppWindow, ctx: &Rc<AppCtx>) {
 pub fn page_from_name(name: &str) -> Option<Page> {
     Some(match name {
         "first-run" => Page::FirstRun,
+        "profile-setup" => Page::ProfileSetup,
         "home" => Page::Home,
         "notifications" => Page::Notifications,
         "applications" => Page::Applications,

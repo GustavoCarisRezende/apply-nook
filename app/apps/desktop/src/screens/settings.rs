@@ -70,6 +70,7 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.on_ask_restore(on(ask_restore));
     st.on_confirm_restore(on(confirm_restore));
     st.on_restored(on(after_restore));
+    st.on_confirm_reset(on(confirm_reset));
 }
 
 pub fn enter(app: &AppWindow, ctx: &Rc<AppCtx>, params: &NavParams) {
@@ -582,6 +583,89 @@ fn after_restore(app: &AppWindow, ctx: &Rc<AppCtx>) {
 }
 
 // ------------------------------------------------------------------ screenshots
+
+// ------------------------------------------------------------------ factory reset
+
+/// "Apagar tudo": optional copy, service removal, erase and restart. Any failure before the
+/// erase leaves the data as it was.
+fn confirm_reset(app: &AppWindow, ctx: &Rc<AppCtx>) {
+    let st = app.global::<SettingsState>();
+    if st.get_reset_running() {
+        return;
+    }
+    st.set_reset_running(true);
+    st.set_reset_error("".into());
+    let (store, lang) = (ctx.store.clone(), ctx.lang());
+    let copy_dir = st.get_reset_copy().then(|| backup_dir(ctx));
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        let result = run_reset(&store, copy_dir, lang);
+        let _ = weak.upgrade_in_event_loop(move |app| match result {
+            Ok(()) => restart(),
+            Err(message) => {
+                let st = app.global::<SettingsState>();
+                st.set_reset_running(false);
+                st.set_reset_error(message.into());
+            }
+        });
+    });
+}
+
+fn run_reset(store: &Store, copy_dir: Option<PathBuf>, lang: Lang) -> Result<(), String> {
+    if let Some(dir) = copy_dir {
+        let name = default_backup_file_name(store.clock().now()).replacen("apply-nook-", "apply-nook-before-reset-", 1);
+        store.export_backup(&dir.join(name)).map_err(|e| {
+            let why = failure_reason(&e, lang);
+            format!("{}{why}", lang.pick("Nada foi apagado. A cópia falhou: ", "Nothing was erased. The copy failed: "))
+        })?;
+    }
+    // The service belongs to the person's own database, never to --memory or --db runs.
+    let own = store.path() == Some(apply_nook_core::db::default_db_path().as_path());
+    if own && store.service_status().is_ok_and(|s| s.installed) {
+        crate::service_ctl::uninstall_blocking().map_err(|e| {
+            eprintln!("settings: could not remove the service: {e:?}");
+            lang.pick(
+                "Nada foi apagado. Não foi possível remover o serviço MCP. Tente de novo.",
+                "Nothing was erased. The MCP service could not be removed. Try again.",
+            )
+            .to_string()
+        })?;
+    }
+    store.factory_reset().map_err(|e| {
+        eprintln!("settings: factory reset failed: {e}");
+        lang.pick("Nada foi apagado. Feche outros programas que usem os dados e tente de novo.", "Nothing was erased. Close other programs using the data and try again.").to_string()
+    })?;
+    if own {
+        let data = apply_nook_core::db::default_data_dir();
+        for dir in ["bin", "logs"] {
+            let _ = std::fs::remove_dir_all(data.join(dir));
+        }
+    }
+    Ok(())
+}
+
+/// Starts the app again from scratch, so no screen keeps anything from before the reset.
+/// Only the database choice (`--memory`, `--db`) is kept from the command line.
+fn restart() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut keep: Vec<String> = args.iter().filter(|a| *a == "--memory").cloned().collect();
+    if let Some(db) = crate::arg_value(&args, "--db") {
+        keep.extend(["--db".to_string(), db]);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut command = std::process::Command::new(exe);
+        command.args(keep);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // Replaces this process; only returns on failure.
+            eprintln!("settings: could not restart: {}", command.exec());
+        }
+        #[cfg(not(unix))]
+        let _ = command.spawn();
+    }
+    std::process::exit(0);
+}
 
 /// Puts the Backup tab in a given state for `--screenshot settings-backup-<state>`
 /// (chosen, invalid, running, done, failed, copied). Uses the in-memory demo store.

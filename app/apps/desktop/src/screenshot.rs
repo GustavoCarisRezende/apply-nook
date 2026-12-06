@@ -104,6 +104,12 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     if page == Page::Analysis && !variant.is_empty() {
         analysis_variant(&ui, &ctx, variant)?;
     }
+    // profile-setup --step N: presses "Continuar" N times.
+    if page == Page::ProfileSetup {
+        for _ in 0..arg_value(args, "--step").and_then(|v| v.parse().ok()).unwrap_or(0) {
+            ui.global::<crate::ProfileState>().invoke_setup_next();
+        }
+    }
     if page == Page::FirstRun {
         crate::screens::first_run::demo_step(&ui, &ctx, variant);
     }

@@ -35,7 +35,7 @@ struct PickOption {
 
 /// What is open in the drawer (kept in Rust; the typed values live in `ProfileState`).
 #[derive(Debug, Default)]
-struct Editor {
+pub(super) struct Editor {
     kind: Option<EditKind>,
     id: Option<String>,
     revision: Option<i64>,
@@ -43,7 +43,7 @@ struct Editor {
     selected: Vec<String>,
 }
 
-type Shared = Rc<RefCell<Editor>>;
+pub(super) type Shared = Rc<RefCell<Editor>>;
 
 /// Registers the drawer callbacks.
 pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
@@ -61,8 +61,11 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
             });
         }};
     }
+    super::setup::bind(app, ctx, &ed);
     on!(on_open_editor, |app, ctx, ed, kind, id| open(&app, &ctx, &ed, kind, &id));
-    on!(on_ed_save, |app, ctx, ed| save(&app, &ctx, &ed));
+    on!(on_ed_save, |app, ctx, ed| {
+        save(&app, &ctx, &ed);
+    });
     on!(on_ed_reload, |app, ctx, ed| {
         let (kind, id) = {
             let e = ed.borrow();
@@ -106,6 +109,11 @@ fn slot(st: &ProfileState, i: usize) -> String {
         _ => st.get_f5(),
     };
     v.trim().to_owned()
+}
+
+/// True when no text field was filled.
+pub(super) fn is_blank(st: &ProfileState) -> bool {
+    (0..SLOTS).all(|i| slot(st, i).is_empty())
 }
 
 fn opt(s: String) -> Option<String> {
@@ -302,7 +310,7 @@ fn load(st: &ProfileState, p: &Profile, kind: EditKind, id: &str) -> Option<Load
 }
 
 /// Opens the drawer for `id` of `kind` (empty id = new item), discarding any previous form.
-fn open(app: &AppWindow, ctx: &Rc<AppCtx>, ed: &Shared, kind: EditKind, id: &str) {
+pub(super) fn open(app: &AppWindow, ctx: &Rc<AppCtx>, ed: &Shared, kind: EditKind, id: &str) {
     let st = app.global::<ProfileState>();
     let lang = ctx.lang();
     let profile = match ctx.store.get_profile() {
@@ -742,19 +750,26 @@ fn write(st: &ProfileState, ctx: &AppCtx, ed: &Editor, kind: EditKind) -> Result
     }
 }
 
-fn save(app: &AppWindow, ctx: &Rc<AppCtx>, ed: &Shared) {
+/// Validates and saves the open form; true when it was saved (the form then closes).
+pub(super) fn save(app: &AppWindow, ctx: &Rc<AppCtx>, ed: &Shared) -> bool {
     let st = app.global::<ProfileState>();
     let lang = ctx.lang();
-    let Some(kind) = ed.borrow().kind else { return };
+    let Some(kind) = ed.borrow().kind else { return false };
     let errors = validate(&st, kind, lang);
     if errors.iter().any(|e| !e.is_empty()) {
         st.set_errors(ModelRc::new(VecModel::from(errors.into_iter().map(SharedString::from).collect::<Vec<_>>())));
-        return;
+        return false;
     }
     let result = write(&st, ctx, &ed.borrow(), kind);
     match result {
-        Ok(()) => close(app, ctx),
-        Err(e) => show_error(&st, kind, e, lang),
+        Ok(()) => {
+            close(app, ctx);
+            true
+        }
+        Err(e) => {
+            show_error(&st, kind, e, lang);
+            false
+        }
     }
 }
 

@@ -2431,3 +2431,143 @@ msgstr "Connect the agents"
 #: ui/screens/settings.slint
 msgid "Restaurar e substituir os dados"
 msgstr "Restore and replace the data"
+
+#: ui/screens/profile.slint
+msgid "Preencha o perfil passo a passo"
+msgstr "Fill in the profile step by step"
+
+#: ui/screens/profile.slint
+msgid "Responda uma seção por vez. O que você já cadastrou continua aqui."
+msgstr "Answer one section at a time. What you already added stays here."
+
+#: ui/screens/profile_setup.slint
+msgid "Passo {} de {}"
+msgstr "Step {} of {}"
+
+#: ui/screens/profile_setup.slint
+msgid "Vamos começar por você"
+msgstr "Let's start with you"
+
+#: ui/screens/profile_setup.slint
+msgid "Onde você já trabalhou?"
+msgstr "Where have you worked?"
+
+#: ui/screens/profile_setup.slint
+msgid "Quais projetos você quer mostrar?"
+msgstr "Which projects do you want to show?"
+
+#: ui/screens/profile_setup.slint
+msgid "Qual é a sua formação?"
+msgstr "What is your education?"
+
+#: ui/screens/profile_setup.slint
+msgid "O que você sabe fazer?"
+msgstr "What can you do?"
+
+#: ui/screens/profile_setup.slint
+msgid "Quais idiomas você fala?"
+msgstr "Which languages do you speak?"
+
+#: ui/screens/profile_setup.slint
+msgid "Onde ver o seu trabalho?"
+msgstr "Where can people see your work?"
+
+#: ui/screens/profile_setup.slint
+msgid "Seu perfil está pronto para começar"
+msgstr "Your profile is ready to start"
+
+#: ui/screens/profile_setup.slint
+msgid "Estes dados vão no topo dos seus currículos. Só o nome é obrigatório."
+msgstr "This goes at the top of your resumes. Only the name is required."
+
+#: ui/screens/profile_setup.slint
+msgid "Adicione uma experiência por vez, começando pela mais recente. Estágios e trabalhos informais também contam."
+msgstr "Add one experience at a time, starting with the most recent. Internships and informal work count too."
+
+#: ui/screens/profile_setup.slint
+msgid "Projetos pessoais, acadêmicos ou voluntários ajudam quem tem pouca experiência na área."
+msgstr "Personal, academic or volunteer projects help if you have little experience in the field."
+
+#: ui/screens/profile_setup.slint
+msgid "Cursos concluídos ou em andamento."
+msgstr "Completed or ongoing courses."
+
+#: ui/screens/profile_setup.slint
+msgid "As competências que você marcou nas experiências já estão aqui. Adicione as que faltam."
+msgstr "The skills you marked in your experience are already here. Add the missing ones."
+
+#: ui/screens/profile_setup.slint
+msgid "Inclua também o português, se for útil para as vagas que você procura."
+msgstr "Include your native language too, if it helps for the jobs you want."
+
+#: ui/screens/profile_setup.slint
+msgid "LinkedIn, portfólio, repositório de código, artigos ou currículo acadêmico."
+msgstr "LinkedIn, portfolio, code repository, articles or academic resume."
+
+#: ui/screens/profile_setup.slint
+msgid "Agora é só cadastrar uma vaga e montar o currículo. Para mudar ou completar qualquer dado, use a tela Perfil profissional."
+msgstr "Now just add a job and build the resume. To change or complete anything, use the Professional profile screen."
+
+#: ui/screens/profile_setup.slint
+msgid "Seu perfil"
+msgstr "Your profile"
+
+#: ui/screens/profile_setup.slint
+msgid "Salvar e adicionar mais"
+msgstr "Save and add more"
+
+#: ui/screens/profile_setup.slint
+msgid "Limpar"
+msgstr "Clear"
+
+#: ui/screens/profile_setup.slint
+msgid "Preencher depois"
+msgstr "Fill in later"
+
+#: ui/screens/profile_setup.slint
+msgid "Voltar"
+msgstr "Back"
+
+#: ui/screens/profile_setup.slint
+msgid "Pular esta etapa"
+msgstr "Skip this step"
+
+#: ui/screens/profile_setup.slint
+msgid "Ver o perfil"
+msgstr "View the profile"
+
+#: ui/screens/settings.slint
+msgid "Restaurar padrão de fábrica"
+msgstr "Restore factory defaults"
+
+#: ui/screens/settings.slint
+msgid "Apaga todos os dados do Apply Nook neste computador e abre o tutorial inicial, como na primeira vez."
+msgstr "Erases all Apply Nook data on this computer and opens the welcome tutorial, like the first time."
+
+#: ui/screens/settings.slint
+msgid "Apagar tudo e recomeçar"
+msgstr "Erase everything and start over"
+
+#: ui/screens/settings.slint
+msgid "Apagar tudo e recomeçar?"
+msgstr "Erase everything and start over?"
+
+#: ui/screens/settings.slint
+msgid "Esta ação não pode ser desfeita. Ela remove o perfil, as candidaturas, os currículos, o histórico, as preferências, as conexões dos agentes e o serviço MCP. Os PDFs e as cópias que você salvou continuam nas pastas."
+msgstr "This can't be undone. It removes the profile, applications, resumes, history, preferences, agent connections and the MCP service. PDFs and copies you saved stay in their folders."
+
+#: ui/screens/settings.slint
+msgid "Apagando…"
+msgstr "Erasing…"
+
+#: ui/screens/settings.slint
+msgid "Apagar tudo"
+msgstr "Erase everything"
+
+#: ui/screens/settings.slint
+msgid "Fazer uma cópia dos dados antes de apagar"
+msgstr "Make a copy of the data before erasing"
+
+#: ui/screens/settings.slint
+msgid "A cópia vai para {}"
+msgstr "The copy goes to {}"

@@ -1,0 +1,164 @@
+// Screen: Perfil passo a passo — docs/planning/interface/03-primeiro-uso.md
+// Guided first filling of the profile, one section per step, in a full window card like the
+// first run. Reuses the forms of the profile editor; logic in src/screens/profile/setup.rs.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { PrimaryButton, SecondaryButton, LinkButton, SelectableTag, MutedText, OverlayLayer, Drawer } from "../components/lib.slint";
+import { ProfileState, EditKind } from "profile/state.slint";
+import { EditorBody, NewSkillBody } from "profile/editor.slint";
+
+component Steps inherits HorizontalLayout {
+    in property <int> index;
+    in property <int> total;
+    spacing: 6px;
+    alignment: end;
+    accessible-role: AccessibleRole.text;
+    accessible-label: @tr("Passo {} de {}", root.index + 1, root.total);
+    for i in root.total: Rectangle {
+        width: 18px;
+        height: 4px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 2px;
+        background: i <= root.index ? Theme.link : Theme.border-strong;
+    }
+    Text { text: @tr("Passo {} de {}", root.index + 1, root.total); font-size: 12.5px; color: Theme.muted; vertical-alignment: center; }
+}
+
+// Items already saved in this section; clicking "Editar" loads one into the form.
+component SavedItems inherits VerticalLayout {
+    spacing: 8px;
+    if ProfileState.ed-kind == EditKind.skill: FlexboxLayout {
+        spacing: 8px;
+        for r in ProfileState.setup-rows: SelectableTag { text: r.title; clicked => { ProfileState.setup-edit(r.id); } }
+    }
+    if ProfileState.ed-kind != EditKind.skill: VerticalLayout {
+        spacing: 8px;
+        for r in ProfileState.setup-rows: Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface2;
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: r.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                    if r.meta != "": Text { text: r.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: center; LinkButton { text: @tr("Editar"); clicked => { ProfileState.setup-edit(r.id); } } }
+            }
+        }
+    }
+}
+
+export component ProfileSetupScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <length> card-w: min(720px, root.avail);
+    property <length> pad-x: root.card-w < 560px ? 22px : 40px;
+    property <int> step: ProfileState.setup-step;
+    property <int> total: 7;
+    property <bool> done: root.step >= root.total;
+    // Nothing typed: the main button moves on without saving.
+    property <bool> blank: ProfileState.ed-new && ProfileState.f0 == "" && ProfileState.f1 == "" && ProfileState.f2 == ""
+        && ProfileState.f3 == "" && ProfileState.f4 == "" && ProfileState.f5 == "";
+    property <[string]> titles: [
+        @tr("Vamos começar por você"), @tr("Onde você já trabalhou?"), @tr("Quais projetos você quer mostrar?"),
+        @tr("Qual é a sua formação?"), @tr("O que você sabe fazer?"), @tr("Quais idiomas você fala?"), @tr("Onde ver o seu trabalho?"),
+        @tr("Seu perfil está pronto para começar"),
+    ];
+    property <[string]> texts: [
+        @tr("Estes dados vão no topo dos seus currículos. Só o nome é obrigatório."),
+        @tr("Adicione uma experiência por vez, começando pela mais recente. Estágios e trabalhos informais também contam."),
+        @tr("Projetos pessoais, acadêmicos ou voluntários ajudam quem tem pouca experiência na área."),
+        @tr("Cursos concluídos ou em andamento."),
+        @tr("As competências que você marcou nas experiências já estão aqui. Adicione as que faltam."),
+        @tr("Inclua também o português, se for útil para as vagas que você procura."),
+        @tr("LinkedIn, portfólio, repositório de código, artigos ou currículo acadêmico."),
+        @tr("Agora é só cadastrar uma vaga e montar o currículo. Para mudar ou completar qualquer dado, use a tela Perfil profissional."),
+    ];
+    padding-top: 24px;
+    HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.card-w;
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding-left: root.pad-x;
+                padding-right: root.pad-x;
+                padding-top: 36px;
+                padding-bottom: 32px;
+                spacing: 22px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 9px;
+                        background: Theme.side-active;
+                        Image { source: Icons.logo; width: 24px; height: 16px; colorize: Theme.side-text; accessible-role: none; }
+                    }
+                    Text { text: @tr("Seu perfil"); font-family: Theme.display-font; font-weight: 600; font-size: 18px; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                    if !root.done: Steps { index: root.step; total: root.total; }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: root.titles[root.step]; font-family: Theme.display-font; font-weight: 600; font-size: 26px; color: Theme.text; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+                    Text { text: root.texts[root.step]; font-size: 14.5px; color: Theme.muted; wrap: word-wrap; }
+                }
+                if !root.done && ProfileState.setup-rows.length > 0: SavedItems { }
+                if !root.done: EditorBody { }
+                if !root.done && root.step > 0: HorizontalLayout {
+                    alignment: start;
+                    spacing: 16px;
+                    SecondaryButton {
+                        text: ProfileState.ed-new ? @tr("Salvar e adicionar mais") : @tr("Salvar alterações");
+                        enabled: !root.blank;
+                        clicked => { ProfileState.setup-add(); }
+                    }
+                    if !root.blank: VerticalLayout {
+                        alignment: center;
+                        LinkButton { text: ProfileState.ed-new ? @tr("Limpar") : @tr("Cancelar"); clicked => { ProfileState.setup-clear(); } }
+                    }
+                }
+                if !root.done: Rectangle { height: 1px; background: Theme.border; }
+                if !root.done: HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout { alignment: center; LinkButton { text: @tr("Preencher depois"); clicked => { ProfileState.setup-leave(false); } } }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.step > 0: VerticalLayout { alignment: center; SecondaryButton { text: @tr("Voltar"); button-height: 44px; clicked => { ProfileState.setup-back(); } } }
+                    PrimaryButton {
+                        text: root.step > 0 && root.blank && ProfileState.setup-rows.length == 0 ? @tr("Pular esta etapa") : @tr("Continuar");
+                        clicked => { ProfileState.setup-next(); }
+                    }
+                }
+                if root.done: HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    PrimaryButton { text: @tr("Ir para o Início"); clicked => { ProfileState.setup-leave(false); } }
+                    SecondaryButton { text: @tr("Ver o perfil"); button-height: 44px; clicked => { ProfileState.setup-leave(true); } }
+                }
+            }
+        }
+    }
+}
+
+// The stacked "Nova competência" drawer, used by the experience and project steps.
+export component ProfileSetupOverlays inherits OverlayLayer {
+    if ProfileState.sub-open: Drawer {
+        max-panel-width: 460px;
+        title: @tr("Nova competência");
+        context: ProfileState.sub-context;
+        primary-text: @tr("Criar e marcar");
+        closed => { ProfileState.sub-open = false; }
+        primary => { ProfileState.sub-save(); }
+        NewSkillBody { }
+    }
+}

@@ -26,6 +26,7 @@ pub mod mcp;
 pub mod notifications;
 pub mod pdf_engine;
 pub mod profile;
+pub mod reset;
 pub mod resumes;
 pub mod settings;
 pub mod steps;

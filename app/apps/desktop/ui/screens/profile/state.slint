@@ -107,6 +107,17 @@ export global ProfileState {
     callback open-sub();
     callback sub-save();
 
+    // ---- Perfil passo a passo (ui/screens/profile_setup.slint)
+    in-out property <int> setup-step;         // 0..6 sections, 7 = done
+    in property <[MiniRow]> setup-rows;       // items already saved in the section
+    callback setup-start();
+    callback setup-next();                    // saves what was typed and moves on
+    callback setup-back();
+    callback setup-add();                     // saves and keeps an empty form
+    callback setup-clear();
+    callback setup-edit(id: string);
+    callback setup-leave(to-profile: bool);
+
     // ---- delete confirmation
     in-out property <bool> confirm-delete;
     in property <string> delete-title;
