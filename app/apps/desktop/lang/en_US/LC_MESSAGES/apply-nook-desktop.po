@@ -299,3 +299,2135 @@ msgstr "{} active · sorted by next action"
 
 msgid "{} de {} etapas concluídas"
 msgstr "{} of {} steps done"
+
+#: ui/components/layout.slint
+msgid "Etapas"
+msgstr "Steps"
+
+#: ui/components/layout.slint
+msgid "Gerenciar"
+msgstr "Manage"
+
+#: ui/screens/agent.slint
+msgid "Serviço MCP local"
+msgstr "Local MCP service"
+
+#: ui/screens/agent.slint
+msgid "Etapas da instalação"
+msgstr "Installation steps"
+
+#: ui/screens/agent.slint
+msgid "Tentar de novo"
+msgstr "Try again"
+
+#: ui/screens/agent.slint
+msgid "Isso leva alguns segundos."
+msgstr "This takes a few seconds."
+
+#: ui/screens/agent.slint
+msgid "Versão"
+msgstr "Version"
+
+#: ui/screens/agent.slint
+msgid "Inicialização"
+msgstr "Startup"
+
+#: ui/screens/agent.slint
+msgid "Última verificação"
+msgstr "Last check"
+
+#: ui/screens/agent.slint
+msgid "Instalar serviço MCP"
+msgstr "Install MCP service"
+
+#: ui/screens/agent.slint
+msgid "Testar o serviço"
+msgstr "Test the service"
+
+#: ui/screens/agent.slint
+msgid "Desativar o serviço"
+msgstr "Disable the service"
+
+#: ui/screens/agent.slint
+msgid "Tentar novamente"
+msgstr "Try again"
+
+#: ui/screens/agent.slint
+msgid "Reinstalar"
+msgstr "Reinstall"
+
+#: ui/screens/agent.slint
+msgid "Ativar o serviço"
+msgstr "Enable the service"
+
+#: ui/screens/agent.slint
+msgid "Sem o serviço, você continua montando, revisando e baixando currículos pela interface."
+msgstr "Without the service, you can still build, review and download resumes from the interface."
+
+#: ui/screens/agent.slint
+msgid "Ir para Candidaturas"
+msgstr "Go to Applications"
+
+#: ui/screens/agent.slint
+msgid "Ler candidaturas"
+msgstr "Read applications"
+
+#: ui/screens/agent.slint
+msgid "Editar candidaturas"
+msgstr "Edit applications"
+
+#: ui/screens/agent.slint
+msgid "Ler perfil"
+msgstr "Read profile"
+
+#: ui/screens/agent.slint
+msgid "Preparar currículos"
+msgstr "Prepare resumes"
+
+#: ui/screens/agent.slint
+msgid "Gerar PDF"
+msgstr "Generate PDF"
+
+#: ui/screens/agent.slint
+msgid "Revogar acesso"
+msgstr "Revoke access"
+
+#: ui/screens/agent.slint
+msgid "Revogar o acesso do {}"
+msgstr "Revoke access for {}"
+
+#: ui/screens/agent.slint
+msgid "Conectar"
+msgstr "Connect"
+
+#: ui/screens/agent.slint
+msgid "Conectar o {}"
+msgstr "Connect {}"
+
+#: ui/screens/agent.slint
+msgid "Permissões"
+msgstr "Permissions"
+
+#: ui/screens/agent.slint
+msgid "Sem permissões: o agente ainda não consegue fazer nada. Marque o que ele pode acessar."
+msgstr "No permissions: the agent can't do anything yet. Check what it may access."
+
+#: ui/screens/agent.slint
+msgid "Conexões"
+msgstr "Connections"
+
+#: ui/screens/agent.slint
+msgid "Perfil local: {}"
+msgstr "Local profile: {}"
+
+#: ui/screens/agent.slint
+msgid "As conexões e permissões ficam guardadas, mas só funcionam com o serviço ativo."
+msgstr "Connections and permissions are kept, but they only work while the service is running."
+
+#: ui/screens/agent.slint
+msgid "Cancelar geração"
+msgstr "Cancel generation"
+
+#: ui/screens/agent.slint
+msgid "Cancelar a geração de {}"
+msgstr "Cancel the generation of {}"
+
+#: ui/screens/agent.slint
+msgid "Ver análise"
+msgstr "View analysis"
+
+#: ui/screens/agent.slint
+msgid "Ver a análise de {}"
+msgstr "View the analysis of {}"
+
+#: ui/screens/agent.slint
+msgid "Fila de gerações"
+msgstr "Generation queue"
+
+#: ui/screens/agent.slint
+msgid "PEDIDO POR"
+msgstr "REQUESTED BY"
+
+#: ui/screens/agent.slint
+msgid "ESTADO"
+msgstr "STATE"
+
+#: ui/screens/agent.slint
+msgid "AÇÃO"
+msgstr "ACTION"
+
+#: ui/screens/agent.slint
+msgid "Nenhuma geração na fila."
+msgstr "No generations in the queue."
+
+#: ui/screens/agent.slint
+msgid "Como funcionam os dados e as permissões"
+msgstr "How data and permissions work"
+
+#: ui/screens/agent.slint
+msgid "Conecte um agente de IA ao Apply Nook pelo serviço MCP local. Pelo agente, você cadastra vagas, prepara rascunhos e pede PDFs. A aprovação das versões e o download continuam aqui."
+msgstr "Connect an AI agent to Apply Nook through the local MCP service. Through the agent you register jobs, prepare drafts and request PDFs. Approving versions and downloading stay here."
+
+#: ui/screens/agent.slint
+msgid "Como funcionam os agentes"
+msgstr "How agents work"
+
+#: ui/screens/agent.slint
+msgid "Dados, permissões e o que fica só com você"
+msgstr "Data, permissions and what stays with you"
+
+#: ui/screens/agent.slint
+msgid "Como os dados circulam"
+msgstr "How data flows"
+
+#: ui/screens/agent.slint
+msgid "Seus registros ficam neste computador. O que um agente pode ler é enviado ao cliente de IA, que pode processar o conteúdo num provedor remoto, fora deste computador."
+msgstr "Your records stay on this computer. What an agent can read is sent to the AI client, which may process it at a remote provider, outside this computer."
+
+#: ui/screens/agent.slint
+msgid "Nunca passam pelo MCP: dados de contato e identificação pessoal, notas privadas, o PDF completo e a pasta onde você salvou cada arquivo."
+msgstr "Never sent through MCP: contact and personal identification data, private notes, the full PDF and the folder where you saved each file."
+
+#: ui/screens/agent.slint
+msgid "O que cada permissão libera"
+msgstr "What each permission allows"
+
+#: ui/screens/agent.slint
+msgid "Cargo, empresa, link, descrição, etapas, datas e a referência da versão atual do currículo."
+msgstr "Role, company, link, description, steps, dates and the reference of the current resume version."
+
+#: ui/screens/agent.slint
+msgid "Cadastrar vagas, registrar movimentações, retornos e envios que você informar. Cadastros com possível duplicata esperam sua confirmação aqui."
+msgstr "Register jobs and record changes, replies and submissions you report. Possible duplicates wait for your confirmation here."
+
+#: ui/screens/agent.slint
+msgid "Fatos profissionais confirmados: cargos, empresas, períodos, formação, projetos e competências."
+msgstr "Confirmed professional facts: roles, companies, periods, education, projects and skills."
+
+#: ui/screens/agent.slint
+msgid "Escolher itens do perfil e propor texto e ordem de um rascunho. A aprovação é sempre sua."
+msgstr "Choose profile items and propose the text and order of a draft. Approval is always yours."
+
+#: ui/screens/agent.slint
+msgid "Pedir o PDF de uma versão aprovada e consultar o estado. Pedir a geração exige também Editar candidaturas."
+msgstr "Request the PDF of an approved version and check its state. Requesting a generation also needs Edit applications."
+
+#: ui/screens/agent.slint
+msgid "Sempre feito por você"
+msgstr "Always done by you"
+
+#: ui/screens/agent.slint
+msgid "Arquivar, excluir, alterar o perfil, aprovar versões e salvar PDFs são feitos aqui, por você. Pedidos dos agentes que precisam da sua decisão aparecem em Notificações."
+msgstr "Archiving, deleting, changing the profile, approving versions and saving PDFs are done here, by you. Agent requests that need your decision appear in Notifications."
+
+#: ui/screens/agent.slint
+msgid "Escolher as permissões"
+msgstr "Choose permissions"
+
+#: ui/screens/agent.slint
+msgid "Teste a conexão. Uma conexão nova começa sem permissões: depois do teste, escolha o que o agente pode acessar."
+msgstr "Test the connection. A new connection starts without permissions: after the test, choose what the agent may access."
+
+#: ui/screens/agent.slint
+msgid "Desativar o serviço MCP?"
+msgstr "Disable the MCP service?"
+
+#: ui/screens/agent.slint
+msgid "Desativar"
+msgstr "Disable"
+
+#: ui/screens/agent.slint
+msgid "Revogar o acesso do {}?"
+msgstr "Revoke access for {}?"
+
+#: ui/screens/agent_parts.slint
+msgid "Copiado"
+msgstr "Copied"
+
+#: ui/screens/agent_parts.slint
+msgid "Trecho da configuração"
+msgstr "Configuration snippet"
+
+#: ui/screens/agent_parts.slint
+msgid "Comando"
+msgstr "Command"
+
+#: ui/screens/agent_parts.slint
+msgid "Arquivo: {}"
+msgstr "File: {}"
+
+#: ui/screens/agent_parts.slint
+msgid "Abrir pasta da configuração"
+msgstr "Open configuration folder"
+
+#: ui/screens/agent_parts.slint
+msgid "O comando e o trecho incluem a credencial desta conexão, mostrada só agora."
+msgstr "The command and the snippet include this connection's credential, shown only now."
+
+#: ui/screens/agent_parts.slint
+msgid "Aguardando a conexão…"
+msgstr "Waiting for the connection…"
+
+#: ui/screens/agent_parts.slint
+msgid "Testar a conexão"
+msgstr "Test the connection"
+
+#: ui/screens/analysis.slint
+msgid "No PDF"
+msgstr "In the PDF"
+
+#: ui/screens/analysis.slint
+msgid "O que falta"
+msgstr "What's missing"
+
+#: ui/screens/analysis.slint
+msgid "Motivo"
+msgstr "Reason"
+
+#: ui/screens/analysis.slint
+msgid "Ação sugerida"
+msgstr "Suggested action"
+
+#: ui/screens/analysis.slint
+msgid "Legibilidade do PDF"
+msgstr "PDF readability"
+
+#: ui/screens/analysis.slint
+msgid "Texto extraído comparado com o conteúdo preparado"
+msgstr "Extracted text compared with the prepared content"
+
+#: ui/screens/analysis.slint
+msgid "Trechos que não apareceram no texto extraído:"
+msgstr "Passages that did not appear in the extracted text:"
+
+#: ui/screens/analysis.slint
+msgid "Cobertura da vaga"
+msgstr "Job coverage"
+
+#: ui/screens/analysis.slint
+msgid "Por requisito, sem nota geral · evidências tiradas do PDF"
+msgstr "By requirement, no overall score · evidence taken from the PDF"
+
+#: ui/screens/analysis.slint
+msgid "Filtrar apontamentos"
+msgstr "Filter findings"
+
+#: ui/screens/analysis.slint
+msgid "Baixar o PDF"
+msgstr "Download the PDF"
+
+#: ui/screens/analysis.slint
+msgid "Nome do arquivo"
+msgstr "File name"
+
+#: ui/screens/analysis.slint
+msgid "Recriando e conferindo o PDF…"
+msgstr "Recreating and checking the PDF…"
+
+#: ui/screens/analysis.slint
+msgid "Baixar PDF"
+msgstr "Download PDF"
+
+#: ui/screens/analysis.slint
+msgid "Baixar PDF mesmo assim"
+msgstr "Download PDF anyway"
+
+#: ui/screens/analysis.slint
+msgid "PDF salvo"
+msgstr "PDF saved"
+
+#: ui/screens/analysis.slint
+msgid "Salvar outra cópia"
+msgstr "Save another copy"
+
+#: ui/screens/analysis.slint
+msgid "Download cancelado"
+msgstr "Download cancelled"
+
+#: ui/screens/analysis.slint
+msgid "Não foi possível gravar o PDF"
+msgstr "The PDF could not be saved"
+
+#: ui/screens/analysis.slint
+msgid "PDF salvo, mas a referência ficou pendente"
+msgstr "PDF saved, but the reference is pending"
+
+#: ui/screens/analysis.slint
+msgid "Selecionar o arquivo salvo"
+msgstr "Select the saved file"
+
+#: ui/screens/analysis.slint
+msgid "Corrigir numa nova revisão"
+msgstr "Fix in a new revision"
+
+#: ui/screens/analysis.slint
+msgid "Analisando de novo…"
+msgstr "Analysing again…"
+
+#: ui/screens/analysis.slint
+msgid "Tentar a análise de novo"
+msgstr "Try the analysis again"
+
+#: ui/screens/analysis.slint
+msgid "Gerando o PDF…"
+msgstr "Generating the PDF…"
+
+#: ui/screens/analysis.slint
+msgid "Tentar gerar de novo"
+msgstr "Try generating again"
+
+#: ui/screens/analysis.slint
+msgid "Documentar o envio"
+msgstr "Document the submission"
+
+#: ui/screens/analysis.slint
+msgid "Não enviei esta versão"
+msgstr "I didn't send this version"
+
+#: ui/screens/analysis.slint
+msgid "Geração"
+msgstr "Generation"
+
+#: ui/screens/analysis.slint
+msgid "Download e dados da geração"
+msgstr "Download and generation data"
+
+#: ui/screens/analysis.slint
+msgid "Melhorar o currículo"
+msgstr "Improve the resume"
+
+#: ui/screens/analysis.slint
+msgid "Trilha"
+msgstr "Breadcrumb"
+
+#: ui/screens/analysis.slint
+msgid "Voltar para a candidatura"
+msgstr "Back to the application"
+
+#: ui/screens/analysis.slint
+msgid "Gerando e analisando o PDF"
+msgstr "Generating and analysing the PDF"
+
+#: ui/screens/applications.slint
+msgid "Possível candidatura repetida"
+msgstr "Possible duplicate application"
+
+#: ui/screens/applications.slint
+msgid "Já existe um registro parecido, com o mesmo link ou com o mesmo cargo e empresa. Abra o registro existente ou crie outra candidatura."
+msgstr "There is already a similar record, with the same link or the same role and company. Open the existing record or create another application."
+
+#: ui/screens/applications.slint
+msgid "Criar mesmo assim"
+msgstr "Create anyway"
+
+#: ui/screens/applications.slint
+msgid "Abrir existente"
+msgstr "Open existing"
+
+#: ui/screens/applications.slint
+msgid "Nova candidatura"
+msgstr "New application"
+
+#: ui/screens/applications.slint
+msgid "Cargo e empresa são obrigatórios. O resto pode ser completado depois."
+msgstr "Role and company are required. The rest can be completed later."
+
+#: ui/screens/applications.slint
+msgid "Link da vaga"
+msgstr "Job link"
+
+#: ui/screens/applications.slint
+msgid "Opcional. Ajuda a encontrar registros repetidos."
+msgstr "Optional. Helps find duplicate records."
+
+#: ui/screens/applications.slint
+msgid "Descrição da vaga"
+msgstr "Job description"
+
+#: ui/screens/applications.slint
+msgid "Cole aqui o texto do anúncio"
+msgstr "Paste the job posting here"
+
+#: ui/screens/applications.slint
+msgid "Opcional. Fica guardada como versão 1 e permite comparar o currículo com a vaga."
+msgstr "Optional. Kept as version 1 and used to compare the resume with the job."
+
+#: ui/screens/applications.slint
+msgid "Registra um envio informado por você. Data e canal podem ser completados depois."
+msgstr "Records a submission you report. Date and channel can be completed later."
+
+#: ui/screens/archived.slint
+msgid "{} · ordenadas pela data de arquivamento"
+msgstr "{} · sorted by archive date"
+
+#: ui/screens/archived.slint
+msgid "Candidaturas arquivadas saem da lista e do Início e não aparecem nos lembretes. O histórico, as versões do currículo e os envios ficam guardados. Recuperar devolve a candidatura à lista na mesma situação."
+msgstr "Archived applications leave the list and Home and don't appear in reminders. History, resume versions and submissions are kept. Restoring returns the application to the list with the same status."
+
+#: ui/screens/archived.slint
+msgid "Ver em Candidaturas"
+msgstr "View in Applications"
+
+#: ui/screens/archived.slint
+msgid "Candidaturas arquivadas"
+msgstr "Archived applications"
+
+#: ui/screens/archived.slint
+msgid "ARQUIVADA"
+msgstr "ARCHIVED"
+
+#: ui/screens/archived.slint
+msgid "AÇÕES"
+msgstr "ACTIONS"
+
+#: ui/screens/archived.slint
+msgid "Recuperar"
+msgstr "Restore"
+
+#: ui/screens/archived.slint
+msgid "Excluir"
+msgstr "Delete"
+
+#: ui/screens/archived.slint
+msgid "Excluir {}?"
+msgstr "Delete {}?"
+
+#: ui/screens/archived.slint
+msgid "Esta ação não pode ser desfeita. Ela remove:"
+msgstr "This can't be undone. It removes:"
+
+#: ui/screens/archived.slint
+msgid "Excluir definitivamente"
+msgstr "Delete permanently"
+
+#: ui/screens/archived.slint
+msgid "a candidatura, a descrição da vaga e o histórico;"
+msgstr "the application, the job description and the history;"
+
+#: ui/screens/archived.slint
+msgid "as notas privadas e os registros de envio;"
+msgstr "the private notes and the submission records;"
+
+#: ui/screens/archived.slint
+msgid "as versões do currículo e os relatórios de análise."
+msgstr "the resume versions and the analysis reports."
+
+#: ui/screens/archived.slint
+msgid "A geração de PDF em andamento será cancelada."
+msgstr "The PDF generation in progress will be cancelled."
+
+#: ui/screens/archived.slint
+msgid "Os PDFs que você já baixou continuam nas pastas onde foram salvos."
+msgstr "PDFs you already downloaded stay in the folders where they were saved."
+
+#: ui/screens/builder.slint
+msgid "Mover a seção {} para cima"
+msgstr "Move section {} up"
+
+#: ui/screens/builder.slint
+msgid "Mover a seção {} para baixo"
+msgstr "Move section {} down"
+
+#: ui/screens/builder.slint
+msgid "Sugerido: {}"
+msgstr "Suggested: {}"
+
+#: ui/screens/builder.slint
+msgid "Texto ajustado"
+msgstr "Text adjusted"
+
+#: ui/screens/builder.slint
+msgid "Ajustar o texto de {}"
+msgstr "Adjust the text of {}"
+
+#: ui/screens/builder.slint
+msgid "Mover {} para cima"
+msgstr "Move {} up"
+
+#: ui/screens/builder.slint
+msgid "Mover {} para baixo"
+msgstr "Move {} down"
+
+#: ui/screens/builder.slint
+msgid "Ignorar sugestão"
+msgstr "Ignore suggestion"
+
+#: ui/screens/builder.slint
+msgid "Ignorar a sugestão de {}"
+msgstr "Ignore the suggestion of {}"
+
+#: ui/screens/builder.slint
+msgid "Cargo, empresa e período vêm do perfil e não mudam aqui. Mantenha os fatos e os resultados ao reescrever."
+msgstr "Role, company and period come from the profile and don't change here. Keep the facts and results when rewriting."
+
+#: ui/screens/builder.slint
+msgid "Nome, contexto e ano vêm do perfil e não mudam aqui. Mantenha os fatos e os resultados ao reescrever."
+msgstr "Name, context and year come from the profile and don't change here. Keep the facts and results when rewriting."
+
+#: ui/screens/builder.slint
+msgid "Atividades e realizações neste currículo"
+msgstr "Activities and achievements in this resume"
+
+#: ui/screens/builder.slint
+msgid "Descrição e contribuição neste currículo"
+msgstr "Description and contribution in this resume"
+
+#: ui/screens/builder.slint
+msgid "Um item por linha. Ajustar o texto aqui não altera o perfil."
+msgstr "One item per line. Adjusting the text here doesn't change the profile."
+
+#: ui/screens/builder.slint
+msgid "Ajustar o texto aqui não altera o perfil."
+msgstr "Adjusting the text here doesn't change the profile."
+
+#: ui/screens/builder.slint
+msgid "Restaurar o texto do perfil"
+msgstr "Restore the profile text"
+
+#: ui/screens/builder.slint
+msgid "Contato"
+msgstr "Contact"
+
+#: ui/screens/builder.slint
+msgid "Sempre no topo"
+msgstr "Always at the top"
+
+#: ui/screens/builder.slint
+msgid "Nome e título profissional sempre entram: {}, {}"
+msgstr "Name and professional title are always included: {}, {}"
+
+#: ui/screens/builder.slint
+msgid "Buscar competência"
+msgstr "Search skill"
+
+#: ui/screens/builder.slint
+msgid "Buscar competência ou outro nome"
+msgstr "Search skill or other name"
+
+#: ui/screens/builder.slint
+msgid "As competências em destaque, com o ícone de alvo, são as citadas na descrição da vaga que ainda não estão no currículo. Ao marcar uma delas, o destaque sai."
+msgstr "Highlighted skills, with the target icon, are the ones mentioned in the job description that are not in the resume yet. When you select one, the highlight goes away."
+
+#: ui/screens/builder.slint
+msgid "Cadastrar no perfil"
+msgstr "Add to profile"
+
+#: ui/screens/builder.slint
+msgid "Competências do currículo"
+msgstr "Resume skills"
+
+#: ui/screens/builder.slint
+msgid "As competências citadas na vaga aparecem primeiro, em destaque, até serem marcadas. No currículo, elas seguem esta mesma ordem."
+msgstr "Skills mentioned in the job appear first, highlighted, until selected. The resume follows this same order."
+
+#: ui/screens/builder.slint
+msgid "Nada cadastrado no perfil para esta seção."
+msgstr "Nothing in the profile for this section."
+
+#: ui/screens/builder.slint
+msgid "Incluir na seleção"
+msgstr "Include in selection"
+
+#: ui/screens/builder.slint
+msgid "Ver sugestão nas notificações"
+msgstr "View suggestion in notifications"
+
+#: ui/screens/builder.slint
+msgid "Nenhum item selecionado ainda."
+msgstr "No items selected yet."
+
+#: ui/screens/builder.slint
+msgid "Apoio à montagem"
+msgstr "Builder support"
+
+#: ui/screens/builder.slint
+msgid "Painel de apoio"
+msgstr "Support panel"
+
+#: ui/screens/builder.slint
+msgid "Requisitos da vaga"
+msgstr "Job requirements"
+
+#: ui/screens/builder.slint
+msgid "Prévia"
+msgstr "Preview"
+
+#: ui/screens/builder.slint
+msgid "Ordem e conteúdo como vão para o rascunho. O visual final é definido na geração do PDF, em uma coluna."
+msgstr "Order and content as they go into the draft. The final look is set when the PDF is generated, in one column."
+
+#: ui/screens/builder.slint
+msgid "Idioma do currículo"
+msgstr "Resume language"
+
+#: ui/screens/builder.slint
+msgid "Português (Brasil)"
+msgstr "Portuguese (Brazil)"
+
+#: ui/screens/builder.slint
+msgid "Inglês (EUA)"
+msgstr "English (US)"
+
+#: ui/screens/builder.slint
+msgid "Descrição usada"
+msgstr "Description used"
+
+#: ui/screens/builder.slint
+msgid "Dados"
+msgstr "Data"
+
+#: ui/screens/builder.slint
+msgid "Perfil profissional atual"
+msgstr "Current professional profile"
+
+#: ui/screens/builder.slint
+msgid "Atualizar o perfil antes de continuar"
+msgstr "Update the profile before continuing"
+
+#: ui/screens/builder.slint
+msgid "A candidatura não tem a descrição da vaga."
+msgstr "The application has no job description."
+
+#: ui/screens/builder.slint
+msgid "Você pode montar e salvar o currículo, e o PDF terá a legibilidade verificada. A comparação com a vaga e as sugestões ficam indisponíveis até a descrição ser cadastrada."
+msgstr "You can build and save the resume, and the PDF will be checked for readability. Job comparison and suggestions are unavailable until a description is added."
+
+#: ui/screens/builder.slint
+msgid "Falta: o texto do anúncio com os requisitos e as competências pedidas."
+msgstr "Missing: the posting text with the requirements and skills requested."
+
+#: ui/screens/builder.slint
+msgid "Colar a descrição no detalhe da candidatura"
+msgstr "Paste the description in the application details"
+
+#: ui/screens/builder.slint
+msgid "Não foi possível confirmar o idioma da vaga."
+msgstr "The job language could not be confirmed."
+
+#: ui/screens/builder.slint
+msgid "O texto do anúncio é curto ou mistura português e inglês. Confirme o idioma para liberar a comparação com o currículo. A legibilidade do PDF continua sendo verificada."
+msgstr "The posting is short or mixes Portuguese and English. Confirm the language to enable the comparison with the resume. PDF readability is still checked."
+
+#: ui/screens/builder.slint
+msgid "Idioma da vaga"
+msgstr "Job language"
+
+#: ui/screens/builder.slint
+msgid "A vaga está em português"
+msgstr "The job is in Portuguese"
+
+#: ui/screens/builder.slint
+msgid "A vaga está em inglês"
+msgstr "The job is in English"
+
+#: ui/screens/builder.slint
+msgid "Incluir sugestões"
+msgstr "Include suggestions"
+
+#: ui/screens/builder.slint
+msgid "Nova versão do currículo"
+msgstr "New resume version"
+
+#: ui/screens/builder.slint
+msgid "Versão {} do currículo"
+msgstr "Resume version {}"
+
+#: ui/screens/builder.slint
+msgid "Para {} · {}. Esta será a versão {}. Escolha o que entra, ajuste a ordem e o texto e salve o rascunho para revisão."
+msgstr "For {} · {}. This will be version {}. Choose what goes in, adjust the order and text, and save the draft for review."
+
+#: ui/screens/builder.slint
+msgid "Para {} · {}. Você está editando o rascunho da versão {}. Salvar uma mudança pede uma nova aprovação."
+msgstr "For {} · {}. You are editing the draft of version {}. Saving a change requires a new approval."
+
+#: ui/screens/builder.slint
+msgid "Salvar rascunho"
+msgstr "Save draft"
+
+#: ui/screens/builder.slint
+msgid "Continuar editando"
+msgstr "Keep editing"
+
+#: ui/screens/builder.slint
+msgid "Ir para a revisão"
+msgstr "Go to review"
+
+#: ui/screens/builder.slint
+msgid "Sair sem salvar?"
+msgstr "Leave without saving?"
+
+#: ui/screens/builder.slint
+msgid "As mudanças desta montagem ainda não foram salvas. Se você sair agora, elas se perdem. O perfil não muda."
+msgstr "The changes you made here are not saved yet. If you leave now, they are lost. The profile doesn't change."
+
+#: ui/screens/builder.slint
+msgid "Sair sem salvar"
+msgstr "Leave without saving"
+
+#: ui/screens/detail.slint
+msgid "Candidatura não encontrada"
+msgstr "Application not found"
+
+#: ui/screens/detail.slint
+msgid "Ela pode ter sido excluída. Volte para a lista para ver as candidaturas que existem."
+msgstr "It may have been deleted. Go back to the list to see the existing applications."
+
+#: ui/screens/detail.slint
+msgid "Ver candidaturas"
+msgstr "View applications"
+
+#: ui/screens/detail/header.slint
+msgid "Abrir anúncio original"
+msgstr "Open original posting"
+
+#: ui/screens/detail/header.slint
+msgid "Abre no navegador"
+msgstr "Opens in the browser"
+
+#: ui/screens/detail/header.slint
+msgid "Mudar situação"
+msgstr "Change status"
+
+#: ui/screens/detail/header.slint
+msgid "Arquivar"
+msgstr "Archive"
+
+#: ui/screens/detail/header.slint
+msgid "etapas concluídas"
+msgstr "steps completed"
+
+#: ui/screens/detail/header.slint
+msgid "Ela não aparece na lista nem no Início, e as próximas ações não geram lembretes. O histórico, as versões e os envios continuam aqui."
+msgstr "It doesn't appear in the list or on Home, and next actions don't create reminders. History, versions and submissions are still here."
+
+#: ui/screens/detail/header.slint
+msgid "Reagendar"
+msgstr "Reschedule"
+
+#: ui/screens/detail/header.slint
+msgid "Marcar como concluída"
+msgstr "Mark as done"
+
+#: ui/screens/detail/header.slint
+msgid "Para se preparar, revise"
+msgstr "To prepare, review"
+
+#: ui/screens/detail/header.slint
+msgid "a descrição da vaga"
+msgstr "the job description"
+
+#: ui/screens/detail/header.slint
+msgid "e"
+msgstr "and"
+
+#: ui/screens/detail/header.slint
+msgid "Nenhuma próxima ação registrada."
+msgstr "No next action recorded."
+
+#: ui/screens/detail/header.slint
+msgid "Adicionar próxima ação"
+msgstr "Add next action"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Comentário:"
+msgstr "Comment:"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Desmarcar:"
+msgstr "Uncheck:"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Marcar como concluída:"
+msgstr "Mark as done:"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Etapas do processo"
+msgstr "Process steps"
+
+#: ui/screens/detail/main_panels.slint
+msgid "As etapas são concluídas em ordem. Para desmarcar uma etapa, desmarque antes as seguintes."
+msgstr "Steps are completed in order. To uncheck a step, uncheck the following ones first."
+
+#: ui/screens/detail/main_panels.slint
+msgid "Gerenciar etapas"
+msgstr "Manage steps"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Nenhuma etapa cadastrada. Use Gerenciar etapas para montar o processo desta vaga."
+msgstr "No steps yet. Use Manage steps to set up the process for this job."
+
+#: ui/screens/detail/main_panels.slint
+msgid "Histórico"
+msgstr "History"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Registrar retorno"
+msgstr "Record reply"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Nada registrado ainda."
+msgstr "Nothing recorded yet."
+
+#: ui/screens/detail/main_panels.slint
+msgid "Editar"
+msgstr "Edit"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Confirme o idioma da vaga"
+msgstr "Confirm the job language"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Não foi possível identificar o idioma do anúncio. Ele é usado para comparar o currículo com a vaga."
+msgstr "The language of the posting could not be identified. It is used to compare the resume with the job."
+
+#: ui/screens/detail/main_panels.slint
+msgid "Mostrar menos"
+msgstr "Show less"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Mostrar descrição completa"
+msgstr "Show full description"
+
+#: ui/screens/detail/main_panels.slint
+msgid "Esta candidatura ainda não tem a descrição da vaga. Cole o anúncio para guardar uma cópia, mesmo que o link expire, e comparar o currículo com a vaga."
+msgstr "This application has no job description yet. Paste the posting to keep a copy, even if the link expires, and to compare the resume with the job."
+
+#: ui/screens/detail/main_panels.slint
+msgid "Colar a descrição"
+msgstr "Paste description"
+
+#: ui/screens/detail/overlays.slint
+msgid "Mover para cima:"
+msgstr "Move up:"
+
+#: ui/screens/detail/overlays.slint
+msgid "Mover para baixo:"
+msgstr "Move down:"
+
+#: ui/screens/detail/overlays.slint
+msgid "Remover:"
+msgstr "Remove:"
+
+#: ui/screens/detail/overlays.slint
+msgid "Título"
+msgstr "Title"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: Entrevista com a liderança"
+msgstr "E.g. Interview with leadership"
+
+#: ui/screens/detail/overlays.slint
+msgid "Descrição"
+msgstr "Description"
+
+#: ui/screens/detail/overlays.slint
+msgid "Formato, participantes, o que preparar"
+msgstr "Format, participants, what to prepare"
+
+#: ui/screens/detail/overlays.slint
+msgid "Comentário"
+msgstr "Comment"
+
+#: ui/screens/detail/overlays.slint
+msgid "Suas anotações sobre esta etapa"
+msgstr "Your notes about this step"
+
+#: ui/screens/detail/overlays.slint
+msgid "Só você vê os comentários."
+msgstr "Only you see the comments."
+
+#: ui/screens/detail/overlays.slint
+msgid "Concluída em"
+msgstr "Completed on"
+
+#: ui/screens/detail/overlays.slint
+msgid "Data prevista"
+msgstr "Planned date"
+
+#: ui/screens/detail/overlays.slint
+msgid "Horário"
+msgstr "Time"
+
+#: ui/screens/detail/overlays.slint
+msgid "15:00"
+msgstr "15:00"
+
+#: ui/screens/detail/overlays.slint
+msgid "Etapa concluída"
+msgstr "Step completed"
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar alterações"
+msgstr "Save changes"
+
+#: ui/screens/detail/overlays.slint
+msgid "Clique em uma etapa para ver e editar seus dados. Use as setas para mudar a ordem. Etapas concluídas ficam na posição em que foram feitas e não podem ser removidas."
+msgstr "Click a step to view and edit its data. Use the arrows to change the order. Completed steps keep their position and can't be removed."
+
+#: ui/screens/detail/overlays.slint
+msgid "Adicionar etapa"
+msgstr "Add step"
+
+#: ui/screens/detail/overlays.slint
+msgid "Editar descrição"
+msgstr "Edit description"
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar descrição"
+msgstr "Save description"
+
+#: ui/screens/detail/overlays.slint
+msgid "As aprovações que usam a descrição atual serão retiradas"
+msgstr "Approvals that use the current description will be withdrawn"
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar cria uma nova versão do anúncio e guarda a anterior. As versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo."
+msgstr "Saving creates a new version of the posting and keeps the previous one. Resume versions approved with the current description need to be reviewed again."
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar cria uma nova versão do anúncio. A versão anterior fica guardada."
+msgstr "Saving creates a new version of the posting. The previous version is kept."
+
+#: ui/screens/detail/overlays.slint
+msgid "Texto do anúncio"
+msgstr "Posting text"
+
+#: ui/screens/detail/overlays.slint
+msgid "Cole aqui o texto completo da vaga"
+msgstr "Paste the full job text here"
+
+#: ui/screens/detail/overlays.slint
+msgid "Editar detalhes da vaga"
+msgstr "Edit job details"
+
+#: ui/screens/detail/overlays.slint
+msgid "Link do anúncio"
+msgstr "Posting link"
+
+#: ui/screens/detail/overlays.slint
+msgid "https://"
+msgstr "https://"
+
+#: ui/screens/detail/overlays.slint
+msgid "Fonte"
+msgstr "Source"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: LinkedIn"
+msgstr "E.g. LinkedIn"
+
+#: ui/screens/detail/overlays.slint
+msgid "Modalidade"
+msgstr "Work mode"
+
+#: ui/screens/detail/overlays.slint
+msgid "Remoto"
+msgstr "Remote"
+
+#: ui/screens/detail/overlays.slint
+msgid "Híbrido"
+msgstr "Hybrid"
+
+#: ui/screens/detail/overlays.slint
+msgid "Presencial"
+msgstr "On-site"
+
+#: ui/screens/detail/overlays.slint
+msgid "Local"
+msgstr "Location"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: São Paulo"
+msgstr "E.g. São Paulo"
+
+#: ui/screens/detail/overlays.slint
+msgid "Vínculo"
+msgstr "Contract type"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: CLT, PJ"
+msgstr "E.g. Full-time, contractor"
+
+#: ui/screens/detail/overlays.slint
+msgid "Faixa salarial"
+msgstr "Salary range"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: R$ 12.000 a R$ 15.000"
+msgstr "E.g. R$ 12,000 to R$ 15,000"
+
+#: ui/screens/detail/overlays.slint
+msgid "A mudança fica no histórico da candidatura."
+msgstr "The change is kept in the application history."
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar situação"
+msgstr "Save status"
+
+#: ui/screens/detail/overlays.slint
+msgid "Situação"
+msgstr "Status"
+
+#: ui/screens/detail/overlays.slint
+msgid "Motivo do encerramento"
+msgstr "Reason for closing"
+
+#: ui/screens/detail/overlays.slint
+msgid "Recusa da empresa"
+msgstr "Rejected by the company"
+
+#: ui/screens/detail/overlays.slint
+msgid "Desistência"
+msgstr "Withdrew"
+
+#: ui/screens/detail/overlays.slint
+msgid "Vaga cancelada"
+msgstr "Job cancelled"
+
+#: ui/screens/detail/overlays.slint
+msgid "Oferta aceita"
+msgstr "Offer accepted"
+
+#: ui/screens/detail/overlays.slint
+msgid "Oferta recusada"
+msgstr "Offer declined"
+
+#: ui/screens/detail/overlays.slint
+msgid "Outro motivo"
+msgstr "Other reason"
+
+#: ui/screens/detail/overlays.slint
+msgid "Observação (opcional)"
+msgstr "Note (optional)"
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar"
+msgstr "Save"
+
+#: ui/screens/detail/overlays.slint
+msgid "O que fazer"
+msgstr "What to do"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: Enviar follow-up para a recrutadora"
+msgstr "E.g. Send a follow-up to the recruiter"
+
+#: ui/screens/detail/overlays.slint
+msgid "Data"
+msgstr "Date"
+
+#: ui/screens/detail/overlays.slint
+msgid "Quer deixar um comentário sobre como foi? Ele fica só para você e aparece junto da etapa."
+msgstr "Would you like to leave a comment about how it went? Only you see it, next to the step."
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar comentário"
+msgstr "Save comment"
+
+#: ui/screens/detail/overlays.slint
+msgid "Agora não"
+msgstr "Not now"
+
+#: ui/screens/detail/overlays.slint
+msgid "Comentário (opcional)"
+msgstr "Comment (optional)"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: Perguntaram sobre testes de acessibilidade. Retorno prometido em uma semana."
+msgstr "E.g. They asked about accessibility testing. Reply promised within a week."
+
+#: ui/screens/detail/overlays.slint
+msgid "Registre um contato da empresa: um e-mail, uma ligação ou uma mensagem."
+msgstr "Record a contact from the company: an email, a call or a message."
+
+#: ui/screens/detail/overlays.slint
+msgid "Canal"
+msgstr "Channel"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: E-mail"
+msgstr "E.g. Email"
+
+#: ui/screens/detail/overlays.slint
+msgid "O que foi dito"
+msgstr "What was said"
+
+#: ui/screens/detail/overlays.slint
+msgid "Registrar envio"
+msgstr "Record submission"
+
+#: ui/screens/detail/overlays.slint
+msgid "Completar a referência"
+msgstr "Complete the reference"
+
+#: ui/screens/detail/overlays.slint
+msgid "Informe qual documento foi enviado."
+msgstr "Tell which document was sent."
+
+#: ui/screens/detail/overlays.slint
+msgid "Data, canal e nota podem ficar em branco se você não lembrar."
+msgstr "Date, channel and note can stay blank if you don't remember."
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar referência"
+msgstr "Save reference"
+
+#: ui/screens/detail/overlays.slint
+msgid "Salvar envio"
+msgstr "Save submission"
+
+#: ui/screens/detail/overlays.slint
+msgid "Data do envio"
+msgstr "Submission date"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: portal da empresa"
+msgstr "E.g. company portal"
+
+#: ui/screens/detail/overlays.slint
+msgid "Nota (opcional)"
+msgstr "Note (optional)"
+
+#: ui/screens/detail/overlays.slint
+msgid "Qual documento foi enviado?"
+msgstr "Which document was sent?"
+
+#: ui/screens/detail/overlays.slint
+msgid "Escolha"
+msgstr "Choose"
+
+#: ui/screens/detail/overlays.slint
+msgid "Nome do arquivo enviado"
+msgstr "Name of the file sent"
+
+#: ui/screens/detail/overlays.slint
+msgid "Ex.: curriculo-ana-ribeiro.pdf"
+msgstr "E.g. resume-ana-ribeiro.pdf"
+
+#: ui/screens/detail/overlays.slint
+msgid "Excluir candidatura?"
+msgstr "Delete application?"
+
+#: ui/screens/detail/overlays.slint
+msgid "Esta ação não pode ser desfeita."
+msgstr "This can't be undone."
+
+#: ui/screens/detail/overlays.slint
+msgid "Serão removidos a descrição da vaga, as etapas, o histórico, as próximas ações, as notas, as versões do currículo com suas revisões e análises e os registros de envio."
+msgstr "The job description, steps, history, next actions, notes, resume versions with their revisions and analyses, and submission records will be removed."
+
+#: ui/screens/detail/overlays.slint
+msgid "Gerações de PDF em andamento serão canceladas."
+msgstr "PDF generations in progress will be cancelled."
+
+#: ui/screens/detail/overlays.slint
+msgid "Os PDFs que você já salvou continuam no seu computador."
+msgstr "PDFs you already saved stay on your computer."
+
+#: ui/screens/detail/side_panels.slint
+msgid "Gerar o PDF de novo"
+msgstr "Generate the PDF again"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Currículo para esta vaga"
+msgstr "Resume for this job"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Nenhum currículo montado para esta vaga ainda. Escolha no seu perfil o que mostrar e revise antes de gerar o PDF."
+msgstr "No resume for this job yet. Choose what to show from your profile and review it before generating the PDF."
+
+#: ui/screens/detail/side_panels.slint
+msgid "Criar currículo para esta vaga"
+msgstr "Create resume for this job"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Criar nova versão"
+msgstr "Create new version"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Envios"
+msgstr "Submissions"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Nenhum envio registrado."
+msgstr "No submissions recorded."
+
+#: ui/screens/detail/side_panels.slint
+msgid "Notas privadas"
+msgstr "Private notes"
+
+#: ui/screens/detail/side_panels.slint
+msgid "Preparação para entrevistas, perguntas, observações. Só você vê."
+msgstr "Interview preparation, questions, observations. Only you see them."
+
+#: ui/screens/detail/side_panels.slint
+msgid "Detalhes da vaga"
+msgstr "Job details"
+
+#: ui/screens/first_run.slint
+msgid "Passo {} de 3"
+msgstr "Step {} of 3"
+
+#: ui/screens/first_run.slint
+msgid "Organize suas candidaturas e prepare um currículo para cada vaga, sempre com fatos do seu perfil. Tudo fica neste computador."
+msgstr "Organize your applications and prepare a resume for each job, always with facts from your profile. Everything stays on this computer."
+
+#: ui/screens/first_run.slint
+msgid "Candidaturas em um lugar só:"
+msgstr "Applications in one place:"
+
+#: ui/screens/first_run.slint
+msgid "a vaga, as etapas, os envios e as próximas ações."
+msgstr "the job, the steps, the submissions and the next actions."
+
+#: ui/screens/first_run.slint
+msgid "Currículos fiéis ao perfil:"
+msgstr "Resumes true to your profile:"
+
+#: ui/screens/first_run.slint
+msgid "você escolhe o que entra, ajusta o texto e aprova cada versão."
+msgstr "you choose what goes in, adjust the text and approve each version."
+
+#: ui/screens/first_run.slint
+msgid "PDF conferido:"
+msgstr "Checked PDF:"
+
+#: ui/screens/first_run.slint
+msgid "o app verifica se o texto é legível e o que cobre da vaga antes de você baixar."
+msgstr "the app checks that the text is readable and what it covers of the job before you download."
+
+#: ui/screens/first_run.slint
+msgid "Começar"
+msgstr "Start"
+
+#: ui/screens/first_run.slint
+msgid "Quer usar um agente de IA?"
+msgstr "Want to use an AI agent?"
+
+#: ui/screens/first_run.slint
+msgid "Com o serviço MCP, um agente como o Claude ou o Codex cadastra vagas, monta rascunhos e pede PDFs por você. A aprovação das versões e o download continuam aqui, com você."
+msgstr "With the MCP service, an agent such as Claude or Codex registers jobs, builds drafts and requests PDFs for you. Approving versions and downloading stay here, with you."
+
+#: ui/screens/first_run.slint
+msgid "O que o agente puder ler vai para o cliente de IA, que pode processar o conteúdo fora deste computador. Dados de contato, notas privadas, o PDF completo e as pastas onde você salva nunca passam pelo MCP. Você escolhe as permissões de cada agente."
+msgstr "What the agent can read goes to the AI client, which may process it outside this computer. Contact data, private notes, the full PDF and the folders where you save never go through MCP. You choose each agent's permissions."
+
+#: ui/screens/first_run.slint
+msgid "A instalação leva um clique e não usa terminal. Dá para instalar depois em Agente e MCP."
+msgstr "Installation takes one click and no terminal. You can install it later in Agent and MCP."
+
+#: ui/screens/first_run.slint
+msgid "Instalando o serviço MCP"
+msgstr "Installing the MCP service"
+
+#: ui/screens/first_run.slint
+msgid "Continuar sem o agente"
+msgstr "Continue without the agent"
+
+#: ui/screens/first_run.slint
+msgid "Qual agente você usa?"
+msgstr "Which agent do you use?"
+
+#: ui/screens/first_run.slint
+msgid "O serviço está instalado e ativo. Escolha o cliente para ver como conectar. Os outros podem ser conectados depois."
+msgstr "The service is installed and running. Choose the client to see how to connect. The others can be connected later."
+
+#: ui/screens/first_run.slint
+msgid "Cliente de IA"
+msgstr "AI client"
+
+#: ui/screens/first_run.slint
+msgid "Teste a conexão. Ela começa sem permissões: você escolhe o que o agente pode acessar."
+msgstr "Test the connection. It starts without permissions: you choose what the agent may access."
+
+#: ui/screens/first_run.slint
+msgid "Continuar"
+msgstr "Continue"
+
+#: ui/screens/first_run.slint
+msgid "Conectar depois"
+msgstr "Connect later"
+
+#: ui/screens/first_run.slint
+msgid "O próximo passo é o seu perfil profissional: experiências, projetos e competências. É dele que saem todos os currículos."
+msgstr "The next step is your professional profile: experience, projects and skills. Every resume comes from it."
+
+#: ui/screens/first_run.slint
+msgid "Preencher o perfil"
+msgstr "Fill in the profile"
+
+#: ui/screens/first_run.slint
+msgid "Ir para o Início"
+msgstr "Go to Home"
+
+#: ui/screens/notifications.slint
+msgid "PEDIDO DO AGENTE"
+msgstr "AGENT REQUEST"
+
+#: ui/screens/notifications.slint
+msgid "REGISTRO PARECIDO"
+msgstr "SIMILAR RECORD"
+
+#: ui/screens/notifications.slint
+msgid "Pedidos e propostas dos agentes de IA. Nada muda nos seus dados até você decidir aqui."
+msgstr "Requests and proposals from AI agents. Nothing changes in your data until you decide here."
+
+#: ui/screens/notifications.slint
+msgid "Situação das notificações"
+msgstr "Notification status"
+
+#: ui/screens/notifications.slint
+msgid "Pendentes"
+msgstr "Pending"
+
+#: ui/screens/notifications.slint
+msgid "Resolvidas"
+msgstr "Resolved"
+
+#: ui/screens/notifications.slint
+msgid "Tipo"
+msgstr "Type"
+
+#: ui/screens/notifications.slint
+msgid "Todos"
+msgstr "All"
+
+#: ui/screens/notifications.slint
+msgid "Cadastros"
+msgstr "Registrations"
+
+#: ui/screens/notifications.slint
+msgid "Perfil"
+msgstr "Profile"
+
+#: ui/screens/notifications.slint
+msgid "Currículos"
+msgstr "Resumes"
+
+#: ui/screens/notifications.slint
+msgid "PDFs"
+msgstr "PDFs"
+
+#: ui/screens/notifications.slint
+msgid "Notificações pendentes"
+msgstr "Pending notifications"
+
+#: ui/screens/notifications.slint
+msgid "Notificações resolvidas"
+msgstr "Resolved notifications"
+
+#: ui/screens/profile.slint
+msgid "É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas: rascunhos afetados pedem uma nova revisão."
+msgstr "Your resumes take their data from here. Editing the profile doesn't change approved versions: affected drafts need a new review."
+
+#: ui/screens/profile.slint
+msgid "Seções do perfil"
+msgstr "Profile sections"
+
+#: ui/screens/profile.slint
+msgid "Experiências"
+msgstr "Experience"
+
+#: ui/screens/profile.slint
+msgid "Formação"
+msgstr "Education"
+
+#: ui/screens/profile.slint
+msgid "Projetos"
+msgstr "Projects"
+
+#: ui/screens/profile.slint
+msgid "Competências"
+msgstr "Skills"
+
+#: ui/screens/profile.slint
+msgid "Links e publicações"
+msgstr "Links and publications"
+
+#: ui/screens/profile.slint
+msgid "Complementares"
+msgstr "Additional"
+
+#: ui/screens/profile.slint
+msgid "Adicionar"
+msgstr "Add"
+
+#: ui/screens/profile.slint
+msgid "Nova competência"
+msgstr "New skill"
+
+#: ui/screens/profile.slint
+msgid "Criar e marcar"
+msgstr "Create and select"
+
+#: ui/screens/profile/editor.slint
+msgid "Abre um painel para criar a competência"
+msgstr "Opens a panel to create the skill"
+
+#: ui/screens/profile/editor.slint
+msgid "Nome de exibição"
+msgstr "Display name"
+
+#: ui/screens/profile/editor.slint
+msgid "Título profissional"
+msgstr "Professional title"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Enfermeira obstétrica, Desenvolvedor back-end"
+msgstr "E.g. Obstetric nurse, Back-end developer"
+
+#: ui/screens/profile/editor.slint
+msgid "E-mail"
+msgstr "Email"
+
+#: ui/screens/profile/editor.slint
+msgid "Telefone"
+msgstr "Phone"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: (41) 99999-0000"
+msgstr "E.g. (41) 99999-0000"
+
+#: ui/screens/profile/editor.slint
+msgid "Localização"
+msgstr "Location"
+
+#: ui/screens/profile/editor.slint
+msgid "Cidade, estado"
+msgstr "City, state"
+
+#: ui/screens/profile/editor.slint
+msgid "Empresa ou organização"
+msgstr "Company or organization"
+
+#: ui/screens/profile/editor.slint
+msgid "Local ou modalidade"
+msgstr "Location or work mode"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Remoto, São Paulo, SP"
+msgstr "E.g. Remote, São Paulo, SP"
+
+#: ui/screens/profile/editor.slint
+msgid "Trabalho aqui atualmente"
+msgstr "I currently work here"
+
+#: ui/screens/profile/editor.slint
+msgid "Fim"
+msgstr "End"
+
+#: ui/screens/profile/editor.slint
+msgid "Atividades e realizações"
+msgstr "Activities and achievements"
+
+#: ui/screens/profile/editor.slint
+msgid "Uma por linha. Resultados ajudam o comparador a ligar sua experiência aos requisitos da vaga."
+msgstr "One per line. Results help the comparator link your experience to the job requirements."
+
+#: ui/screens/profile/editor.slint
+msgid "Competências demonstradas"
+msgstr "Skills demonstrated"
+
+#: ui/screens/profile/editor.slint
+msgid "Curso"
+msgstr "Course"
+
+#: ui/screens/profile/editor.slint
+msgid "Instituição"
+msgstr "Institution"
+
+#: ui/screens/profile/editor.slint
+msgid "Ano de início"
+msgstr "Start year"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: 2014"
+msgstr "E.g. 2014"
+
+#: ui/screens/profile/editor.slint
+msgid "Ano de conclusão ou previsão"
+msgstr "Completion or expected year"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: 2018"
+msgstr "E.g. 2018"
+
+#: ui/screens/profile/editor.slint
+msgid "Concluído"
+msgstr "Completed"
+
+#: ui/screens/profile/editor.slint
+msgid "Em andamento"
+msgstr "In progress"
+
+#: ui/screens/profile/editor.slint
+msgid "Trancado"
+msgstr "On hold"
+
+#: ui/screens/profile/editor.slint
+msgid "Incompleto"
+msgstr "Incomplete"
+
+#: ui/screens/profile/editor.slint
+msgid "Nome do projeto"
+msgstr "Project name"
+
+#: ui/screens/profile/editor.slint
+msgid "Contexto"
+msgstr "Context"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Projeto pessoal, Freelance, Pesquisa"
+msgstr "E.g. Personal project, Freelance, Research"
+
+#: ui/screens/profile/editor.slint
+msgid "Ano ou período"
+msgstr "Year or period"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: 2023"
+msgstr "E.g. 2023"
+
+#: ui/screens/profile/editor.slint
+msgid "Descrição e contribuição"
+msgstr "Description and contribution"
+
+#: ui/screens/profile/editor.slint
+msgid "Link"
+msgstr "Link"
+
+#: ui/screens/profile/editor.slint
+msgid "Endereço do projeto"
+msgstr "Project address"
+
+#: ui/screens/profile/editor.slint
+msgid "Nome preferido"
+msgstr "Preferred name"
+
+#: ui/screens/profile/editor.slint
+msgid "Outros nomes"
+msgstr "Other names"
+
+#: ui/screens/profile/editor.slint
+msgid "Separe por vírgula. O comparador usa esses nomes ao ler a vaga."
+msgstr "Separate with commas. The comparator uses these names when reading the job."
+
+#: ui/screens/profile/editor.slint
+msgid "Onde foi demonstrada"
+msgstr "Where it was demonstrated"
+
+#: ui/screens/profile/editor.slint
+msgid "Buscar experiência ou projeto"
+msgstr "Search experience or project"
+
+#: ui/screens/profile/editor.slint
+msgid "Repositório de código"
+msgstr "Code repository"
+
+#: ui/screens/profile/editor.slint
+msgid "Portfólio"
+msgstr "Portfolio"
+
+#: ui/screens/profile/editor.slint
+msgid "Artigo ou publicação"
+msgstr "Article or publication"
+
+#: ui/screens/profile/editor.slint
+msgid "Currículo acadêmico"
+msgstr "Academic resume"
+
+#: ui/screens/profile/editor.slint
+msgid "Outro"
+msgstr "Other"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: GitHub, Artigo no periódico X, Lattes"
+msgstr "E.g. GitHub, Article in journal X, Lattes"
+
+#: ui/screens/profile/editor.slint
+msgid "Endereço"
+msgstr "Address"
+
+#: ui/screens/profile/editor.slint
+msgid "Observação"
+msgstr "Note"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Publicado em mar 2024"
+msgstr "E.g. Published in Mar 2024"
+
+#: ui/screens/profile/editor.slint
+msgid "Nível"
+msgstr "Level"
+
+#: ui/screens/profile/editor.slint
+msgid "Básico"
+msgstr "Basic"
+
+#: ui/screens/profile/editor.slint
+msgid "Intermediário"
+msgstr "Intermediate"
+
+#: ui/screens/profile/editor.slint
+msgid "Avançado"
+msgstr "Advanced"
+
+#: ui/screens/profile/editor.slint
+msgid "Fluente"
+msgstr "Fluent"
+
+#: ui/screens/profile/editor.slint
+msgid "Nativo"
+msgstr "Native"
+
+#: ui/screens/profile/editor.slint
+msgid "Certificação"
+msgstr "Certification"
+
+#: ui/screens/profile/editor.slint
+msgid "Emissor"
+msgstr "Issuer"
+
+#: ui/screens/profile/editor.slint
+msgid "Ano"
+msgstr "Year"
+
+#: ui/screens/profile/editor.slint
+msgid "Link de verificação"
+msgstr "Verification link"
+
+#: ui/screens/profile/editor.slint
+msgid "Função"
+msgstr "Role"
+
+#: ui/screens/profile/editor.slint
+msgid "Organização"
+msgstr "Organization"
+
+#: ui/screens/profile/editor.slint
+msgid "Período"
+msgstr "Period"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: 2020 – atual"
+msgstr "E.g. 2020 – present"
+
+#: ui/screens/profile/editor.slint
+msgid "Não foi possível salvar"
+msgstr "Could not save"
+
+#: ui/screens/profile/editor.slint
+msgid "Carregar a versão atual"
+msgstr "Load the current version"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Desempenho web, Suturas, Gestão de estoque"
+msgstr "E.g. Web performance, Sutures, Inventory management"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Web performance, Core Web Vitals"
+msgstr "E.g. Web performance, Core Web Vitals"
+
+#: ui/screens/profile/sections.slint
+msgid "Identificação e contato"
+msgstr "Identification and contact"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar identificação e contato"
+msgstr "Edit identification and contact"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar experiência {}"
+msgstr "Edit experience {}"
+
+#: ui/screens/profile/sections.slint
+msgid "ATIVIDADES E REALIZAÇÕES"
+msgstr "ACTIVITIES AND ACHIEVEMENTS"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar experiência"
+msgstr "Add experience"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhuma experiência cadastrada. Adicione a primeira para usá-la nos currículos."
+msgstr "No experience yet. Add the first one to use it in your resumes."
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar formação"
+msgstr "Add education"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar formação {}"
+msgstr "Edit education {}"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhuma formação cadastrada."
+msgstr "No education yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Editar projeto {}"
+msgstr "Edit project {}"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar projeto"
+msgstr "Add project"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhum projeto cadastrado."
+msgstr "No projects yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Cada competência mostra onde ela foi demonstrada. Os currículos usam essas evidências."
+msgstr "Each skill shows where it was demonstrated. Resumes use this evidence."
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar competência"
+msgstr "Add skill"
+
+#: ui/screens/profile/sections.slint
+msgid "Competências do perfil"
+msgstr "Profile skills"
+
+#: ui/screens/profile/sections.slint
+msgid "COMPETÊNCIA"
+msgstr "SKILL"
+
+#: ui/screens/profile/sections.slint
+msgid "EVIDÊNCIAS"
+msgstr "EVIDENCE"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar competência {}"
+msgstr "Edit skill {}"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhuma competência cadastrada."
+msgstr "No skills yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Perfis, repositórios, portfólio, artigos, currículo acadêmico ou qualquer endereço que mostre o seu trabalho."
+msgstr "Profiles, repositories, portfolio, articles, academic resume or any address that shows your work."
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar link"
+msgstr "Add link"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar link {}"
+msgstr "Edit link {}"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhum link cadastrado."
+msgstr "No links yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Informações complementares"
+msgstr "Additional information"
+
+#: ui/screens/profile/sections.slint
+msgid "Idiomas"
+msgstr "Languages"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar idioma"
+msgstr "Add language"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar idioma"
+msgstr "Edit language"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhum idioma cadastrado."
+msgstr "No languages yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Certificações"
+msgstr "Certifications"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar certificação"
+msgstr "Add certification"
+
+#: ui/screens/profile/sections.slint
+msgid "Editar certificação"
+msgstr "Edit certification"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhuma certificação cadastrada."
+msgstr "No certifications yet."
+
+#: ui/screens/profile/sections.slint
+msgid "Trabalho voluntário"
+msgstr "Volunteer work"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar trabalho voluntário"
+msgstr "Add volunteer work"
+
+#: ui/screens/profile/sections.slint
+msgid "Nenhum trabalho voluntário cadastrado."
+msgstr "No volunteer work yet."
+
+#: ui/screens/review.slint
+msgid "Fonte: {}"
+msgstr "Source: {}"
+
+#: ui/screens/review.slint
+msgid "Novo nesta versão"
+msgstr "New in this version"
+
+#: ui/screens/review.slint
+msgid "Fechar o ajuste do texto de {}"
+msgstr "Close the text adjustment of {}"
+
+#: ui/screens/review.slint
+msgid "Texto desta versão (um item por linha)"
+msgstr "Text of this version (one item per line)"
+
+#: ui/screens/review.slint
+msgid "Texto desta versão"
+msgstr "Text of this version"
+
+#: ui/screens/review.slint
+msgid "Mantenha cargos, datas e resultados como estão no perfil. Ajustar o texto aqui não altera o perfil."
+msgstr "Keep roles, dates and results as they are in the profile. Adjusting the text here doesn't change the profile."
+
+#: ui/screens/review.slint
+msgid "Salvar ajuste"
+msgstr "Save adjustment"
+
+#: ui/screens/review.slint
+msgid "· nova"
+msgstr "· new"
+
+#: ui/screens/review.slint
+msgid "· removida"
+msgstr "· removed"
+
+#: ui/screens/review.slint
+msgid "Perfil › Competências"
+msgstr "Profile › Skills"
+
+#: ui/screens/review.slint
+msgid "Destacar no rascunho"
+msgstr "Highlight in draft"
+
+#: ui/screens/review.slint
+msgid "Nenhuma mudança no conteúdo em relação à versão anterior."
+msgstr "No content changes compared with the previous version."
+
+#: ui/screens/review.slint
+msgid "Rascunho"
+msgstr "Draft"
+
+#: ui/screens/review.slint
+msgid "Perfil › Dados de contato"
+msgstr "Profile › Contact data"
+
+#: ui/screens/review.slint
+msgid "Aprovação"
+msgstr "Approval"
+
+#: ui/screens/review.slint
+msgid "Conteúdo"
+msgstr "Content"
+
+#: ui/screens/review.slint
+msgid "Layout"
+msgstr "Layout"
+
+#: ui/screens/review.slint
+msgid "A aprovação fixa estes pontos. Editar o rascunho, a descrição ou um dado do perfil usado aqui retira a aprovação para novos pedidos de PDF."
+msgstr "Approval fixes these points. Editing the draft, the description or profile data used here withdraws the approval for new PDF requests."
+
+#: ui/screens/review.slint
+msgid "Aprovar versão"
+msgstr "Approve version"
+
+#: ui/screens/review.slint
+msgid "Referência da revisão"
+msgstr "Revision reference"
+
+#: ui/screens/review.slint
+msgid "Use quando o agente pode gerar PDF mas não pode ler candidaturas: cole a referência no pedido ao agente."
+msgstr "Use it when the agent can generate PDFs but can't read applications: paste the reference in your request to the agent."
+
+#: ui/screens/review.slint
+msgid "Lacunas"
+msgstr "Gaps"
+
+#: ui/screens/review.slint
+msgid "Ver nas notificações"
+msgstr "View in notifications"
+
+#: ui/screens/review.slint
+msgid "Atualizar o perfil"
+msgstr "Update the profile"
+
+#: ui/screens/review.slint
+msgid "Aprovação e lacunas"
+msgstr "Approval and gaps"
+
+#: ui/screens/review.slint
+msgid "Revisão da versão {}"
+msgstr "Review of version {}"
+
+#: ui/screens/review.slint
+msgid "Aprovada"
+msgstr "Approved"
+
+#: ui/screens/review.slint
+msgid "Pendente de revisão"
+msgstr "Pending review"
+
+#: ui/screens/review.slint
+msgid "Voltar para a montagem"
+msgstr "Back to the builder"
+
+#: ui/screens/review.slint
+msgid "Gerar PDF e analisar"
+msgstr "Generate PDF and analyse"
+
+#: ui/screens/review.slint
+msgid "Continuar revisando"
+msgstr "Keep reviewing"
+
+#: ui/screens/settings.slint
+msgid "Fazer uma cópia"
+msgstr "Make a copy"
+
+#: ui/screens/settings.slint
+msgid "Última cópia: {}"
+msgstr "Last copy: {}"
+
+#: ui/screens/settings.slint
+msgid "ENTRA NA CÓPIA"
+msgstr "INCLUDED IN THE COPY"
+
+#: ui/screens/settings.slint
+msgid "Candidaturas, etapas, notas e histórico"
+msgstr "Applications, steps, notes and history"
+
+#: ui/screens/settings.slint
+msgid "Versões do currículo e relatórios de análise"
+msgstr "Resume versions and analysis reports"
+
+#: ui/screens/settings.slint
+msgid "Registros de envio e de download"
+msgstr "Submission and download records"
+
+#: ui/screens/settings.slint
+msgid "FICA DE FORA"
+msgstr "LEFT OUT"
+
+#: ui/screens/settings.slint
+msgid "PDFs baixados: ficam nas pastas onde você salvou"
+msgstr "Downloaded PDFs: they stay in the folders where you saved them"
+
+#: ui/screens/settings.slint
+msgid "Fila de gerações, conexões e permissões do MCP"
+msgstr "Generation queue, MCP connections and permissions"
+
+#: ui/screens/settings.slint
+msgid "Salvar em"
+msgstr "Save to"
+
+#: ui/screens/settings.slint
+msgid "Escolher pasta"
+msgstr "Choose folder"
+
+#: ui/screens/settings.slint
+msgid "Arquivo: {}. Guarde a cópia fora deste computador para se proteger de perda ou defeito."
+msgstr "File: {}. Keep the copy outside this computer to protect against loss or failure."
+
+#: ui/screens/settings.slint
+msgid "A cópia não foi feita."
+msgstr "The copy was not made."
+
+#: ui/screens/settings.slint
+msgid "Fazer cópia agora"
+msgstr "Make a copy now"
+
+#: ui/screens/settings.slint
+msgid "Copiando os dados… o app continua funcionando normalmente."
+msgstr "Copying the data… the app keeps working normally."
+
+#: ui/screens/settings.slint
+msgid "Cópia salva."
+msgstr "Copy saved."
+
+#: ui/screens/settings.slint
+msgid "Fazer outra cópia"
+msgstr "Make another copy"
+
+#: ui/screens/settings.slint
+msgid "Restaurar uma cópia"
+msgstr "Restore a copy"
+
+#: ui/screens/settings.slint
+msgid "Restaurar substitui todos os dados atuais pelos da cópia. Antes de trocar, o app confere se o arquivo está íntegro."
+msgstr "Restoring replaces all current data with the data in the copy. Before switching, the app checks that the file is intact."
+
+#: ui/screens/settings.slint
+msgid "Escolher arquivo de cópia"
+msgstr "Choose copy file"
+
+#: ui/screens/settings.slint
+msgid "Criada em"
+msgstr "Created on"
+
+#: ui/screens/settings.slint
+msgid "Formato"
+msgstr "Format"
+
+#: ui/screens/settings.slint
+msgid "Verificação do arquivo"
+msgstr "File check"
+
+#: ui/screens/settings.slint
+msgid "Esta cópia não pode ser restaurada."
+msgstr "This copy can't be restored."
+
+#: ui/screens/settings.slint
+msgid "Escolher outro arquivo"
+msgstr "Choose another file"
+
+#: ui/screens/settings.slint
+msgid "O QUE ACONTECE AO RESTAURAR"
+msgstr "WHAT HAPPENS WHEN RESTORING"
+
+#: ui/screens/settings.slint
+msgid "Fazer uma cópia dos dados atuais antes de restaurar"
+msgstr "Make a copy of the current data before restoring"
+
+#: ui/screens/settings.slint
+msgid "Recomendado. Assim você pode desfazer a restauração."
+msgstr "Recommended. This lets you undo the restore."
+
+#: ui/screens/settings.slint
+msgid "Restaurar esta cópia"
+msgstr "Restore this copy"
+
+#: ui/screens/settings.slint
+msgid "Etapas da restauração"
+msgstr "Restore steps"
+
+#: ui/screens/settings.slint
+msgid "Não feche o app até terminar."
+msgstr "Don't close the app until it finishes."
+
+#: ui/screens/settings.slint
+msgid "Próximo passo: conectar os agentes de novo"
+msgstr "Next step: connect the agents again"
+
+#: ui/screens/settings.slint
+msgid "As conexões anteriores deixaram de valer. Conecte os agentes de novo e escolha as permissões."
+msgstr "The previous connections are no longer valid. Connect the agents again and choose their permissions."
+
+#: ui/screens/settings.slint
+msgid "Conectar os agentes"
+msgstr "Connect the agents"
+
+#: ui/screens/settings.slint
+msgid "Restaurar e substituir os dados"
+msgstr "Restore and replace the data"

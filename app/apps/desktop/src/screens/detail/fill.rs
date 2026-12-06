@@ -16,7 +16,7 @@ use super::format::{self as fmt, by};
 use super::local;
 use crate::ctx::AppCtx;
 use crate::i18n::{self, Lang};
-use crate::{AppWindow, BadgeTone, DetailEvent, DetailFact, DetailState, DetailStep, DetailSubmission, DetailVersion};
+use crate::{AppWindow, BadgeTone, DetailEvent, DetailFact, DetailState, DetailSubmission, DetailVersion};
 
 pub(super) fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
@@ -134,7 +134,7 @@ fn history(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
     let feedback = |id: &str| {
         d.feedback.iter().find(|f| f.id == id).map(|f| (f.content.clone(), f.channel.clone()))
     };
-    let events: Vec<DetailEvent> = d
+    let mut events: Vec<(chrono::NaiveDate, DetailEvent)> = d
         .events
         .iter()
         .map(|e| {
@@ -143,13 +143,17 @@ fn history(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
                 EventData::Feedback { received_on, .. } => *received_on,
                 _ => ctx.store.clock().local_date(e.occurred_at),
             };
-            DetailEvent {
+            let event = DetailEvent {
                 date: i18n::short_date(day, today, lang).into(),
                 title: title.into(),
                 meta: meta.into(),
-            }
+            };
+            (day, event)
         })
         .collect();
+    // A reply can be registered days after it arrived: order by the date the person sees.
+    events.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
+    let events = events.into_iter().map(|(_, e)| e).collect::<Vec<_>>();
     app.global::<DetailState>().set_events(model(events));
 }
 

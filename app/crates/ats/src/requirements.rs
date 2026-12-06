@@ -45,6 +45,8 @@ const REQUIREMENT_WORDS: &[&str] = &[
     "experience", "knowledge", "proficiency", "proficient", "familiarity", "familiar", "years", "solid", "strong",
     "solida", "expertise",
 ];
+/// Sentences about the job itself, not about the person ("Você vai trabalhar com…").
+const DUTY_STARTS: &[&str] = &["voce vai ", "voce ira ", "voce sera ", "you will ", "you'll "];
 const ANY_CUES: &[&str] = &["um dos", "uma das", "alguma das", "algum dos", "one of", "any of", "either"];
 const OR_WORDS: &[&str] = &["ou", "or"];
 const AND_WORDS: &[&str] = &["e", "and", "&", "plus"];
@@ -75,6 +77,9 @@ pub fn extract_requirements(job_text: &str, lang: Lang, vocab: &[SkillVocab]) ->
             }
         }
         for sentence in sentences(rest) {
+            if is_duty(sentence) && matcher.mentions(sentence, lang).is_empty() {
+                continue;
+            }
             if let Some((kind, condition, min_years)) = analyze_sentence(sentence, section, lang, &matcher) {
                 out.push(Requirement { id: out.len() as u32 + 1, kind, excerpt: sentence.to_string(), condition, min_years });
             }
@@ -82,6 +87,11 @@ pub fn extract_requirements(job_text: &str, lang: Lang, vocab: &[SkillVocab]) ->
     }
     add_dependencies(&mut out, vocab);
     out
+}
+
+fn is_duty(sentence: &str) -> bool {
+    let f = fold(sentence);
+    DUTY_STARTS.iter().any(|s| f.starts_with(s))
 }
 
 fn strip_bullet(line: &str) -> &str {

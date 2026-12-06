@@ -14,7 +14,7 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
-rust-version = "1.85"
+rust-version = "1.89"
 
 # Every crate takes its versions from here so the desktop, the MCP service and the
 # PDF helper are built against the same SQLite and the same contracts.

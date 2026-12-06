@@ -154,6 +154,8 @@ export component NextActionStrip inherits Rectangle {
     background: Theme.banner-bg;
     accessible-role: groupbox;
     accessible-label: @tr("Próxima ação");
+    // A layout (not the bare Rectangle) so the conditional rows contribute their height.
+    VerticalLayout {
     if DetailState.has-next: HorizontalLayout {
         padding-left: 24px;
         padding-right: 24px;
@@ -208,5 +210,6 @@ export component NextActionStrip inherits Rectangle {
             alignment: center;
             SecondaryButton { text: @tr("Adicionar próxima ação"); icon: Icons.plus; clicked => { DetailState.open-next-editor(true); } }
         }
+    }
     }
 }

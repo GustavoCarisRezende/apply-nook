@@ -115,6 +115,8 @@ component ClientOption inherits ButtonBase {
 
 component StepIndicator inherits HorizontalLayout {
     in property <int> index;   // 0..2
+    horizontal-stretch: 0;
+    alignment: end;
     spacing: 8px;
     accessible-role: AccessibleRole.text;
     accessible-label: @tr("Passo {} de 3", root.index + 1);
@@ -133,7 +135,7 @@ export component FirstRunScreen inherits VerticalLayout {
     property <int> index: FirstRunState.step == 0 ? 0 : FirstRunState.step == 4 ? 2 : 1;
     property <length> card-w: min(640px, root.avail);
     property <length> pad-x: root.card-w < 520px ? 22px : 40px;
-    padding-top: 8px;
+    padding-top: 56px;
     HorizontalLayout {
         alignment: center;
         Rectangle {

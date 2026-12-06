@@ -112,7 +112,7 @@ impl Context<'_> {
         let mut out: Vec<String> = Vec::new();
         for skill in skills {
             if let Some(m) = self.positive(skill).first() {
-                let line = line_around(text, m.start, m.end);
+                let line = line_around(text, m.start, m.end).trim_start_matches(['•', ' ']).to_string();
                 if !out.contains(&line) {
                     out.push(line);
                 }

@@ -95,9 +95,13 @@ impl Store {
         })
     }
 
-    /// Heartbeat from the running service: marks it `Active`.
+    /// Heartbeat from the running service: marks it `Active`. A service the person has just
+    /// disabled stays disabled, even if its last heartbeat arrives late.
     pub fn service_heartbeat(&self, version: &str) -> Result<()> {
         self.write(|ctx| {
+            if get(ctx)?.state == ServiceState::Disabled {
+                return Ok(());
+            }
             set_state(ctx, ServiceState::Active, Some(version))?;
             ctx.execute(
                 "UPDATE service_status SET heartbeat_at = ?1 WHERE id = 1",
