@@ -1,0 +1,387 @@
+// Screen: Configurações — docs/planning/interface/15-configuracoes.md
+// Tabs: Geral (language + theme, applied immediately) and Backup e restauração
+// (16-backup-e-restauracao.md: make a copy, restore a copy with checks, progress and result).
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import {
+    PageHeader, SectionTabs, Panel, Select, Segmented, OverlayLayer, MutedText, Icon, PrimaryButton,
+    SecondaryButton, CheckBox, CheckKind, CheckListItem, ProgressStep, ProgressSteps, Dialog, FieldLabel,
+    FactRow, LinkButton
+} from "../components/lib.slint";
+
+// One verification of the chosen backup file.
+export struct BackupCheck { kind: CheckKind, text: string }
+
+export global SettingsState {
+    in-out property <int> tab: 0;             // 0 Geral, 1 Backup e restauração (NavParams.tab)
+    in-out property <int> lang-index: 0;      // 0 pt-BR, 1 en-US
+    in-out property <int> theme-index: 0;     // 0 Escuro, 1 Claro
+    callback set-lang(int);                   // Rust: switch translation, persist, refresh
+    callback set-theme(int);                  // Rust: Theme.dark, persist
+
+    // ---- Backup: make a copy
+    in property <string> last-backup;         // "18 nov 2026" / "Hoje, 15:20" / "nenhuma ainda"
+    in property <string> folder;              // folder chosen in "Salvar em"
+    in property <string> file-name;           // apply-nook-2026-12-03-152000.backup
+    in-out property <int> bk-state;           // 0 idle, 1 running, 2 done, 3 failed
+    in property <string> bk-result;           // path · size · what was copied / failure reason
+    callback choose-folder();                 // native folder picker
+    callback make-backup();                   // worker thread
+
+    // ---- Backup: restore a copy
+    in-out property <int> rs-state;           // 0 idle, 1 chosen, 2 running, 3 done, 4 failed, 5 invalid file
+    in property <string> rs-file-name;
+    in property <string> rs-created;
+    in property <string> rs-content;
+    in property <string> rs-format;
+    in property <[BackupCheck]> rs-checks;
+    in property <string> rs-invalid;          // why the file can't be restored (state 5)
+    in property <[string]> rs-impact;         // "O que acontece ao restaurar"
+    in-out property <bool> copy-first: true;  // copy the current data before restoring
+    in property <[ProgressStep]> rs-steps;
+    in property <string> rs-result-title;     // "Cópia de 18 nov restaurada." / failure title
+    in property <string> rs-result-text;
+    in-out property <bool> confirm-open;
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+    callback choose-file();                   // native file picker + inspection
+    callback ask-restore();                   // fills the confirmation, opens it
+    callback confirm-restore();               // worker thread
+    callback restored();                      // (Rust → Rust) after a successful restore, on the UI thread
+}
+
+component Label inherits Text {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: Theme.muted;
+}
+
+component ListLine inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> out;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 2px;
+        Icon { source: root.out ? Icons.minus : Icons.check; width: 16px; height: 16px; tint: root.out ? Theme.muted : Theme.link; }
+    }
+    Text { text: root.text; font-size: 13.5px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+// Result box (bk-done in the canvas): banner colours, or danger for failures.
+component ResultBox inherits Rectangle {
+    in property <bool> bad;
+    in property <string> title;
+    in property <string> text;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: bad ? Theme.danger : Theme.banner-border;
+    background: bad ? Theme.danger-bg : Theme.banner-bg;
+    accessible-role: AccessibleRole.text;
+    accessible-label: title + " " + text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Icon { source: root.bad ? Icons.alert-circle : Icons.check-circle; width: 18px; height: 18px; tint: root.bad ? Theme.danger : Theme.link; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            if root.text != "": Text { text: root.text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        }
+    }
+}
+
+component CopyPanel inherits Panel {
+    in property <bool> two-lists;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Fazer uma cópia"); font-size: 15px; font-weight: 600; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: @tr("Última cópia: {}", SettingsState.last-backup); font-size: 13px; color: Theme.muted; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; }
+    }
+    property <length> list-w: root.two-lists ? (root.width - 48px - 16px) / 2 : root.width - 48px;
+    GridLayout {
+        spacing: 16px;
+        VerticalLayout {
+            row: 0;
+            col: 0;
+            width: root.list-w;
+            spacing: 10px;
+            Label { text: @tr("ENTRA NA CÓPIA"); }
+            ListLine { text: @tr("Perfil profissional"); }
+            ListLine { text: @tr("Candidaturas, etapas, notas e histórico"); }
+            ListLine { text: @tr("Versões do currículo e relatórios de análise"); }
+            ListLine { text: @tr("Registros de envio e de download"); }
+        }
+        VerticalLayout {
+            row: root.two-lists ? 0 : 1;
+            col: root.two-lists ? 1 : 0;
+            width: root.list-w;
+            alignment: start;
+            spacing: 10px;
+            Label { text: @tr("FICA DE FORA"); }
+            ListLine { out: true; text: @tr("PDFs baixados: ficam nas pastas onde você salvou"); }
+            ListLine { out: true; text: @tr("Fila de gerações, conexões e permissões do MCP"); }
+        }
+    }
+    if SettingsState.bk-state == 0 || SettingsState.bk-state == 3: VerticalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 6px;
+            FieldLabel { text: @tr("Salvar em"); }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 44px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+                    background: Theme.input;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Icon { source: Icons.folder; width: 16px; height: 16px; tint: Theme.muted; y: (parent.height - self.height) / 2; }
+                        Text { text: SettingsState.folder; font-size: 14px; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                }
+                SecondaryButton { text: @tr("Escolher pasta"); button-height: 44px; clicked => { SettingsState.choose-folder(); } }
+            }
+            Text {
+                text: @tr("Arquivo: {}. Guarde a cópia fora deste computador para se proteger de perda ou defeito.", SettingsState.file-name);
+                font-size: 12.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        if SettingsState.bk-state == 3: ResultBox { bad: true; title: @tr("A cópia não foi feita."); text: SettingsState.bk-result; }
+        HorizontalLayout {
+            alignment: start;
+            PrimaryButton { text: @tr("Fazer cópia agora"); clicked => { SettingsState.make-backup(); } }
+        }
+    }
+    if SettingsState.bk-state == 1: Text {
+        text: @tr("Copiando os dados… o app continua funcionando normalmente.");
+        font-size: 14px;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    if SettingsState.bk-state == 2: VerticalLayout {
+        spacing: 16px;
+        ResultBox { title: @tr("Cópia salva."); text: SettingsState.bk-result; }
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Fazer outra cópia"); clicked => { SettingsState.bk-state = 0; } }
+        }
+    }
+}
+
+component RestorePanel inherits Panel {
+    Text { text: @tr("Restaurar uma cópia"); font-size: 15px; font-weight: 600; color: Theme.text; }
+    Text {
+        text: @tr("Restaurar substitui todos os dados atuais pelos da cópia. Antes de trocar, o app confere se o arquivo está íntegro.");
+        font-size: 14px;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    if SettingsState.rs-state == 0: HorizontalLayout {
+        alignment: start;
+        SecondaryButton { text: @tr("Escolher arquivo de cópia"); icon: Icons.upload; clicked => { SettingsState.choose-file(); } }
+    }
+    // Chosen file (also shown, with the failed check, when the file is invalid)
+    if SettingsState.rs-state == 1 || SettingsState.rs-state == 5: Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        background: Theme.surface2;
+        VerticalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 12px;
+            Text { text: SettingsState.rs-file-name; font-size: 14.5px; font-weight: 600; color: Theme.text; wrap: char-wrap; }
+            if SettingsState.rs-state == 1: VerticalLayout {
+                spacing: 8px;
+                FactRow { label: @tr("Criada em"); value: SettingsState.rs-created; label-width: 110px; }
+                FactRow { label: @tr("Conteúdo"); value: SettingsState.rs-content; label-width: 110px; }
+                FactRow { label: @tr("Formato"); value: SettingsState.rs-format; label-width: 110px; }
+            }
+            VerticalLayout {
+                spacing: 6px;
+                accessible-role: list;
+                accessible-label: @tr("Verificação do arquivo");
+                for c in SettingsState.rs-checks: CheckListItem { kind: c.kind; text: c.text; }
+            }
+        }
+    }
+    if SettingsState.rs-state == 5: VerticalLayout {
+        spacing: 16px;
+        ResultBox { bad: true; title: @tr("Esta cópia não pode ser restaurada."); text: SettingsState.rs-invalid; }
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Escolher outro arquivo"); clicked => { SettingsState.choose-file(); } }
+        }
+    }
+    if SettingsState.rs-state == 1: VerticalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 8px;
+            Label { text: @tr("O QUE ACONTECE AO RESTAURAR"); }
+            for t in SettingsState.rs-impact: HorizontalLayout {
+                spacing: 8px;
+                Text { text: "•"; font-size: 14px; color: Theme.text; }
+                Text { text: t; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+        }
+        CheckBox {
+            text: @tr("Fazer uma cópia dos dados atuais antes de restaurar");
+            description: @tr("Recomendado. Assim você pode desfazer a restauração.");
+            checked <=> SettingsState.copy-first;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            PrimaryButton { text: @tr("Restaurar esta cópia"); clicked => { SettingsState.ask-restore(); } }
+            SecondaryButton { text: @tr("Escolher outro arquivo"); button-height: 44px; clicked => { SettingsState.choose-file(); } }
+        }
+    }
+    if SettingsState.rs-state == 2: VerticalLayout {
+        spacing: 12px;
+        ProgressSteps { steps: SettingsState.rs-steps; accessible-role: list; accessible-label: @tr("Etapas da restauração"); }
+        Text { text: @tr("Não feche o app até terminar."); font-size: 13px; color: Theme.muted; }
+    }
+    if SettingsState.rs-state == 3: VerticalLayout {
+        spacing: 16px;
+        ResultBox { title: SettingsState.rs-result-title; text: SettingsState.rs-result-text; }
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface2;
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 8px;
+                Text { text: @tr("Próximo passo: conectar os agentes de novo"); font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                Text { text: @tr("As conexões anteriores deixaram de valer. Conecte os agentes de novo e escolha as permissões."); font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: start;
+                    padding-top: 4px;
+                    PrimaryButton { text: @tr("Conectar os agentes"); clicked => { Nav.go(Page.agent); } }
+                }
+            }
+        }
+    }
+    if SettingsState.rs-state == 4: VerticalLayout {
+        spacing: 16px;
+        ResultBox { bad: true; title: SettingsState.rs-result-title; text: SettingsState.rs-result-text; }
+        ProgressSteps { steps: SettingsState.rs-steps; accessible-role: list; accessible-label: @tr("Etapas da restauração"); }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            PrimaryButton { text: @tr("Tentar de novo"); clicked => { SettingsState.ask-restore(); } }
+            SecondaryButton { text: @tr("Escolher outro arquivo"); button-height: 44px; clicked => { SettingsState.choose-file(); } }
+        }
+    }
+}
+
+component GeneralTab inherits VerticalLayout {
+    in property <length> avail;
+    spacing: 16px;
+    width: min(720px, avail);
+    Panel {
+        title: @tr("Idioma da interface");
+        Select {
+            width: min(360px, root.width - 48px);
+            label: @tr("Idioma");
+            options: ["Português (Brasil)", "English (US)"];
+            current-index <=> SettingsState.lang-index;
+            selected(i) => { SettingsState.set-lang(i); }
+        }
+        MutedText { text: @tr("Muda os textos do app e a apresentação dos relatórios. Não muda o idioma dos currículos nem os trechos citados das vagas."); font-size: 13px; }
+    }
+    Panel {
+        title: @tr("Tema");
+        Segmented {
+            label: @tr("Tema");
+            items: [
+                { text: @tr("Escuro"), icon: Icons.moon },
+                { text: @tr("Claro"), icon: Icons.sun },
+            ];
+            current-index <=> SettingsState.theme-index;
+            selected(i) => { SettingsState.set-theme(i); }
+        }
+        MutedText { text: @tr("A escolha fica salva neste computador e vale na próxima abertura."); font-size: 13px; }
+    }
+}
+
+// Two panels side by side (stacked under ~900px of content).
+component BackupTab inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> wide: avail >= 900px;
+    property <length> col-w: wide ? (avail - 20px) / 2 : avail;
+    spacing: 20px;
+    MutedText {
+        width: min(760px, root.avail);
+        text: @tr("Seus dados ficam só neste computador. Faça cópias para não perdê-los e restaure uma cópia quando trocar de computador ou precisar voltar atrás.");
+        font-size: 14px;
+    }
+    if root.wide: HorizontalLayout {
+        spacing: 20px;
+        alignment: start;
+        VerticalLayout { width: root.col-w; alignment: start; CopyPanel { two-lists: root.col-w > 520px; } }
+        VerticalLayout { width: root.col-w; alignment: start; RestorePanel { } }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: 20px;
+        CopyPanel { two-lists: root.col-w > 520px; }
+        RestorePanel { }
+    }
+}
+
+export component SettingsScreen inherits VerticalLayout {
+    in property <length> avail;
+    spacing: Theme.gap-blocks;
+    PageHeader {
+        title: @tr("Configurações");
+        subtitle: @tr("Preferências do app e cópias de segurança dos seus dados.");
+    }
+    SectionTabs {
+        label: @tr("Seções das configurações");
+        items: [
+            { text: @tr("Geral"), hide-count: true },
+            { text: @tr("Backup e restauração"), hide-count: true },
+        ];
+        current-index <=> SettingsState.tab;
+    }
+    if SettingsState.tab == 0: GeneralTab { avail: root.avail; accessible-role: tab-panel; }
+    if SettingsState.tab == 1: BackupTab { avail: root.avail; accessible-role: tab-panel; }
+}
+
+export component SettingsOverlays inherits OverlayLayer {
+    if SettingsState.confirm-open: Dialog {
+        title: SettingsState.confirm-title;
+        text: SettingsState.confirm-text;
+        icon: Icons.triangle-warning;
+        danger-icon: true;
+        danger: true;
+        primary-text: @tr("Restaurar e substituir os dados");
+        secondary => { SettingsState.confirm-open = false; }
+        primary => { SettingsState.confirm-restore(); }
+    }
+}

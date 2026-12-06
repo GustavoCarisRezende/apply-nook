@@ -1,0 +1,45 @@
+// Shared domain enums and their translated labels (@tr source in pt-BR).
+// Texts composed at runtime from data (dates, plurals with values, ...) are built in Rust
+// (src/i18n.rs) and passed ready to the UI.
+
+import { AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
+export { AppStatus, WhenTone, PieSlice, LineSeries }
+
+export global L10n {
+    pure public function status(s: AppStatus) -> string {
+        s == AppStatus.saved ? @tr("Salva")
+        : s == AppStatus.preparing ? @tr("Em preparação")
+        : s == AppStatus.sent ? @tr("Enviada")
+        : s == AppStatus.in-process ? @tr("Em processo")
+        : s == AppStatus.offer ? @tr("Oferta")
+        : @tr("Encerrada")
+    }
+    // Next-action filters, same order as NavParams.focus.
+    pure public function focus(f: int) -> string {
+        f == 0 ? @tr("Qualquer")
+        : f == 1 ? @tr("Vencidas")
+        : f == 2 ? @tr("Hoje")
+        : f == 3 ? @tr("Próximos 7 dias")
+        : @tr("Envios a documentar")
+    }
+    pure public function not-informed() -> string { @tr("Não informado") }
+}
+
+// Current interface language ("pt-BR" | "en-US"), written by Rust (i18n.rs).
+// Bindings that call Rust pure callbacks depending on the language read it to re-evaluate.
+export global Locale {
+    in-out property <string> lang: "pt-BR";
+}
+
+// Small helpers implemented in Rust (src/i18n.rs). Pure: no side effects.
+export global Util {
+    // true when `text` is a valid date in the current language
+    // (pt-BR "dd/mm/aaaa", en-US "mm/dd/yyyy"; month-only: "mm/aaaa" / "mm/yyyy").
+    pure callback date-valid(text: string, month-only: bool) -> bool;
+    // Placeholder for a date field in the current language.
+    pure callback date-placeholder(month-only: bool) -> string;
+    // Index of the pie slice under `angle` (degrees, clockwise from 12 o'clock). -1 when empty.
+    pure callback slice-at(slices: [PieSlice], angle: float) -> int;
+    // SVG path ("M x y L x y ...") of a line series fitted in w x h px, with the chart insets.
+    pure callback line-path(values: [int], y-max: int, w: float, h: float) -> string;
+}

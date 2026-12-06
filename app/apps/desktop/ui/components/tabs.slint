@@ -1,0 +1,140 @@
+// Tabs and filters — 02-padroes-de-design.md "Abas de situação", "Filtros de próxima ação",
+// "Abas de seção (Perfil)". All wrap to the next line when there is no room (FlexboxLayout).
+import { Theme } from "../theme.slint";
+import { ButtonBase } from "base.slint";
+
+export struct TabItem {
+    text: string,
+    count: int,
+    // SectionTabs only: pending counter pill (hidden at 0)
+    pending: int,
+    // true hides the count
+    hide-count: bool,
+}
+
+// Status tabs: pills (40px, full radius) with name + count. Active: --surface fill,
+// --border-strong outline, count in --link. They FILTER a list (aria-pressed).
+export component PillTabs inherits FlexboxLayout {
+    in property <[TabItem]> items;
+    in-out property <int> current-index;
+    in property <string> label;   // accessible group name, e.g. "Filtrar por situação"
+    callback selected(int);
+    spacing: 4px;
+    accessible-role: groupbox;
+    accessible-label: label;
+    for t[i] in root.items: btn := ButtonBase {
+        property <bool> on: i == root.current-index;
+        height: 40px;
+        width: lay.preferred-width;
+        border-radius: 20px;
+        border-width: 1px;
+        border-color: on ? Theme.border-strong : transparent;
+        background: on ? Theme.surface : self.hovered ? Theme.hover : transparent;
+        accessible-label: t.text;
+        accessible-description: !t.hide-count ? t.count : "";
+        accessible-checked: on;
+        clicked => { root.current-index = i; root.selected(i); }
+        lay := HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 8px;
+            Text { text: t.text; font-size: 14px; font-weight: 500; color: on || btn.hovered ? Theme.text : Theme.muted; vertical-alignment: center; }
+            if !t.hide-count: Text { text: t.count; font-size: 12px; font-weight: 600; color: on ? Theme.link : Theme.muted; vertical-alignment: center; }
+        }
+    }
+}
+
+// Next-action filters: outlined 36px buttons, 8px corners, name + count. Active: --primary fill,
+// white text. Starts with a label ("Próxima ação"); children (e.g. LinkButton "Limpar filtros")
+// are appended at the end of the row.
+export component FilterButtons inherits FlexboxLayout {
+    in property <string> label;
+    in property <[TabItem]> items;
+    in-out property <int> current-index;
+    callback selected(int);
+    spacing: 8px;
+    cross-axis-alignment: center;
+    accessible-role: groupbox;
+    accessible-label: label;
+    if root.label != "": Text { text: root.label; font-size: 13px; font-weight: 600; color: Theme.muted; vertical-alignment: center; height: 36px; }
+    for t[i] in root.items: btn := ButtonBase {
+        property <bool> on: i == root.current-index;
+        height: 36px;
+        width: lay.preferred-width;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: on ? Theme.primary : Theme.border-strong;
+        background: on ? Theme.primary : self.hovered ? Theme.hover : transparent;
+        accessible-label: t.text;
+        accessible-description: !t.hide-count ? t.count : "";
+        accessible-checked: on;
+        clicked => { root.current-index = i; root.selected(i); }
+        lay := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            Text { text: t.text; font-size: 13.5px; font-weight: 500; color: on ? Theme.on-primary : btn.hovered ? Theme.text : Theme.muted; vertical-alignment: center; }
+            if !t.hide-count: Text { text: t.count; font-size: 12px; font-weight: 600; color: on ? Theme.on-primary : Theme.muted; vertical-alignment: center; }
+        }
+    }
+    @children
+}
+
+// Section tabs (Perfil, Configurações): 48px tabs over a --border bottom line. Active: 600
+// weight, count in --link and a 3px --link bar. Pending counter: 20px --primary pill.
+// They SWITCH content (tablist/tab). Keyboard: Left/Right, Home/End.
+export component SectionTabs inherits Rectangle {
+    in property <[TabItem]> items;
+    in-out property <int> current-index;
+    in property <string> label;   // e.g. "Seções do perfil"
+    callback selected(int);
+    min-height: 48px;
+    accessible-role: tab-list;
+    accessible-label: label;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+    FlexboxLayout {
+        spacing: 4px;
+        for t[i] in root.items: btn := ButtonBase {
+            property <bool> on: i == root.current-index;
+            height: 48px;
+            width: lay.preferred-width;
+            border-radius: 8px;
+            background: self.hovered && !on ? Theme.hover : transparent;
+            accessible-role: tab;
+            accessible-label: t.text;
+            accessible-item-selected: on;
+            accessible-description: (!t.hide-count ? t.count : "") + (t.pending > 0 ? @tr(", {} pendentes", t.pending) : "");
+            clicked => { root.current-index = i; root.selected(i); }
+            key(e) => {
+                if e.text == Key.RightArrow { root.current-index = Math.min(i + 1, root.items.length - 1); root.selected(root.current-index); return accept; }
+                if e.text == Key.LeftArrow { root.current-index = Math.max(i - 1, 0); root.selected(root.current-index); return accept; }
+                if e.text == Key.Home { root.current-index = 0; root.selected(0); return accept; }
+                if e.text == Key.End { root.current-index = root.items.length - 1; root.selected(root.current-index); return accept; }
+                return reject;
+            }
+            lay := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+                Text { text: t.text; font-size: 14.5px; font-weight: on ? 600 : 500; color: on || btn.hovered ? Theme.text : Theme.muted; vertical-alignment: center; }
+                if !t.hide-count: Text { text: t.count; font-size: 12px; font-weight: 600; color: on ? Theme.link : Theme.muted; vertical-alignment: center; }
+                if t.pending > 0: Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 20px;
+                    width: max(20px, pend.preferred-width + 12px);
+                    border-radius: 10px;
+                    background: Theme.primary;
+                    pend := Text { text: t.pending; font-size: 11.5px; font-weight: 700; color: Theme.on-primary; }
+                }
+            }
+            if on: Rectangle {
+                x: 10px;
+                y: parent.height - 3px;
+                width: parent.width - 20px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: Theme.link;
+            }
+        }
+    }
+}

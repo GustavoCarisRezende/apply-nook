@@ -1,0 +1,223 @@
+// Screen: Arquivadas — docs/planning/interface/13-arquivadas.md
+// Header with count + search, info notice, confirmation strip, table (same grid as the list,
+// "Arquivada" instead of "Atualizada", actions Recuperar / Excluir) and the delete dialog.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import { AppStatus } from "../types.slint";
+import {
+    PageHeader, SearchField, TableBox, TableHeader, HeaderCell, TableRow, TableEmpty, StatusCell,
+    OverlayLayer, Dialog, ConfirmationStrip, SecondaryButton, IconButton, Icon, Card
+} from "../components/lib.slint";
+
+export struct ArchivedRow {
+    id: string,
+    label: string,         // "Casa Norte · Desenvolvedor Front-end Pleno" (accessible names, messages)
+    role: string,
+    company: string,       // "Casa Norte · Presencial, Florianópolis"
+    status: AppStatus,
+    done: int,
+    total: int,
+    cv: string,
+    cv-note: string,
+    archived: string,      // "21 nov"
+    generating: bool,      // a generation requested before archiving is still open
+}
+
+export global ArchivedState {
+    in property <[ArchivedRow]> rows;
+    in property <string> count-text;       // "2 candidaturas arquivadas"
+    in property <string> empty-text;       // "Nenhuma candidatura arquivada." / "… corresponde a "x"."
+    in-out property <string> query;
+    // Confirmation strip after Recuperar / Excluir ("" = hidden)
+    in-out property <string> toast-text;
+    in property <bool> toast-restore;      // shows "Ver em Candidaturas"
+    in property <int> toast-tab;           // list tab to open (0 Ativas, 6 Encerradas)
+    // Delete confirmation
+    in-out property <bool> delete-open;
+    in property <string> delete-name;
+    in property <bool> delete-generating;
+    callback search-changed();
+    callback restore(string);
+    callback ask-delete(string);
+    callback confirm-delete();
+}
+
+// Canvas grid: minmax(260px,2.3fr) 170px minmax(230px,2fr) 96px 200px, gap 20, padding 20.
+export component ArchivedScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <length> tw: max(1000px, avail);
+    property <length> fr: (tw - 40px - 80px - 170px - 96px - 200px) / 4.3;
+    property <length> c0: max(260px, 2.3 * fr);
+    property <length> c1: 170px;
+    property <length> c2: max(230px, 2 * fr);
+    property <length> c3: 96px;
+    property <length> c4: 200px;
+    property <bool> narrow-header: avail < 700px;
+
+    spacing: Theme.gap-blocks;
+
+    if !root.narrow-header: PageHeader {
+        title: @tr("Arquivadas");
+        subtitle: @tr("{} · ordenadas pela data de arquivamento", ArchivedState.count-text);
+        SearchField {
+            width: 340px;
+            label: @tr("Buscar por cargo ou empresa");
+            placeholder: @tr("Buscar por cargo ou empresa");
+            text <=> ArchivedState.query;
+            edited => { ArchivedState.search-changed(); }
+        }
+    }
+    if root.narrow-header: VerticalLayout {
+        spacing: 16px;
+        PageHeader {
+            title: @tr("Arquivadas");
+            subtitle: @tr("{} · ordenadas pela data de arquivamento", ArchivedState.count-text);
+        }
+        SearchField {
+            label: @tr("Buscar por cargo ou empresa");
+            placeholder: @tr("Buscar por cargo ou empresa");
+            text <=> ArchivedState.query;
+            edited => { ArchivedState.search-changed(); }
+        }
+    }
+
+    VerticalLayout {
+        spacing: 14px;
+        Card {
+            accessible-role: AccessibleRole.text;
+            accessible-label: note.text;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 2px;
+                    Icon { source: Icons.info; width: 18px; height: 18px; tint: Theme.link; }
+                }
+                note := Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Candidaturas arquivadas saem da lista e do Início e não aparecem nos lembretes. O histórico, as versões do currículo e os envios ficam guardados. Recuperar devolve a candidatura à lista na mesma situação.");
+                    font-size: 13.5px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if ArchivedState.toast-text != "": ConfirmationStrip {
+            text: ArchivedState.toast-text;
+            link-text: ArchivedState.toast-restore ? @tr("Ver em Candidaturas") : "";
+            link-clicked => {
+                Nav.navigate(Page.applications, { application-id: "", revision-id: "", generation-id: "", focus: 0, tab: ArchivedState.toast-tab, from-archived: false });
+            }
+            closed => { ArchivedState.toast-text = ""; }
+        }
+
+        TableBox {
+            table-width: root.tw;
+            accessible-role: table;
+            accessible-label: @tr("Candidaturas arquivadas");
+            TableHeader {
+                HeaderCell { width: root.c0; text: @tr("VAGA"); sortable: false; enabled: false; disabled-opacity: 1; }
+                HeaderCell { width: root.c1; text: @tr("SITUAÇÃO"); sortable: false; enabled: false; disabled-opacity: 1; }
+                HeaderCell { width: root.c2; text: @tr("CURRÍCULO"); sortable: false; enabled: false; disabled-opacity: 1; }
+                HeaderCell { width: root.c3; text: @tr("ARQUIVADA"); align-right: true; sortable: false; enabled: false; disabled-opacity: 1; }
+                HeaderCell { width: root.c4; text: @tr("AÇÕES"); align-right: true; sortable: false; enabled: false; disabled-opacity: 1; }
+            }
+            for r in ArchivedState.rows: TableRow {
+                label: r.label;
+                clicked => { Nav.open-application(r.id, true); }
+                VerticalLayout {
+                    width: root.c0;
+                    spacing: 4px;
+                    alignment: center;
+                    Text { text: r.role; font-size: 14.5px; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: r.company; font-size: 13px; color: Theme.muted; overflow: elide; }
+                }
+                StatusCell { width: root.c1; status: r.status; done: r.done; total: r.total; }
+                VerticalLayout {
+                    width: root.c2;
+                    spacing: 4px;
+                    alignment: center;
+                    Text { text: r.cv; font-size: 13.5px; font-weight: 500; color: Theme.text; overflow: elide; }
+                    if r.cv-note != "": Text {
+                        text: r.cv-note;
+                        font-size: 12.5px;
+                        color: r.generating ? Theme.link : Theme.muted;
+                        wrap: word-wrap;
+                    }
+                }
+                Text { width: root.c3; text: r.archived; font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; }
+                HorizontalLayout {
+                    width: root.c4;
+                    alignment: end;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            text: @tr("Recuperar");
+                            icon: Icons.refresh;
+                            accessible-label: @tr("Recuperar") + " " + r.label;
+                            clicked => { ArchivedState.restore(r.id); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: Icons.trash;
+                            danger: true;
+                            size: 40px;
+                            label: @tr("Excluir") + " " + r.label;
+                            clicked => { ArchivedState.ask-delete(r.id); }
+                        }
+                    }
+                }
+            }
+            if ArchivedState.rows.length == 0: TableEmpty { text: ArchivedState.empty-text; }
+        }
+    }
+}
+
+component Bullet inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    Text { text: "•"; font-size: 14px; color: Theme.text; }
+    Text { text: root.text; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+export component ArchivedOverlays inherits OverlayLayer {
+    if ArchivedState.delete-open: Dialog {
+        title: @tr("Excluir {}?", ArchivedState.delete-name);
+        text: @tr("Esta ação não pode ser desfeita. Ela remove:");
+        icon: Icons.trash;
+        danger-icon: true;
+        danger: true;
+        primary-text: @tr("Excluir definitivamente");
+        secondary => { ArchivedState.delete-open = false; }
+        primary => { ArchivedState.confirm-delete(); }
+        VerticalLayout {
+            spacing: 4px;
+            padding-left: 4px;
+            Bullet { text: @tr("a candidatura, a descrição da vaga e o histórico;"); }
+            Bullet { text: @tr("as notas privadas e os registros de envio;"); }
+            Bullet { text: @tr("as versões do currículo e os relatórios de análise."); }
+        }
+        if ArchivedState.delete-generating: Text {
+            text: @tr("A geração de PDF em andamento será cancelada.");
+            font-size: 14px;
+            font-weight: 600;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("Os PDFs que você já baixou continuam nas pastas onde foram salvos.");
+            font-size: 14px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+    }
+}

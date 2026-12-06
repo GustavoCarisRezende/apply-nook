@@ -1,0 +1,157 @@
+// State of the Montagem de currículo screen (filled by src/screens/builder.rs).
+// Every piece of form state lives here (never in a local property inside an `if`), so it
+// survives breakpoint changes and model rebuilds.
+
+// Section kinds (same numbers in Rust): 0 Experiências, 1 Projetos, 2 Competências,
+// 3 Formação, 4 Idiomas.
+
+// One contact datum of the "Contato" block (e-mail, phone, location, each link).
+export struct BuilderContact {
+    key: string,
+    label: string,
+    value: string,       // "Não informado no perfil" when missing
+    checked: bool,
+    enabled: bool,
+}
+
+// One selectable profile item (experience, project, education, language).
+export struct BuilderItem {
+    kind: int,
+    id: string,
+    title: string,
+    meta: string,
+    selected: bool,
+    why: string,          // pilot reason ("a vaga cita …"), "" when not suggested
+    can-ignore: bool,     // suggested and not selected → "Ignorar sugestão"
+    can-edit: bool,       // experiences and projects
+    adjusted: bool,       // "Texto ajustado"
+    first: bool,
+    last: bool,
+}
+
+// A resume section in the chosen order. `items` is empty for the skills section.
+export struct BuilderSection {
+    kind: int,
+    title: string,
+    count-text: string,
+    first: bool,
+    last: bool,
+    items: [BuilderItem],
+}
+
+// One skill tag (only those matching the search are in the model).
+export struct BuilderChip {
+    id: string,
+    name: string,
+    selected: bool,
+    job: bool,            // cited by the job ad (amber until selected)
+}
+
+// One requirement of the "Requisitos da vaga" tab.
+// status: 0 Na seleção, 1 Em parte, 2 Fora da seleção, 3 Sem evidência no perfil, 4 Revisar por conta própria
+export struct BuilderReq {
+    index: int,
+    kind: string,
+    quote: string,
+    status: int,
+    status-text: string,
+    detail: string,
+    can-fix: bool,
+    fix-label: string,
+    notif: bool,
+}
+
+export struct PreviewEntry {
+    title: string,
+    sub: string,
+    text: string,
+    bullets: [string],
+}
+
+export struct PreviewSection {
+    title: string,
+    entries: [PreviewEntry],
+}
+
+export global BuilderState {
+    // ---- loading
+    in property <bool> ready;
+    in property <string> load-error;
+
+    // ---- header
+    in property <string> application-id;
+    in property <string> revision-id;     // "" while the new version was never saved
+    in property <string> role;
+    in property <string> company;
+    in property <int> number;
+    in property <bool> is-new: true;
+    in property <string> save-error;
+
+    // ---- base
+    in-out property <int> lang-index;     // 0 pt-BR, 1 en-US
+    in property <string> lang-notice;     // languages differ ("" = none)
+    in property <int> desc-state;         // 0 ok, 1 no description, 2 language undetermined
+    in property <string> desc-value;
+    in property <string> desc-sub;
+
+    // ---- pilot suggestions
+    in property <bool> sugg-visible;
+    in property <string> sugg-title;
+    in property <string> sugg-text;
+    in property <bool> sugg-pending;
+
+    // ---- contact
+    in property <string> contact-name;
+    in property <string> contact-headline;
+    in property <[BuilderContact]> contact;
+
+    // ---- sections
+    in property <[BuilderSection]> sections;
+    in property <[BuilderChip]> chips;
+    in property <bool> job-highlight;     // some chip is cited by the job
+    in-out property <string> skill-query;
+    in property <string> skill-helper;
+    in property <string> skill-no-match;  // "" when there are results
+    // Open "Ajustar o texto" editor (one at a time) and its text.
+    in-out property <string> open-id;
+    in-out property <int> open-kind: -1;
+    in-out property <string> edit-text;
+
+    // ---- side column
+    in-out property <int> side-tab;       // 0 Requisitos da vaga, 1 Prévia
+    in property <bool> req-available;
+    in property <string> req-title;
+    in property <string> req-note;
+    in property <[BuilderReq]> reqs;
+    in property <string> preview-name;
+    in property <string> preview-headline;
+    in property <string> preview-contact;
+    in property <[PreviewSection]> preview;
+
+    // ---- dialogs
+    in-out property <bool> saved-open;
+    in property <string> saved-title;
+    in property <string> saved-text;
+    in-out property <bool> confirm-cancel;
+
+    callback lang-changed(int);
+    callback confirm-job-lang(int);       // 0 português, 1 inglês
+    callback toggle-contact(string);
+    callback toggle-item(int, string);
+    callback move-item(int, string, int);
+    callback move-section(int, int);
+    callback toggle-open(int, string);
+    callback text-edited(string);
+    callback restore-text();
+    callback ignore-suggestion(int, string);
+    callback include-suggestions();
+    callback toggle-skill(string);
+    callback skill-query-edited(string);
+    // Enter in the skill search: marks the first unmarked match; true when something was marked.
+    callback skill-enter() -> bool;
+    callback fix-requirement(int);
+    callback save();
+    callback cancel();
+    callback discard();
+    callback go-review();
+}

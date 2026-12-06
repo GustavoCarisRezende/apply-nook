@@ -1,0 +1,80 @@
+// Design tokens — docs/planning/interface/02-padroes-de-design.md.
+// Same names as the canvas CSS variables, without the `--` prefix.
+// Every component reads colours from here; switching `dark` restyles the whole app at runtime.
+export global Theme {
+    in-out property <bool> dark: true;
+
+    // Surfaces and text
+    out property <color> bg: dark ? #0A1122 : #F3F5F9;
+    out property <color> surface: dark ? #101A30 : #FFFFFF;
+    out property <color> surface2: dark ? #0C1529 : #F5F7FB;
+    out property <color> hover: dark ? #16233F : #EEF2F9;
+    out property <color> input: dark ? #0A1324 : #FFFFFF;
+    out property <color> border: dark ? #22304F : #DCE2EC;
+    out property <color> border-strong: dark ? #33456D : #C5CEDD;
+    out property <color> text: dark ? #FFFFFF : #0D1830;
+    out property <color> muted: dark ? #DDE4F1 : #46536B;
+    out property <color> faint: dark ? #C2CCDF : #56627A;
+
+    // Sidebar (navy in both themes)
+    out property <color> side: dark ? #070D1B : #0E1B3D;
+    out property <color> side-text: #FFFFFF;
+    out property <color> side-muted: dark ? #D3DBEA : #C3CDE3;
+    out property <color> side-hover: dark ? #111B33 : #16264F;
+    out property <color> side-active: dark ? #1A2A55 : #26407F;
+    out property <color> side-border: dark ? #16213A : #1A2A55;
+
+    // Action and highlight
+    out property <color> primary: dark ? #2A5FE8 : #1D3B8F;
+    out property <color> primary-hover: dark ? #3A6CF0 : #243F9C;
+    out property <color> on-primary: #FFFFFF;
+    out property <color> link: dark ? #A9C2FF : #1F44B8;
+    out property <color> focus: dark ? #A9C2FF : #1F44B8;
+    out property <color> info-bg: dark ? #6E96FF29 : #E8EFFD;        // rgba(110,150,255,.16)
+    out property <color> banner-bg: dark ? #12204A : #E9EEFB;
+    out property <color> banner-border: dark ? #2B4385 : #C3D0F2;
+
+    // Colours with meaning
+    out property <color> danger: dark ? #FFA3A3 : #B42318;
+    out property <color> danger-bg: dark ? #FF6B6B24 : #FDECEA;       // rgba(255,107,107,.14)
+    out property <color> ok: dark ? #5AD3A6 : #0E7A52;
+    out property <color> job: dark ? #FFD27A : #7A4E00;
+    out property <color> job-bg: dark ? #F5B83D24 : #FFF3D6;          // rgba(245,184,61,.14)
+    out property <color> job-bg-hover: dark ? #F5B83D3D : #FFE9B8;    // rgba(245,184,61,.24)
+    out property <color> job-border: dark ? #C98F1C : #B57A0C;
+    // Progress bars of the canvas (kept for parity with the CSS variables)
+    out property <color> bar: dark ? #7EA2FF : #1D3B8F;
+    out property <color> bar-empty: dark ? #33456D : #CBD3E1;
+    // Dim layer behind dialogs and drawers
+    out property <color> scrim: dark ? #02050CB3 : #0D18308C;
+    // Status dot of the MCP service box ("ativo")
+    out property <color> service-ok: #5AD3A6;
+
+    // Chart palette: fixed order, colour-blind validated
+    out property <[color]> chart: dark
+        ? [#338CED, #E76624, #00A888, #D28E05, #E24D8B]
+        : [#257DE0, #F47230, #00B894, #F2A600, #EE7FAC];
+    // Ink for numbers inside slices: white on blue, navy on the others
+    out property <[color]> chart-ink: dark
+        ? [#FFFFFF, #0A1122, #0A1122, #0A1122, #0A1122]
+        : [#FFFFFF, #0D1830, #0D1830, #0D1830, #0D1830];
+
+    // Shape
+    out property <length> radius: 12px;          // cards, table, notices
+    out property <length> radius-control: 8px;   // buttons, fields, menu items
+    out property <length> radius-dialog: 14px;
+    out property <length> radius-item: 10px;     // section items, 44px icon boxes
+
+    // Type
+    out property <string> display-font: "Space Grotesk";
+    out property <string> body-font: "Inter";
+    out property <string> mono-font: "monospace";
+
+    // Spacing
+    out property <length> gap-blocks: 24px;      // between blocks of a screen
+    out property <length> gap-grid: 16px;        // between cards of a grid
+    out property <length> pad-card: 24px;
+    out property <length> sidebar-width: 248px;
+    // Window width under which the sidebar moves above the content
+    out property <length> compact-breakpoint: 820px;
+}

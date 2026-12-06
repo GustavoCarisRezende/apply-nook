@@ -1,0 +1,305 @@
+// Overlays — dialogs, drawers and tooltips. 02-padroes-de-design.md "Janela de diálogo",
+// "Painel lateral (drawer)", "Painel sobreposto", "Botão de ajuda com dica".
+//
+// OVERLAY MECHANISM (Slint has no z-index across parents):
+//   * Each screen file exports, next to `XxxScreen`, an `XxxOverlays inherits OverlayLayer`
+//     component. app.slint instantiates it as the LAST child of the window, covering the
+//     whole window (sidebar included), only while that screen is current.
+//   * Inside it, the screen renders its Dialog / Drawer components behind `if XxxState.flag:`.
+//     They draw their own dim Scrim, which swallows clicks and wheel events, so the page
+//     behind cannot scroll (scroll lock) and outside clicks close the overlay.
+//   * Esc and outside clicks call `secondary()` (Dialog) / `closed()` (Drawer); the screen
+//     resets its flag in the handler. Stacked drawer = a second Drawer with
+//     `max-panel-width: 460px` declared after the first one (its scrim veils the lower one).
+//   * Small floating things anchored to a control (Select list, tooltips) use PopupWindow.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Icon, ButtonBase } from "base.slint";
+import { PrimaryButton, SecondaryButton, DangerButton, IconButton } from "buttons.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Base of every screen's overlay host. Geometry is in window coordinates.
+export component OverlayLayer inherits Rectangle {
+    in property <length> content-x;   // window x where the content column (inside padding) starts
+    in property <length> avail;       // content width (same `avail` the screen receives)
+    in property <length> pad;         // horizontal padding of the content area
+    in property <bool> compact;       // sidebar is above the content (narrow window)
+}
+
+// Dim layer: swallows clicks (→ dismissed) and wheel events (page scroll lock).
+export component Scrim inherits Rectangle {
+    callback dismissed;
+    background: Theme.scrim;
+    TouchArea {
+        clicked => { root.dismissed(); }
+        scroll-event(e) => { return accept; }
+    }
+}
+
+// Modal dialog, centred, up to 480px, 14px corners. Header: optional icon box, title
+// (Space Grotesk 20px), context in --link and close button; explanatory text; children
+// (fields); footer with the secondary and the primary action on the right.
+// Esc, outside click and the close button = secondary action. Give the first field
+// `autofocus: true` so it receives focus when the dialog opens.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> context;
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> danger-icon;
+    in property <string> primary-text;
+    in property <string> secondary-text: @tr("Cancelar");
+    in property <bool> primary-enabled: true;
+    in property <bool> danger;       // primary is destructive ("Excluir definitivamente")
+    in property <length> dialog-width: 480px;
+    callback primary();
+    callback secondary();
+    property <length> box-w: min(root.dialog-width, root.width - 48px);
+    property <length> box-h: min(lay.preferred-height, root.height - 48px);
+
+    Scrim { dismissed => { root.secondary(); } }
+    fs := FocusScope {
+        x: (root.width - root.box-w) / 2;
+        y: (root.height - root.box-h) / 2;
+        width: root.box-w;
+        height: root.box-h;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.secondary(); return accept; }
+            return reject;
+        }
+        Rectangle {
+            border-radius: Theme.radius-dialog;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            background: Theme.surface;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: #00000066;
+            clip: true;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            accessible-description: root.text;
+            TouchArea { scroll-event(e) => { return accept; } } // keep clicks inside the box
+            lay := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    if root.icon.width > 0: Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 10px;
+                        background: root.danger-icon ? Theme.danger-bg : Theme.info-bg;
+                        Icon { source: root.icon; width: 22px; height: 22px; tint: root.danger-icon ? Theme.danger : Theme.link; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 4px;
+                        Text { text: root.title; font-family: Theme.display-font; font-size: 20px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                        if root.context != "": Text { text: root.context; font-size: 13.5px; font-weight: 500; color: Theme.link; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        IconButton { icon: Icons.close; label: @tr("Fechar"); outlined: false; clicked => { root.secondary(); } }
+                    }
+                }
+                if root.text != "": Text { text: root.text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+                @children
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    if root.secondary-text != "": SecondaryButton { text: root.secondary-text; clicked => { root.secondary(); } }
+                    if root.primary-text != "" && !root.danger: PrimaryButton { text: root.primary-text; enabled: root.primary-enabled; clicked => { root.primary(); } }
+                    if root.primary-text != "" && root.danger: DangerButton { text: root.primary-text; strong: true; enabled: root.primary-enabled; clicked => { root.primary(); } }
+                }
+            }
+        }
+    }
+    init => { fs.focus(); }
+}
+
+// Side panel from the right over a dimmed window. The left edge sits on `left-edge`
+// (window x of the divider between the screen's main and side columns) and the panel goes
+// to the window's right edge; when that leaves < 360px or `left-edge` is 0, the panel uses
+// up to `max-panel-width` (560px; 460px for a stacked drawer).
+// Header: title (Space Grotesk 20px), context, close; body scrolls (children); fixed footer
+// with optional Excluir (left), summary, Cancelar and the primary action.
+// Esc, outside click and close = `closed()` (no save).
+export component Drawer inherits Rectangle {
+    in property <length> left-edge: 0px;
+    in property <length> max-panel-width: 560px;
+    in property <string> title;
+    in property <string> context;
+    in property <string> summary;
+    in property <string> primary-text;
+    in property <string> secondary-text: @tr("Cancelar");
+    in property <string> delete-text;
+    in property <bool> primary-enabled: true;
+    in property <bool> show-footer: true;
+    callback primary();
+    callback closed();
+    callback delete();
+    property <bool> use-edge: root.left-edge > 0 && root.width - root.left-edge >= 360px;
+    out property <length> panel-width: use-edge ? root.width - root.left-edge : min(root.max-panel-width, root.width);
+
+    Scrim { dismissed => { root.closed(); } }
+    fs := FocusScope {
+        x: root.width - root.panel-width;
+        width: root.panel-width;
+        height: root.height;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.closed(); return accept; }
+            return reject;
+        }
+        Rectangle {
+            background: Theme.surface;
+            drop-shadow-blur: 48px;
+            drop-shadow-offset-x: -16px;
+            drop-shadow-color: #00000059;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            TouchArea { scroll-event(e) => { return accept; } }
+            Rectangle { x: 0; width: 1px; background: Theme.border-strong; }
+            VerticalLayout {
+                // header
+                Rectangle {
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 16px;
+                        padding-top: 24px;
+                        padding-bottom: 18px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text { text: root.title; font-family: Theme.display-font; font-size: 20px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                            if root.context != "": Text { text: root.context; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            IconButton { icon: Icons.close; label: @tr("Fechar"); outlined: false; clicked => { root.closed(); } }
+                        }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+                }
+                // body
+                sv := ScrollView {
+                    vertical-stretch: 1;
+                    content-height: body.preferred-height;
+                    body := VerticalLayout {
+                        width: sv.visible-width;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-top: 20px;
+                        padding-bottom: 24px;
+                        spacing: 16px;
+                        @children
+                    }
+                }
+                // footer
+                if root.show-footer: Rectangle {
+                    background: Theme.surface2;
+                    Rectangle { y: 0; height: 1px; background: Theme.border; }
+                    HorizontalLayout {
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-top: 16px;
+                        padding-bottom: 16px;
+                        spacing: 8px;
+                        if root.delete-text != "": DangerButton { text: root.delete-text; icon: Icons.trash; clicked => { root.delete(); } }
+                        Text { text: root.summary; font-size: 13px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                        if root.secondary-text != "": SecondaryButton { text: root.secondary-text; clicked => { root.closed(); } }
+                        if root.primary-text != "": PrimaryButton { text: root.primary-text; enabled: root.primary-enabled; button-height: 40px; clicked => { root.primary(); } }
+                    }
+                }
+            }
+        }
+    }
+    init => { fs.focus(); }
+}
+
+// Tooltip box (max 280px, --surface, --border-strong, shadow, arrow pointing down).
+component TooltipBox inherits VerticalLayout {
+    in property <string> text;
+    in property <length> box-width: 280px;
+    Rectangle {
+        width: root.box-width;
+        height: t.preferred-height + 20px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        background: Theme.surface;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: #0000004d;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.text;
+        t := Text { x: 12px; width: parent.width - 24px; text: root.text; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+    }
+    HorizontalLayout {
+        alignment: center;
+        Path {
+            width: 12px;
+            height: 7px;
+            viewbox-width: 12;
+            viewbox-height: 7;
+            commands: "M 0 0 L 12 0 L 6 6.5 Z";
+            fill: Theme.border-strong;
+        }
+    }
+}
+
+export enum HelpTone { neutral, job }
+
+// Round 32px "?" help button with a hover/focus tooltip above it (no actions or links in
+// the tip). `job` tone uses the "citado na vaga" amber colours.
+export component HelpButton inherits ButtonBase {
+    in property <string> tip;
+    in property <string> label: @tr("O que significa o destaque");
+    in property <HelpTone> tone: HelpTone.neutral;
+    property <bool> show-tip: self.hovered || self.focus-visible;
+    property <bool> job: tone == HelpTone.job;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: job ? Theme.job-border : Theme.border-strong;
+    background: job ? (self.hovered ? Theme.job-bg-hover : Theme.job-bg) : (self.hovered ? Theme.hover : transparent);
+    cursor: MouseCursor.help;
+    accessible-label: label;
+    accessible-description: tip;
+    changed show-tip => { if self.show-tip { popup.show(); } else { popup.close(); } }
+    Text { text: "?"; font-size: 15px; font-weight: 700; color: root.job ? Theme.job : Theme.link; }
+    popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: (root.width - 280px) / 2;
+        y: -box.preferred-height - 4px;
+        box := TooltipBox { text: root.tip; }
+    }
+}
+
+// Text that shows its full content in a tooltip on hover (for elided cells). Its TouchArea
+// takes the hover from a clickable parent (e.g. TableRow loses its hover highlight over it).
+export component TooltipText inherits Rectangle {
+    in property <string> text;
+    in property <string> tip: text;
+    in property <length> font-size: 14px;
+    in property <int> font-weight: 400;
+    in property <color> fg: Theme.text;
+    callback clicked;   // forwarded, so the text can sit inside a clickable row
+    height: t.preferred-height;
+    min-width: 0px;
+    t := Text { width: parent.width; text: root.text; font-size: root.font-size; font-weight: root.font-weight; color: root.fg; overflow: elide; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    property <bool> show-tip: ta.has-hover && root.tip != "" && t.preferred-width > root.width;
+    changed show-tip => { if self.show-tip { popup.show(); } else { popup.close(); } }
+    popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: 0;
+        y: -box.preferred-height - 4px;
+        box := TooltipBox { text: root.tip; box-width: min(360px, t.preferred-width + 26px); }
+    }
+}

@@ -1,0 +1,165 @@
+// Pieces shared by Agente e MCP (agent.slint) and Primeiro uso (first_run.slint):
+// client initials box, copyable command box, numbered connection steps and the
+// "Testar a conexão" block.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Icon, LinkButton, PrimaryButton, SecondaryButton, StepCircle, StepState } from "../components/lib.slint";
+
+// Client icon box with the initials (the brand icons wait for trademark approval).
+export component ClientLogo inherits Rectangle {
+    in property <string> initials;
+    in property <length> size: 40px;
+    width: size;
+    height: size;
+    border-radius: size >= 40px ? 10px : 6px;
+    background: Theme.hover;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    accessible-role: none;
+    Text { text: root.initials; font-size: root.size >= 40px ? 14px : 9.5px; font-weight: 700; color: Theme.text; }
+}
+
+// Command or configuration snippet: monospace text that wraps, in an input-like box,
+// with "Copiar" → "Copiado" (Slint clipboard through a hidden TextInput).
+export component CommandBox inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    property <bool> copied;
+    changed text => { self.copied = false; }
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    background: Theme.input;
+    clip-input := TextInput { visible: false; text: root.text; read-only: true; single-line: false; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            Text {
+                text: root.text;
+                font-family: Theme.mono-font;
+                font-size: 13px;
+                color: Theme.text;
+                wrap: char-wrap;
+                accessible-label: root.label;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            LinkButton {
+                text: root.copied ? @tr("Copiado") : @tr("Copiar");
+                icon: root.copied ? Icons.check : Icons.copy;
+                accessible-description: root.label;
+                clicked => {
+                    clip-input.select-all();
+                    clip-input.copy();
+                    clip-input.clear-selection();
+                    root.copied = true;
+                }
+            }
+        }
+    }
+}
+
+// Numbered step of a connection guide: 28px circle + content (children).
+export component GuideStep inherits HorizontalLayout {
+    in property <int> number;
+    spacing: 12px;
+    accessible-role: list-item;
+    VerticalLayout {
+        alignment: start;
+        StepCircle { number: root.number; state: StepState.pending; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 8px;
+        padding-top: 3px;
+        @children
+    }
+}
+
+// Result box: info (check icon, --info-bg) or danger.
+export component ResultBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: danger ? Theme.danger : Theme.banner-border;
+    background: danger ? Theme.danger-bg : Theme.info-bg;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon { source: root.danger ? Icons.alert-circle : Icons.check-circle; width: 18px; height: 18px; tint: root.danger ? Theme.danger : Theme.link; }
+        }
+        Text { text: root.text; font-size: 13.5px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+}
+
+// Steps to connect one client and test the connection. Texts come from Rust.
+// test-phase: 0 not tested, 1 waiting for the client, 2 received, 3 timed out.
+export component ConnectGuide inherits VerticalLayout {
+    in property <string> client-name;
+    in property <bool> is-desktop;      // configuration file instead of a command
+    in property <string> step1;
+    in property <string> command;
+    in property <string> config-path;
+    in property <string> step2;
+    in property <string> step3;
+    in property <int> test-phase;
+    in property <string> result;
+    in property <string> error;
+    in property <bool> primary-test: true;
+    callback test();
+    callback open-folder();
+    spacing: 16px;
+    GuideStep {
+        number: 1;
+        Text { text: root.step1; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        CommandBox { text: root.command; label: root.is-desktop ? @tr("Trecho da configuração") : @tr("Comando"); }
+        if root.is-desktop && root.config-path != "": Text { text: @tr("Arquivo: {}", root.config-path); font-size: 13px; color: Theme.muted; wrap: char-wrap; }
+        if root.is-desktop: HorizontalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Abrir pasta da configuração"); icon: Icons.folder; clicked => { root.open-folder(); } }
+        }
+        Text { text: @tr("O comando e o trecho incluem a credencial desta conexão, mostrada só agora."); font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    }
+    GuideStep {
+        number: 2;
+        Text { text: root.step2; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+    }
+    GuideStep {
+        number: 3;
+        Text { text: root.step3; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            if root.primary-test: PrimaryButton {
+                text: root.test-phase == 1 ? @tr("Aguardando a conexão…") : @tr("Testar a conexão");
+                enabled: root.test-phase != 1 && root.test-phase != 2;
+                clicked => { root.test(); }
+            }
+            if !root.primary-test: SecondaryButton {
+                text: root.test-phase == 1 ? @tr("Aguardando a conexão…") : @tr("Testar a conexão");
+                enabled: root.test-phase != 1 && root.test-phase != 2;
+                clicked => { root.test(); }
+            }
+        }
+    }
+    if root.test-phase == 2: ResultBox { text: root.result; }
+    if root.test-phase == 3: ResultBox { text: root.result; danger: true; }
+    if root.error != "": ResultBox { text: root.error; danger: true; }
+}

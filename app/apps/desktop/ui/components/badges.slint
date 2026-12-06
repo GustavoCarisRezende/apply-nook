@@ -1,0 +1,193 @@
+// Tags, badges, pills, dots and status cells — 02-padroes-de-design.md "Etiqueta de competência",
+// "Etiqueta na vaga", "Selos", "Contador do menu", "Estado na fila", "Valor vazio", "Situação e etapas".
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { L10n } from "../l10n.slint";
+import { AppStatus } from "../types.slint";
+import { Icon, ButtonBase, DashedBorder } from "base.slint";
+
+export enum TagTone { neutral, strong, muted, danger }
+
+// Skill tag: 26px pill, --border-strong outline, 12.5px, no fill.
+export component Tag inherits Rectangle {
+    in property <string> text;
+    in property <TagTone> tone: TagTone.neutral;
+    in property <string> note;      // small suffix, e.g. "· nova"
+    in property <bool> dashed;      // removed tag in the review
+    in property <bool> struck;      // line-through name
+    height: 26px;
+    width: lay.preferred-width;
+    border-radius: 13px;
+    border-width: dashed ? 0px : 1px;
+    border-color: tone == TagTone.strong ? Theme.link : tone == TagTone.danger ? Theme.danger : Theme.border-strong;
+    property <color> fg: tone == TagTone.strong ? Theme.link : tone == TagTone.muted ? Theme.muted : tone == TagTone.danger ? Theme.danger : Theme.text;
+    if root.dashed: DashedBorder { dash-color: Theme.border-strong; inset: 10px; dash: 4px; gap: 3px; }
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 4px;
+        Rectangle {
+            width: name.preferred-width;
+            name := Text { text: root.text; font-size: 12.5px; font-weight: root.tone == TagTone.strong ? 600 : 500; color: root.fg; }
+            if root.struck: Rectangle { y: (parent.height - 1px) / 2 + 1px; height: 1px; background: root.fg; }
+        }
+        if root.note != "": Text { text: root.note; font-size: 11.5px; font-weight: 600; color: root.fg; vertical-alignment: center; }
+    }
+}
+
+export enum SelectableTagKind { normal, job, create }
+
+// Multi-select tag (36px, full radius). Selected: --info-bg, --link outline and "✓".
+// `job`: competence cited in the job ad and not yet selected — amber --job colours + target
+// icon; the accessible name gets "(citada na vaga)". `create`: dashed "+ Nova competência".
+export component SelectableTag inherits ButtonBase {
+    in property <string> text;
+    in property <bool> selected;
+    in property <SelectableTagKind> kind: SelectableTagKind.normal;
+    property <bool> job: kind == SelectableTagKind.job && !selected;
+    height: 36px;
+    width: lay.preferred-width;
+    border-radius: 18px;
+    border-width: kind == SelectableTagKind.create ? 0px : 1px;
+    border-color: selected ? Theme.link : job ? Theme.job-border : Theme.border-strong;
+    background: selected ? Theme.info-bg
+        : job ? (self.hovered ? Theme.job-bg-hover : Theme.job-bg)
+        : self.hovered ? Theme.hover : transparent;
+    accessible-role: checkbox;
+    accessible-checked: selected;
+    accessible-label: job ? text + " " + @tr("(citada na vaga)") : text;
+    if root.kind == SelectableTagKind.create: DashedBorder { dash-color: Theme.link; inset: 14px; }
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        if root.selected: Text { text: "✓"; font-size: 12px; font-weight: 700; color: Theme.link; vertical-alignment: center; }
+        if root.job: Icon { source: Icons.target; width: 14px; height: 14px; tint: Theme.job; y: (parent.height - self.height) / 2; }
+        if root.kind == SelectableTagKind.create: Text { text: "+"; font-size: 14px; font-weight: 600; color: Theme.link; vertical-alignment: center; }
+        Text {
+            text: root.text;
+            font-size: 13px;
+            font-weight: root.selected || root.job || root.kind == SelectableTagKind.create ? 600 : 500;
+            color: root.selected || root.kind == SelectableTagKind.create ? Theme.link : root.job ? Theme.job : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export enum BadgeTone { info, neutral, danger, ok }
+
+// Badge ("Selo"): 24px pill. info = --info-bg/--link (active state, "Enviada");
+// neutral = --hover/--muted (history, "Substituída").
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <BadgeTone> tone: BadgeTone.info;
+    height: 24px;
+    width: lbl.preferred-width + 20px;
+    border-radius: 12px;
+    background: tone == BadgeTone.info ? Theme.info-bg : tone == BadgeTone.danger ? Theme.danger-bg : Theme.hover;
+    lbl := Text {
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: root.tone == BadgeTone.info ? Theme.link : root.tone == BadgeTone.danger ? Theme.danger : root.tone == BadgeTone.ok ? Theme.ok : Theme.muted;
+    }
+}
+
+export enum CountPillKind { primary, sidebar, fraction }
+
+// Numeric pill. primary: 20px --primary fill (pending counter of section tabs).
+// sidebar: 22px --side-text fill with --side number (Notificações). fraction: 22px X/Y pill.
+// Hidden when `hide-zero` and count is 0. `sr-suffix` is read by screen readers (" pendentes").
+export component CountPill inherits Rectangle {
+    in property <int> count;
+    in property <string> text: count;
+    in property <CountPillKind> kind: CountPillKind.primary;
+    in property <bool> hide-zero: true;
+    in property <string> sr-suffix;
+    visible: !(hide-zero && count == 0 && kind != CountPillKind.fraction);
+    property <length> h: kind == CountPillKind.primary ? 20px : 22px;
+    height: h;
+    width: max(h, lbl.preferred-width + (kind == CountPillKind.fraction ? 16px : 12px));
+    border-radius: h / 2;
+    border-width: kind == CountPillKind.fraction ? 1px : 0px;
+    border-color: Theme.border;
+    background: kind == CountPillKind.primary ? Theme.primary : kind == CountPillKind.sidebar ? Theme.side-text : Theme.hover;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text + root.sr-suffix;
+    lbl := Text {
+        text: root.text;
+        font-size: root.kind == CountPillKind.primary ? 11.5px : 12px;
+        font-weight: root.kind == CountPillKind.fraction ? 600 : 700;
+        color: root.kind == CountPillKind.primary ? Theme.on-primary : root.kind == CountPillKind.sidebar ? Theme.side : Theme.muted;
+        accessible-role: none;
+    }
+}
+
+export enum DotKind { filled, ring, ring-neutral, ok, danger, neutral }
+
+// 8px state marker (queue states, service status). The state name must always be shown next to it.
+export component StatusDot inherits Rectangle {
+    in property <DotKind> kind: DotKind.filled;
+    in property <length> size: 8px;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: kind == DotKind.filled ? Theme.link : kind == DotKind.ok ? Theme.service-ok : kind == DotKind.danger ? Theme.danger : kind == DotKind.neutral ? Theme.muted : transparent;
+    border-width: kind == DotKind.ring || kind == DotKind.ring-neutral ? 2px : 0px;
+    border-color: kind == DotKind.ring ? Theme.link : Theme.muted;
+}
+
+// Empty value: "Não informado" (or "Sem evidência") in --muted italics. Never alert colours.
+export component EmptyValue inherits Text {
+    text: L10n.not-informed();
+    font-size: 14px;
+    font-italic: true;
+    color: Theme.muted;
+}
+
+// Status cell of every table listing applications (list and Arquivadas):
+// status text (13.5px) + X/Y pill; Offer: --ok bold + 24px money icon when all steps are done;
+// Closed: --muted + 18px check icon. No progress bars.
+export component StatusCell inherits HorizontalLayout {
+    in property <AppStatus> status;
+    in property <int> done;
+    in property <int> total;
+    property <bool> offer-done: status == AppStatus.offer && total > 0 && done >= total;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: L10n.status(root.status);
+        font-size: 13.5px;
+        font-weight: root.status == AppStatus.offer ? 700 : 500;
+        color: root.status == AppStatus.offer ? Theme.ok : root.status == AppStatus.closed ? Theme.muted : Theme.text;
+        vertical-alignment: center;
+    }
+    if root.status != AppStatus.closed && !root.offer-done && root.total > 0: VerticalLayout {
+        alignment: center;
+        CountPill {
+            kind: CountPillKind.fraction;
+            count: root.done;
+            text: root.done + "/" + root.total;
+            sr-suffix: "";
+            accessible-label: @tr("{} de {} etapas concluídas", root.done, root.total);
+        }
+    }
+    if root.offer-done: Icon {
+        source: Icons.money;
+        width: 24px;
+        height: 24px;
+        tint: Theme.ok;
+        y: (parent.height - self.height) / 2;
+        accessible-role: image;
+        accessible-label: @tr("Todas as etapas concluídas, oferta recebida");
+    }
+    if root.status == AppStatus.closed: Icon {
+        source: Icons.check-circle;
+        width: 18px;
+        height: 18px;
+        tint: Theme.muted;
+        y: (parent.height - self.height) / 2;
+        accessible-role: image;
+        accessible-label: @tr("Processo finalizado");
+    }
+}

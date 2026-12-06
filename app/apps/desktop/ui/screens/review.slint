@@ -1,0 +1,367 @@
+// Screen: Revisão de currículo — docs/planning/interface/11-revisao-de-curriculo.md
+// Canvas: Revisao.dc.html. State in review/state.slint, logic in src/screens/review.rs.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import {
+    Icon, CheckBox, PrimaryButton, SecondaryButton, LinkButton, IconButton, Card, Panel, TextArea,
+    Badge, BadgeTone, Tag, TagTone, CountPill, CountPillKind, Notice, OverlayLayer, Dialog,
+    CopyableReference, FactRow
+} from "../components/lib.slint";
+import { Breadcrumb } from "builder.slint";
+import { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap } from "review/state.slint";
+
+export { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap }
+
+// "Fonte: Perfil › seção › item" (12.5px muted with a link icon).
+component SourceLine inherits HorizontalLayout {
+    in property <string> source;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Icon { source: Icons.link; width: 14px; height: 14px; tint: Theme.muted; }
+    }
+    Text { text: @tr("Fonte: {}", root.source); font-size: 12.5px; color: Theme.muted; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+// One item of the draft with change marks, text and inline adjustment.
+component DraftItemCard inherits Rectangle {
+    in property <ReviewItem> it;
+    property <bool> marked: ReviewState.show-marks && it.change != 0;
+    property <bool> editing: ReviewState.editing-id == it.id && ReviewState.editing-kind == it.kind;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: marked ? Theme.link : Theme.border;
+    background: Theme.surface2;
+    clip: true;
+    if root.marked: Rectangle { x: 0; width: 3px; background: Theme.link; }
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 3px;
+                Text { text: root.it.title; font-size: 14.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                if root.it.meta != "": Text { text: root.it.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            }
+            if root.marked: VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Badge { text: root.it.change == 1 ? @tr("Novo nesta versão") : @tr("Texto ajustado"); }
+            }
+            if root.it.can-edit: VerticalLayout {
+                alignment: start;
+                IconButton {
+                    icon: Icons.edit;
+                    label: root.editing ? @tr("Fechar o ajuste do texto de {}", root.it.title) : @tr("Ajustar o texto de {}", root.it.title);
+                    accessible-expandable: true;
+                    accessible-expanded: root.editing;
+                    clicked => { ReviewState.toggle-edit(root.it.kind, root.it.id); }
+                }
+            }
+        }
+        if !root.editing && root.it.lines.length > 0: VerticalLayout {
+            spacing: 4px;
+            for ln in root.it.lines: HorizontalLayout {
+                spacing: 8px;
+                padding-left: 4px;
+                Text { text: "•"; font-size: 14px; color: Theme.text; vertical-alignment: top; }
+                Text { text: ln; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+        }
+        if root.editing: Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                TextArea {
+                    label: root.it.kind == 0 ? @tr("Texto desta versão (um item por linha)") : @tr("Texto desta versão");
+                    hint: @tr("Mantenha cargos, datas e resultados como estão no perfil. Ajustar o texto aqui não altera o perfil.");
+                    min-lines: 5;
+                    autofocus: true;
+                    text <=> ReviewState.edit-text;
+                }
+                if ReviewState.action-error != "": Text { text: ReviewState.action-error; font-size: 12.5px; font-weight: 600; color: Theme.danger; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    PrimaryButton { text: @tr("Salvar ajuste"); button-height: 40px; clicked => { ReviewState.save-edit(); } }
+                    SecondaryButton {
+                        text: @tr("Cancelar");
+                        clicked => { ReviewState.editing-id = ""; ReviewState.editing-kind = -1; }
+                    }
+                }
+            }
+        }
+        SourceLine { source: root.it.source; }
+    }
+}
+
+// One section of the draft (list of items or skill tags).
+component DraftSectionView inherits VerticalLayout {
+    in property <ReviewSection> sec;
+    spacing: 10px;
+    padding-top: 6px;
+    Text { text: root.sec.title; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: Theme.muted; }
+    if !root.sec.skills: VerticalLayout {
+        spacing: 10px;
+        for it in root.sec.items: DraftItemCard { it: it; }
+    }
+    if root.sec.skills: FlexboxLayout {
+        spacing: 8px;
+        for ch in root.sec.chips: Tag {
+            text: ch.name;
+            tone: ReviewState.show-marks && ch.change == 1 ? TagTone.strong : ReviewState.show-marks && ch.change == 2 ? TagTone.muted : TagTone.neutral;
+            note: !ReviewState.show-marks ? "" : ch.change == 1 ? @tr("· nova") : ch.change == 2 ? @tr("· removida") : "";
+            dashed: ReviewState.show-marks && ch.change == 2;
+            struck: ReviewState.show-marks && ch.change == 2;
+        }
+    }
+    if root.sec.skills: SourceLine { source: @tr("Perfil › Competências"); }
+}
+
+component ChangesPanel inherits Panel {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: ReviewState.changes-title; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+        CheckBox {
+            text: @tr("Destacar no rascunho");
+            checked <=> ReviewState.show-marks;
+        }
+    }
+    if ReviewState.changes.length > 0: FlexboxLayout {
+        spacing: 8px;
+        for c in ReviewState.changes: Rectangle {
+            height: 28px;
+            width: t.preferred-width + 22px;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            t := Text { text: c; font-size: 13px; font-weight: 500; color: Theme.text; }
+        }
+    }
+    if ReviewState.changes.length == 0: Text { text: @tr("Nenhuma mudança no conteúdo em relação à versão anterior."); font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+    Text { text: ReviewState.changes-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+}
+
+component DraftPanel inherits Panel {
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Rascunho"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Text { text: ReviewState.draft-meta; font-size: 13px; color: Theme.muted; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        padding-bottom: 16px;
+        Text { text: ReviewState.contact-name; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; color: Theme.text; wrap: word-wrap; }
+        if ReviewState.contact-headline != "": Text { text: ReviewState.contact-headline; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        if ReviewState.contact-line != "": Text { text: ReviewState.contact-line; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        VerticalLayout {
+            padding-top: 6px;
+            SourceLine { source: @tr("Perfil › Dados de contato"); }
+        }
+    }
+    Rectangle { height: 1px; background: Theme.border; }
+    for sec in ReviewState.sections: DraftSectionView { sec: sec; }
+}
+
+component ApprovalPanel inherits Panel {
+    spacing: 14px;
+    Text { text: @tr("Aprovação"); font-size: 15px; font-weight: 600; color: Theme.text; }
+    VerticalLayout {
+        spacing: 8px;
+        FactRow { label: @tr("Conteúdo"); value: ReviewState.fact-content; label-width: 120px; }
+        FactRow { label: @tr("Idioma"); value: ReviewState.fact-lang; label-width: 120px; }
+        FactRow { label: @tr("Layout"); value: ReviewState.fact-layout; label-width: 120px; }
+        FactRow { label: @tr("Descrição da vaga"); value: ReviewState.fact-desc; label-width: 120px; }
+    }
+    Text {
+        text: @tr("A aprovação fixa estes pontos. Editar o rascunho, a descrição ou um dado do perfil usado aqui retira a aprovação para novos pedidos de PDF.");
+        font-size: 13px;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    if ReviewState.state != 2 && ReviewState.is-latest: PrimaryButton {
+        text: @tr("Aprovar versão");
+        clicked => { ReviewState.editing-id = ""; ReviewState.editing-kind = -1; ReviewState.confirm-open = true; }
+    }
+    if ReviewState.state == 2: VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 8px;
+            Icon { source: Icons.check-circle; tint: Theme.link; y: (parent.height - self.height) / 2; }
+            Text { text: ReviewState.approved-text; font-size: 14px; font-weight: 600; color: Theme.link; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Text { text: @tr("Referência da revisão"); font-size: 13px; font-weight: 500; color: Theme.muted; }
+            CopyableReference { text: ReviewState.reference; label: @tr("Referência da revisão"); }
+            Text {
+                text: @tr("Use quando o agente pode gerar PDF mas não pode ler candidaturas: cole a referência no pedido ao agente.");
+                font-size: 12.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component GapsPanel inherits Panel {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        Text { text: @tr("Lacunas"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            CountPill { kind: CountPillKind.fraction; count: ReviewState.gaps.length; hide-zero: false; }
+        }
+    }
+    Text { text: ReviewState.gaps-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    VerticalLayout {
+        for g[i] in ReviewState.gaps: VerticalLayout {
+            if i > 0: Rectangle { height: 1px; background: Theme.border; }
+            VerticalLayout {
+                padding-top: i == 0 ? 8px : 14px;
+                padding-bottom: 14px;
+                spacing: 6px;
+                Text { text: g.kind; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                Text { text: "“" + g.quote + "”"; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+                Text { text: g.text; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                if g.link == 1: HorizontalLayout {
+                    alignment: start;
+                    LinkButton { text: @tr("Ver nas notificações"); pad: 0px; font-size: 13px; clicked => { Nav.go(Page.notifications); } }
+                }
+                if g.link == 2: HorizontalLayout {
+                    alignment: start;
+                    LinkButton { text: @tr("Atualizar o perfil"); pad: 0px; font-size: 13px; clicked => { Nav.go(Page.profile); } }
+                }
+            }
+        }
+    }
+}
+
+component SideColumn inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    accessible-role: groupbox;
+    accessible-label: @tr("Aprovação e lacunas");
+    ApprovalPanel { }
+    GapsPanel { }
+}
+
+component MainColumn inherits VerticalLayout {
+    spacing: 16px;
+    if ReviewState.has-previous: ChangesPanel { }
+    DraftPanel { }
+}
+
+export component ReviewScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> two-cols: avail >= 980px;
+    property <length> side-w: (avail - 20px) * 3 / 8;
+    property <length> main-w: avail - 20px - side-w;
+    property <bool> narrow-header: avail < 760px;
+    spacing: Theme.gap-blocks;
+
+    if !ReviewState.ready: Card {
+        height: 120px;
+        Text { text: ReviewState.load-error; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+    }
+    if ReviewState.ready: Breadcrumb {
+        role: ReviewState.role;
+        application-id: ReviewState.application-id;
+        current: @tr("Revisão da versão {}", ReviewState.number);
+    }
+    if ReviewState.ready: GridLayout {
+        spacing-horizontal: 20px;
+        spacing-vertical: 16px;
+        VerticalLayout {
+            row: 0;
+            col: 0;
+            spacing: 8px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Text {
+                    text: @tr("Revisão da versão {}", ReviewState.number);
+                    font-family: Theme.display-font;
+                    font-size: 30px;
+                    font-weight: 600;
+                    letter-spacing: -0.4px;
+                    color: Theme.text;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Badge {
+                        text: ReviewState.state == 2 ? @tr("Aprovada") : @tr("Pendente de revisão");
+                        tone: ReviewState.state == 2 ? BadgeTone.info : BadgeTone.neutral;
+                    }
+                }
+            }
+            Text { text: ReviewState.origin-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            row: root.narrow-header ? 1 : 0;
+            col: root.narrow-header ? 0 : 1;
+            alignment: start;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: root.narrow-header ? start : end;
+                if ReviewState.state != 2: SecondaryButton { text: @tr("Voltar para a montagem"); button-height: 44px; clicked => { ReviewState.go-builder(); } }
+                if ReviewState.state != 2 && ReviewState.is-latest: PrimaryButton {
+                    text: @tr("Aprovar versão");
+                    clicked => { ReviewState.editing-id = ""; ReviewState.editing-kind = -1; ReviewState.confirm-open = true; }
+                }
+                if ReviewState.state == 2: PrimaryButton { text: @tr("Gerar PDF e analisar"); icon: Icons.file-check; clicked => { ReviewState.generate(); } }
+            }
+            if ReviewState.action-error != "" && ReviewState.editing-id == "": Text {
+                text: ReviewState.action-error;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: Theme.danger;
+                horizontal-alignment: root.narrow-header ? left : right;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if ReviewState.ready: Notice {
+        title: ReviewState.notice-title;
+        text: ReviewState.notice-text;
+        icon: ReviewState.state == 2 ? Icons.check-circle : Icons.info;
+    }
+    if ReviewState.ready && root.two-cols: HorizontalLayout {
+        spacing: 20px;
+        alignment: start;
+        MainColumn { width: root.main-w; }
+        SideColumn { width: root.side-w; }
+    }
+    if ReviewState.ready && !root.two-cols: VerticalLayout {
+        spacing: 16px;
+        MainColumn { }
+        SideColumn { }
+    }
+}
+
+export component ReviewOverlays inherits OverlayLayer {
+    if ReviewState.confirm-open: Dialog {
+        title: ReviewState.confirm-title;
+        text: ReviewState.confirm-text;
+        icon: Icons.file-check;
+        secondary-text: @tr("Continuar revisando");
+        primary-text: @tr("Aprovar versão");
+        secondary => { ReviewState.confirm-open = false; }
+        primary => { ReviewState.confirm-open = false; ReviewState.approve(); }
+    }
+}

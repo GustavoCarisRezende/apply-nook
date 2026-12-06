@@ -1,0 +1,212 @@
+// Detalhe da candidatura — trail, header, notices and the next-action strip.
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Nav, Page } from "../../nav.slint";
+import { WhenTone } from "../../types.slint";
+import {
+    Icon, PrimaryButton, SecondaryButton, DangerButton, LinkButton, StatusCell, Notice, NoticeTone,
+    ConfirmationStrip, Card
+} from "../../components/lib.slint";
+import { DetailState } from "state.slint";
+
+// "Candidaturas / cargo" (or "Arquivadas / cargo").
+export component DetailTrail inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    accessible-role: list;
+    accessible-label: @tr("Trilha");
+    LinkButton {
+        pad: 0px;
+        button-height: 28px;
+        text: DetailState.archived ? @tr("Arquivadas") : @tr("Candidaturas");
+        fg: Theme.link;
+        clicked => { Nav.go(DetailState.archived ? Page.archived : Page.applications); }
+    }
+    Text { text: "/"; font-size: 13.5px; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
+    Text { text: DetailState.title; font-size: 13.5px; color: Theme.muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+}
+
+// Company · mode · origin · "Abrir anúncio original".
+component MetaLine inherits Text {
+    font-size: 14px;
+    color: Theme.muted;
+    vertical-alignment: center;
+}
+
+component OpenAdLink inherits LinkButton {
+    pad: 0px;
+    button-height: 28px;
+    font-size: 14px;
+    text: @tr("Abrir anúncio original");
+    icon: Icons.external-link;
+    accessible-description: @tr("Abre no navegador");
+    clicked => { DetailState.open-url(); }
+}
+
+component HeaderActions inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    SecondaryButton { text: @tr("Mudar situação"); icon: Icons.swap; clicked => { DetailState.open-status(); } }
+    if !DetailState.archived: SecondaryButton { text: @tr("Arquivar"); icon: Icons.archive; clicked => { DetailState.archive(); } }
+    if DetailState.archived: PrimaryButton { text: @tr("Recuperar"); icon: Icons.refresh; button-height: 40px; clicked => { DetailState.restore(); } }
+    DangerButton { text: @tr("Excluir"); icon: Icons.trash; clicked => { DetailState.delete-open = true; } }
+}
+
+// Title block with the header actions on the right (below it when narrow).
+export component DetailHeader inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 20px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 10px;
+            Text {
+                text: DetailState.title;
+                font-family: Theme.display-font;
+                font-size: 30px;
+                font-weight: 600;
+                letter-spacing: -0.4px;
+                color: Theme.text;
+                wrap: word-wrap;
+                accessible-role: AccessibleRole.text;
+            }
+            if root.wide: HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                MetaLine { text: DetailState.company; font-weight: 600; color: Theme.text; }
+                if DetailState.mode != "": MetaLine { text: DetailState.mode; }
+                MetaLine { text: DetailState.origin-line; overflow: elide; }
+                if DetailState.has-url: OpenAdLink { }
+            }
+            if !root.wide: VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    MetaLine { text: DetailState.company; font-weight: 600; color: Theme.text; }
+                    if DetailState.mode != "": MetaLine { text: DetailState.mode; }
+                }
+                MetaLine { text: DetailState.origin-line; wrap: word-wrap; }
+                if DetailState.has-url: HorizontalLayout { alignment: start; OpenAdLink { } }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                padding-top: 4px;
+                StatusCell { status: DetailState.status; done: DetailState.done; total: DetailState.total; }
+                if DetailState.total > 0: Text { text: @tr("etapas concluídas"); font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+            }
+        }
+        if root.wide: VerticalLayout {
+            alignment: start;
+            HeaderActions { }
+        }
+    }
+    if !root.wide: HeaderActions { }
+}
+
+// Archived notice, confirmation strip and error notice.
+export component DetailNotices inherits VerticalLayout {
+    spacing: 12px;
+    if DetailState.archived: Notice {
+        icon: Icons.archive;
+        title: DetailState.archived-title;
+        text: @tr("Ela não aparece na lista nem no Início, e as próximas ações não geram lembretes. O histórico, as versões e os envios continuam aqui.");
+    }
+    if DetailState.strip-title != "": ConfirmationStrip {
+        text: DetailState.strip-title + (DetailState.strip-text != "" ? " " + DetailState.strip-text : "");
+        closed => { DetailState.strip-title = ""; DetailState.strip-text = ""; }
+    }
+    if DetailState.error-text != "": Notice {
+        tone: NoticeTone.danger;
+        title: DetailState.error-text;
+        LinkButton { text: @tr("Fechar"); clicked => { DetailState.error-text = ""; } }
+    }
+}
+
+component NextIcon inherits Rectangle {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: Theme.primary;
+    Icon { source: Icons.calendar; width: 22px; height: 22px; tint: Theme.on-primary; }
+}
+
+component NextButtons inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    SecondaryButton { text: @tr("Reagendar"); clicked => { DetailState.open-next-editor(false); } }
+    PrimaryButton { text: @tr("Marcar como concluída"); icon: Icons.check; clicked => { DetailState.complete-next(); } }
+}
+
+component InlineLink inherits LinkButton {
+    pad: 0px;
+    button-height: 22px;
+}
+
+// Highlighted strip with the next action (or a prompt to add one).
+export component NextActionStrip inherits Rectangle {
+    in property <bool> wide;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.banner-border;
+    background: Theme.banner-bg;
+    accessible-role: groupbox;
+    accessible-label: @tr("Próxima ação");
+    if DetailState.has-next: HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 20px;
+        padding-bottom: 20px;
+        spacing: 20px;
+        VerticalLayout { alignment: center; NextIcon { } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            alignment: center;
+            Text {
+                text: DetailState.next-overline;
+                font-size: 12px;
+                font-weight: 600;
+                letter-spacing: 0.5px;
+                color: DetailState.next-tone == WhenTone.overdue ? Theme.danger : Theme.link;
+                wrap: word-wrap;
+            }
+            Text { text: DetailState.next-title; font-size: 17px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            if DetailState.has-description || DetailState.sent-revision-id != "": HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Text { text: @tr("Para se preparar, revise"); font-size: 13.5px; color: Theme.muted; vertical-alignment: center; }
+                if DetailState.has-description: InlineLink { text: @tr("a descrição da vaga"); clicked => { DetailState.desc-view-open = true; } }
+                if DetailState.has-description && DetailState.sent-revision-id != "": Text { text: @tr("e"); font-size: 13.5px; color: Theme.muted; vertical-alignment: center; }
+                if DetailState.sent-revision-id != "": InlineLink {
+                    text: DetailState.sent-version-text;
+                    clicked => {
+                        Nav.navigate(Page.review, { application-id: DetailState.app-id, revision-id: DetailState.sent-revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
+                    }
+                }
+            }
+            if !root.wide: NextButtons { padding-top: 8px; }
+        }
+        if root.wide: VerticalLayout { alignment: center; NextButtons { } }
+    }
+    if !DetailState.has-next: HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: center;
+            Text { text: @tr("PRÓXIMA AÇÃO"); font-size: 12px; font-weight: 600; letter-spacing: 0.5px; color: Theme.link; }
+            Text { text: @tr("Nenhuma próxima ação registrada."); font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton { text: @tr("Adicionar próxima ação"); icon: Icons.plus; clicked => { DetailState.open-next-editor(true); } }
+        }
+    }
+}

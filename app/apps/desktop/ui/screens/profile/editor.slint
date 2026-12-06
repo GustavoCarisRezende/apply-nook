@@ -1,0 +1,229 @@
+// Perfil profissional — edit drawer contents (one field group per item kind), the tag
+// multi-select with ping-pong search, the stacked "Nova competência" drawer and the delete
+// confirmation. 09-perfil-profissional.md "Painel de edição"; 02-padroes-de-design.md
+// "Formulário em painel lateral", "Painel sobreposto", "Busca ping-pong".
+//
+// Field slots (ProfileState.f0..f5, errors[i] under slot i) per kind:
+//   identity      f0 name*, f1 headline, f2 e-mail, f3 phone, f4 location
+//   experience    f0 role*, f1 org*, f2 location, f3 start*, f4 end, f5 bullets; ed-current
+//   education     f0 course*, f1 institution*, f2 start year, f3 end year; ed-choice status
+//   project       f0 name*, f1 context, f2 period, f3 description, f4 link
+//   skill         f0 name*, f1 aliases
+//   link          f0 title*, f1 url*, f2 note; ed-choice type
+//   language      f0 name*; ed-choice level
+//   certification f0 name*, f1 issuer, f2 year, f3 url
+//   volunteer     f0 role*, f1 org, f2 period
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import {
+    Field, TextArea, DateField, Select, CheckBox, SearchField, FieldLabel, SelectableTag,
+    SelectableTagKind, MutedText, Notice, NoticeTone, LinkButton
+} from "../../components/lib.slint";
+import { ProfileState, EditKind } from "state.slint";
+
+// Tag multi-select with a ping-pong search above it: Enter or a click marks a result, clears
+// the search and returns the focus to it. Without a search, a click only toggles.
+component PickField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> can-create;   // ends with the dashed "+ Nova competência" tag
+    spacing: 8px;
+    FieldLabel { text: root.label; }
+    search := SearchField {
+        label: root.placeholder;
+        placeholder: root.placeholder;
+        text <=> ProfileState.pick-query;
+        helper: ProfileState.pick-helper;
+        edited => { ProfileState.pick-filter(); }
+        accepted => {
+            ProfileState.pick-enter();
+            search.focus();
+        }
+    }
+    FlexboxLayout {
+        spacing: 8px;
+        accessible-role: groupbox;
+        accessible-label: root.label;
+        for p in ProfileState.picks: SelectableTag {
+            text: p.label;
+            selected: p.on;
+            clicked => {
+                if ProfileState.pick-query != "" {
+                    ProfileState.pick-toggle(p.id);
+                    ProfileState.pick-query = "";
+                    ProfileState.pick-filter();
+                    search.focus();
+                } else {
+                    ProfileState.pick-toggle(p.id);
+                }
+            }
+        }
+        if root.can-create: SelectableTag {
+            kind: SelectableTagKind.create;
+            text: @tr("Nova competência");
+            accessible-description: @tr("Abre um painel para criar a competência");
+            clicked => { ProfileState.open-sub(); }
+        }
+    }
+}
+
+component IdentityFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Nome de exibição"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Título profissional"); placeholder: @tr("Ex.: Enfermeira obstétrica, Desenvolvedor back-end"); text <=> ProfileState.f1; }
+    Field { label: @tr("E-mail"); input-type: InputType.text; text <=> ProfileState.f2; }
+    Field { label: @tr("Telefone"); placeholder: @tr("Ex.: (41) 99999-0000"); text <=> ProfileState.f3; }
+    Field { label: @tr("Localização"); placeholder: @tr("Cidade, estado"); text <=> ProfileState.f4; }
+}
+
+component ExperienceFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Cargo"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Empresa ou organização"); required: true; text <=> ProfileState.f1; error: ProfileState.errors[1]; edited => { ProfileState.errors[1] = ""; } }
+    Field { label: @tr("Local ou modalidade"); placeholder: @tr("Ex.: Remoto, São Paulo, SP"); text <=> ProfileState.f2; }
+    DateField {
+        label: @tr("Início");
+        required: true;
+        month-only: true;
+        text <=> ProfileState.f3;
+        error: ProfileState.errors[3];
+        edited => { ProfileState.errors[3] = ""; ProfileState.ed-dates-edited(); }
+    }
+    CheckBox {
+        text: @tr("Trabalho aqui atualmente");
+        checked <=> ProfileState.ed-current;
+        toggled => { ProfileState.errors[4] = ""; ProfileState.ed-dates-edited(); }
+    }
+    if !ProfileState.ed-current: DateField {
+        label: @tr("Fim");
+        month-only: true;
+        text <=> ProfileState.f4;
+        error: ProfileState.errors[4];
+        edited => { ProfileState.errors[4] = ""; ProfileState.ed-dates-edited(); }
+    }
+    if ProfileState.ed-duration != "": MutedText { text: ProfileState.ed-duration; font-size: 13px; }
+    TextArea {
+        label: @tr("Atividades e realizações");
+        hint: @tr("Uma por linha. Resultados ajudam o comparador a ligar sua experiência aos requisitos da vaga.");
+        text <=> ProfileState.f5;
+    }
+    PickField { label: @tr("Competências demonstradas"); placeholder: @tr("Buscar competência"); can-create: true; }
+}
+
+component EducationFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Curso"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Instituição"); required: true; text <=> ProfileState.f1; error: ProfileState.errors[1]; edited => { ProfileState.errors[1] = ""; } }
+    Field { label: @tr("Ano de início"); placeholder: @tr("Ex.: 2014"); text <=> ProfileState.f2; error: ProfileState.errors[2]; edited => { ProfileState.errors[2] = ""; } }
+    Field { label: @tr("Ano de conclusão ou previsão"); placeholder: @tr("Ex.: 2018"); text <=> ProfileState.f3; error: ProfileState.errors[3]; edited => { ProfileState.errors[3] = ""; } }
+    Select {
+        label: @tr("Situação");
+        options: [@tr("Concluído"), @tr("Em andamento"), @tr("Trancado"), @tr("Incompleto")];
+        current-index <=> ProfileState.ed-choice;
+    }
+}
+
+component ProjectFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Nome do projeto"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Contexto"); placeholder: @tr("Ex.: Projeto pessoal, Freelance, Pesquisa"); text <=> ProfileState.f1; }
+    Field { label: @tr("Ano ou período"); placeholder: @tr("Ex.: 2023"); text <=> ProfileState.f2; }
+    TextArea { label: @tr("Descrição e contribuição"); text <=> ProfileState.f3; }
+    Field { label: @tr("Link"); placeholder: @tr("Endereço do projeto"); text <=> ProfileState.f4; }
+    PickField { label: @tr("Competências demonstradas"); placeholder: @tr("Buscar competência"); can-create: true; }
+}
+
+component SkillFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Nome preferido"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field {
+        label: @tr("Outros nomes");
+        hint: @tr("Separe por vírgula. O comparador usa esses nomes ao ler a vaga.");
+        text <=> ProfileState.f1;
+        error: ProfileState.errors[1];
+        edited => { ProfileState.errors[1] = ""; }
+    }
+    PickField { label: @tr("Onde foi demonstrada"); placeholder: @tr("Buscar experiência ou projeto"); }
+}
+
+component LinkFields inherits VerticalLayout {
+    spacing: 16px;
+    Select {
+        label: @tr("Tipo");
+        options: [@tr("Perfil profissional"), @tr("Repositório de código"), @tr("Portfólio"), @tr("Artigo ou publicação"), @tr("Currículo acadêmico"), @tr("Outro")];
+        current-index <=> ProfileState.ed-choice;
+    }
+    Field { label: @tr("Título"); required: true; autofocus: true; placeholder: @tr("Ex.: GitHub, Artigo no periódico X, Lattes"); text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Endereço"); required: true; placeholder: "https://"; text <=> ProfileState.f1; error: ProfileState.errors[1]; edited => { ProfileState.errors[1] = ""; } }
+    Field { label: @tr("Observação"); placeholder: @tr("Ex.: Publicado em mar 2024"); text <=> ProfileState.f2; }
+}
+
+component LanguageFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Idioma"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Select {
+        label: @tr("Nível");
+        options: [@tr("Básico"), @tr("Intermediário"), @tr("Avançado"), @tr("Fluente"), @tr("Nativo")];
+        current-index <=> ProfileState.ed-choice;
+    }
+}
+
+component CertificationFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Certificação"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Emissor"); text <=> ProfileState.f1; }
+    Field { label: @tr("Ano"); placeholder: @tr("Ex.: 2023"); text <=> ProfileState.f2; error: ProfileState.errors[2]; edited => { ProfileState.errors[2] = ""; } }
+    Field { label: @tr("Link de verificação"); text <=> ProfileState.f3; }
+}
+
+component VolunteerFields inherits VerticalLayout {
+    spacing: 16px;
+    Field { label: @tr("Função"); required: true; autofocus: true; text <=> ProfileState.f0; error: ProfileState.errors[0]; edited => { ProfileState.errors[0] = ""; } }
+    Field { label: @tr("Organização"); text <=> ProfileState.f1; }
+    Field { label: @tr("Período"); placeholder: @tr("Ex.: 2020 – atual"); text <=> ProfileState.f2; }
+}
+
+// Body of the edit drawer: save error (if any) and the fields of the current kind.
+export component EditorBody inherits VerticalLayout {
+    spacing: 16px;
+    if ProfileState.ed-notice != "": Notice {
+        tone: NoticeTone.danger;
+        title: @tr("Não foi possível salvar");
+        text: ProfileState.ed-notice;
+        if ProfileState.ed-stale: LinkButton {
+            text: @tr("Carregar a versão atual");
+            clicked => { ProfileState.ed-reload(); }
+        }
+    }
+    if ProfileState.ed-kind == EditKind.identity: IdentityFields { }
+    if ProfileState.ed-kind == EditKind.experience: ExperienceFields { }
+    if ProfileState.ed-kind == EditKind.education: EducationFields { }
+    if ProfileState.ed-kind == EditKind.project: ProjectFields { }
+    if ProfileState.ed-kind == EditKind.skill: SkillFields { }
+    if ProfileState.ed-kind == EditKind.link: LinkFields { }
+    if ProfileState.ed-kind == EditKind.language: LanguageFields { }
+    if ProfileState.ed-kind == EditKind.certification: CertificationFields { }
+    if ProfileState.ed-kind == EditKind.volunteer: VolunteerFields { }
+}
+
+// Fields of the stacked "Nova competência" drawer.
+export component NewSkillBody inherits VerticalLayout {
+    spacing: 16px;
+    Field {
+        label: @tr("Nome preferido");
+        required: true;
+        autofocus: true;
+        placeholder: @tr("Ex.: Desempenho web, Suturas, Gestão de estoque");
+        text <=> ProfileState.sub-name;
+        error: ProfileState.sub-error;
+        edited => { ProfileState.sub-error = ""; }
+        accepted => { ProfileState.sub-save(); }
+    }
+    Field {
+        label: @tr("Outros nomes");
+        placeholder: @tr("Ex.: Web performance, Core Web Vitals");
+        hint: @tr("Separe por vírgula. O comparador usa esses nomes ao ler a vaga.");
+        text <=> ProfileState.sub-aliases;
+        accepted => { ProfileState.sub-save(); }
+    }
+}

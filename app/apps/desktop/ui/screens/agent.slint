@@ -1,0 +1,513 @@
+// Screen: Agente e MCP — docs/planning/interface/14-agente-e-mcp.md
+// One column: header with the "i" drawer, the local MCP service card (five states),
+// the connection cards (Claude Desktop, Claude Code, Codex) and the generation queue.
+// Data and texts built from the store live in src/screens/agent.rs.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import {
+    Card, Panel, PanelHeader, MutedText, PrimaryButton, SecondaryButton, DangerButton, LinkButton,
+    InfoButton, CheckBox, ProgressStep, ProgressSteps, StatusDot, DotKind, OverlayLayer, Dialog, Drawer,
+} from "../components/lib.slint";
+import { ClientLogo, ConnectGuide, ResultBox } from "agent_parts.slint";
+
+export enum SvcState { not-installed, installing, active, unavailable, disabled }
+
+// One client card. `kind`: 0 Claude Desktop, 1 Claude Code, 2 Codex.
+export struct AgentConn {
+    kind: int,
+    name: string,
+    initials: string,
+    meta: string,
+    connected: bool,
+    scopes: [bool],          // Ler candidaturas, Editar candidaturas, Ler perfil, Preparar currículos, Gerar PDF
+    note: string,            // result of the last change (cancelled jobs, new connection, revoked)
+    revoke-text: string,     // confirmation text of "Revogar acesso"
+}
+
+// One row of the generation queue. state: 0 Em execução, 1 Pendente, 2 Concluído,
+// 3 Falha de geração, 4 Cancelado.
+export struct AgentJob {
+    id: string,
+    generation-id: string,
+    application-id: string,
+    title: string,
+    sub: string,
+    origin: string,
+    initials: string,        // empty for "Interface"
+    state: int,
+    state-label: string,
+    detail: string,
+    can-cancel: bool,
+    can-open: bool,
+}
+
+export global AgentState {
+    // Service card
+    in property <SvcState> svc: SvcState.active;
+    in property <string> svc-title;
+    in property <string> svc-long;
+    in property <string> fact-version;
+    in property <string> fact-start;
+    in property <string> fact-check;
+    in property <[ProgressStep]> install-steps;
+    in property <bool> install-running;
+    in property <string> install-error;      // failure of the last install ("" = none)
+    in property <bool> busy;                 // a service command is running
+    in property <string> svc-message;        // result of "Testar o serviço" or of an action
+    in property <bool> svc-message-danger;
+    in property <string> disable-text;
+    in-out property <bool> confirm-disable;
+    callback install();
+    callback reinstall();
+    callback test-service();
+    callback disable-service();
+
+    // Connections
+    in property <string> profile-name;
+    in property <[AgentConn]> conns;
+    in-out property <int> revoke-index: -1;
+    callback set-scope(int /* kind */, int /* scope */, bool);
+    callback revoke(int /* kind */);
+
+    // Connect drawer (connect-kind -1 = closed)
+    in-out property <int> connect-kind: -1;
+    in property <string> connect-title;
+    in property <string> connect-intro;
+    in property <bool> connect-desktop;
+    in property <string> connect-step1;
+    in property <string> connect-command;
+    in property <string> connect-config-path;
+    in property <string> connect-step2;
+    in property <int> connect-phase;
+    in property <string> connect-result;
+    in property <string> connect-error;
+    callback open-connect(int /* kind */);
+    callback close-connect();
+    callback test-connection();
+    callback finish-connect();
+    callback open-config-folder();
+
+    // Queue
+    in property <[AgentJob]> jobs;
+    in property <string> queue-summary;
+    in property <string> queue-note;
+    callback cancel-job(string);
+    callback open-analysis(string /* generation */, string /* application */);
+
+    in-out property <bool> info-open;
+}
+
+// Service indicator colours: green active, blue installing, amber unavailable, grey off.
+component SvcDot inherits Rectangle {
+    in property <SvcState> state;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background: state == SvcState.active ? Theme.service-ok
+        : state == SvcState.installing ? Theme.bar
+        : state == SvcState.unavailable ? (Theme.dark ? #F5B83D : #B57A0C)
+        : #8A96AE;
+}
+
+component ServicePanel inherits Panel {
+    title: @tr("Serviço MCP local");
+    HorizontalLayout {
+        spacing: 12px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: AgentState.svc-title;
+        SvcDot { state: AgentState.svc; y: (parent.height - self.height) / 2; }
+        Text { text: AgentState.svc-title; font-size: 17px; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    Text { text: AgentState.svc-long; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+    if AgentState.svc == SvcState.installing: VerticalLayout {
+        spacing: 12px;
+        ProgressSteps { steps: AgentState.install-steps; accessible-role: list; accessible-label: @tr("Etapas da instalação"); }
+        if AgentState.install-error != "": ResultBox { text: AgentState.install-error; danger: true; }
+        if AgentState.install-error != "": HorizontalLayout {
+            alignment: start;
+            PrimaryButton { text: @tr("Tentar de novo"); enabled: !AgentState.busy; clicked => { AgentState.install(); } }
+        }
+        if AgentState.install-error == "": Text { text: @tr("Isso leva alguns segundos."); font-size: 13px; color: Theme.muted; }
+    }
+    if AgentState.svc == SvcState.active: FlexboxLayout {
+        spacing: 20px;
+        Text { text: @tr("Versão") + ": " + AgentState.fact-version; font-size: 12.5px; color: Theme.muted; }
+        Text { text: @tr("Inicialização") + ": " + AgentState.fact-start; font-size: 12.5px; color: Theme.muted; }
+        Text { text: @tr("Última verificação") + ": " + AgentState.fact-check; font-size: 12.5px; color: Theme.muted; }
+    }
+    if AgentState.svc != SvcState.installing: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        if AgentState.svc == SvcState.not-installed: PrimaryButton { text: @tr("Instalar serviço MCP"); enabled: !AgentState.busy; clicked => { AgentState.install(); } }
+        if AgentState.svc == SvcState.active: SecondaryButton { text: @tr("Testar o serviço"); enabled: !AgentState.busy; clicked => { AgentState.test-service(); } }
+        if AgentState.svc == SvcState.active: DangerButton { text: @tr("Desativar o serviço"); enabled: !AgentState.busy; clicked => { AgentState.confirm-disable = true; } }
+        if AgentState.svc == SvcState.unavailable: PrimaryButton { text: @tr("Tentar novamente"); enabled: !AgentState.busy; clicked => { AgentState.install(); } }
+        if AgentState.svc == SvcState.unavailable: SecondaryButton { text: @tr("Reinstalar"); enabled: !AgentState.busy; clicked => { AgentState.reinstall(); } }
+        if AgentState.svc == SvcState.disabled: PrimaryButton { text: @tr("Ativar o serviço"); enabled: !AgentState.busy; clicked => { AgentState.install(); } }
+    }
+    if AgentState.svc-message != "": Text {
+        text: AgentState.svc-message;
+        font-size: 13.5px;
+        color: AgentState.svc-message-danger ? Theme.danger : Theme.muted;
+        wrap: word-wrap;
+    }
+    if AgentState.svc != SvcState.active: HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: @tr("Sem o serviço, você continua montando, revisando e baixando currículos pela interface.");
+            font-size: 13px;
+            color: Theme.muted;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        LinkButton { text: @tr("Ir para Candidaturas"); font-size: 13px; clicked => { Nav.go(Page.applications); } }
+    }
+}
+
+// Note in --info-bg (conn-note of the canvas).
+component NoteBox inherits Rectangle {
+    in property <string> text;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.banner-border;
+    background: Theme.info-bg;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        Text { text: root.text; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+    }
+}
+
+// The five permissions as a grid of check boxes (auto-fill, min 190px per column).
+component ScopeGrid inherits Rectangle {
+    in property <[bool]> scopes;
+    in property <string> client;
+    in property <length> inner;
+    callback toggled(int, bool);
+    property <int> cols: max(1, min(5, floor((root.inner + 16px) / 206px)));
+    property <length> cw: (root.inner - (root.cols - 1) * 16px) / root.cols;
+    height: ceil(5 / root.cols) * 44px;
+    for label[i] in [@tr("Ler candidaturas"), @tr("Editar candidaturas"), @tr("Ler perfil"), @tr("Preparar currículos"), @tr("Gerar PDF")]: CheckBox {
+        x: mod(i, root.cols) * (root.cw + 16px);
+        y: floor(i / root.cols) * 44px;
+        width: root.cw;
+        height: 44px;
+        text: label;
+        accessible-description: root.client;
+        checked: root.scopes[i];
+        toggled(v) => { root.toggled(i, v); }
+    }
+}
+
+component ConnCard inherits Rectangle {
+    in property <AgentConn> conn;
+    in property <length> inner;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface2;
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 14px;
+            ClientLogo { initials: root.conn.initials; y: (parent.height - self.height) / 2; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text { text: root.conn.name; font-size: 15px; font-weight: 600; color: Theme.text; }
+                Text { text: root.conn.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: center;
+                if root.conn.connected: DangerButton {
+                    text: @tr("Revogar acesso");
+                    accessible-label: @tr("Revogar o acesso do {}", root.conn.name);
+                    clicked => { AgentState.revoke-index = root.conn.kind; }
+                }
+                if !root.conn.connected: SecondaryButton {
+                    text: @tr("Conectar");
+                    accessible-label: @tr("Conectar o {}", root.conn.name);
+                    enabled: AgentState.svc != SvcState.installing;
+                    clicked => { AgentState.open-connect(root.conn.kind); }
+                }
+            }
+        }
+        if root.conn.connected: VerticalLayout {
+            spacing: 6px;
+            accessible-role: groupbox;
+            accessible-label: @tr("Permissões");
+            Text { text: @tr("Permissões"); font-size: 13px; font-weight: 500; color: Theme.muted; }
+            ScopeGrid {
+                inner: root.inner - 38px;
+                scopes: root.conn.scopes;
+                client: root.conn.name;
+                toggled(i, v) => { AgentState.set-scope(root.conn.kind, i, v); }
+            }
+            if !root.conn.scopes[0] && !root.conn.scopes[1] && !root.conn.scopes[2] && !root.conn.scopes[3] && !root.conn.scopes[4]: Text {
+                text: @tr("Sem permissões: o agente ainda não consegue fazer nada. Marque o que ele pode acessar.");
+                font-size: 13px;
+                font-italic: true;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        if root.conn.note != "": NoteBox { text: root.conn.note; }
+    }
+}
+
+component ConnectionsPanel inherits Panel {
+    in property <length> avail;
+    PanelHeader {
+        title: @tr("Conexões");
+        if AgentState.profile-name != "": Text { text: @tr("Perfil local: {}", AgentState.profile-name); font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+    }
+    if AgentState.svc != SvcState.active: NoteBox { text: @tr("As conexões e permissões ficam guardadas, mas só funcionam com o serviço ativo."); }
+    for c in AgentState.conns: ConnCard { conn: c; inner: root.avail - 50px; }
+}
+
+// Queue row with the four columns of the canvas.
+component JobRow inherits Rectangle {
+    in property <AgentJob> job;
+    in property <length> c0;
+    in property <length> c1;
+    in property <length> c2;
+    Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 16px;
+        VerticalLayout {
+            width: root.c0;
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.job.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: root.job.sub; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            width: root.c1;
+            spacing: 8px;
+            alignment: start;
+            if root.job.initials != "": ClientLogo { size: 22px; initials: root.job.initials; y: (parent.height - self.height) / 2; }
+            Text { text: root.job.origin; font-size: 13.5px; color: Theme.text; vertical-alignment: center; overflow: elide; }
+        }
+        VerticalLayout {
+            width: root.c2;
+            alignment: center;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                StatusDot {
+                    y: (parent.height - self.height) / 2;
+                    kind: root.job.state == 0 || root.job.state == 2 ? DotKind.filled : root.job.state == 1 ? DotKind.ring : DotKind.ring-neutral;
+                }
+                Text { text: root.job.state-label; font-size: 14px; font-weight: 600; color: Theme.text; }
+            }
+            Text { text: root.job.detail; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            width: 170px;
+            alignment: end;
+            if root.job.can-cancel: VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: @tr("Cancelar geração");
+                    accessible-label: @tr("Cancelar a geração de {}", root.job.title);
+                    clicked => { AgentState.cancel-job(root.job.id); }
+                }
+            }
+            if root.job.can-open: VerticalLayout {
+                alignment: center;
+                LinkButton {
+                    text: @tr("Ver análise");
+                    accessible-label: @tr("Ver a análise de {}", root.job.title);
+                    clicked => { AgentState.open-analysis(root.job.generation-id, root.job.application-id); }
+                }
+            }
+        }
+    }
+}
+
+component QueuePanel inherits Card {
+    in property <length> avail;
+    property <length> tw: max(820px, root.avail);
+    property <length> flex: root.tw - 40px - 48px - 170px;
+    property <bool> scrolls: root.tw > root.avail + 1px;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 22px;
+            padding-bottom: 14px;
+            spacing: 12px;
+            Text { text: @tr("Fila de gerações"); font-size: 15px; font-weight: 600; color: Theme.text; horizontal-stretch: 1; }
+            Text { text: AgentState.queue-summary; font-size: 13px; color: Theme.muted; horizontal-alignment: right; wrap: word-wrap; }
+        }
+        if AgentState.queue-note != "": HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-bottom: 14px;
+            NoteBox { text: AgentState.queue-note; }
+        }
+        sv := ScrollView {
+            height: body.preferred-height + (root.scrolls ? 14px : 0px);
+            content-width: root.tw - 2px;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                width: root.tw - 2px;
+                Rectangle {
+                    background: Theme.surface2;
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 16px;
+                        Text { width: root.flex * 2 / 5; text: @tr("CURRÍCULO"); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                        Text { width: root.flex / 5; text: @tr("PEDIDO POR"); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                        Text { width: root.flex * 2 / 5; text: @tr("ESTADO"); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                        Text { width: 170px; text: @tr("AÇÃO"); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; horizontal-alignment: right; }
+                    }
+                }
+                for j in AgentState.jobs: JobRow { job: j; c0: root.flex * 2 / 5; c1: root.flex / 5; c2: root.flex * 2 / 5; }
+                if AgentState.jobs.length == 0: Rectangle {
+                    height: 88px;
+                    Rectangle { y: 0; height: 1px; background: Theme.border; }
+                    Text { text: @tr("Nenhuma geração na fila."); font-size: 14px; color: Theme.muted; }
+                }
+            }
+        }
+    }
+}
+
+export component AgentScreen inherits VerticalLayout {
+    in property <length> avail;
+    spacing: Theme.gap-blocks;
+    VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text { text: @tr("Agente e MCP"); font-family: Theme.display-font; font-size: 30px; font-weight: 600; letter-spacing: -0.4px; color: Theme.text; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: center;
+                InfoButton { label: @tr("Como funcionam os dados e as permissões"); clicked => { AgentState.info-open = true; } }
+            }
+        }
+        Text {
+            width: min(760px, root.avail);
+            text: @tr("Conecte um agente de IA ao Apply Nook pelo serviço MCP local. Pelo agente, você cadastra vagas, prepara rascunhos e pede PDFs. A aprovação das versões e o download continuam aqui.");
+            font-size: 14px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+    }
+    ServicePanel { }
+    if AgentState.svc != SvcState.not-installed: ConnectionsPanel { avail: root.avail; }
+    if AgentState.svc != SvcState.not-installed && AgentState.svc != SvcState.installing: QueuePanel { avail: root.avail; }
+}
+
+// Definition list entry of the info drawer.
+component Legend inherits VerticalLayout {
+    in property <string> term;
+    in property <string> text;
+    spacing: 2px;
+    Text { text: root.term; font-size: 14px; font-weight: 600; color: Theme.text; }
+    Text { text: root.text; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+}
+
+component InfoSection inherits VerticalLayout {
+    in property <string> title;
+    spacing: 10px;
+    Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.text; }
+    @children
+}
+
+export component AgentOverlays inherits OverlayLayer {
+    if AgentState.info-open: Drawer {
+        title: @tr("Como funcionam os agentes");
+        context: @tr("Dados, permissões e o que fica só com você");
+        show-footer: false;
+        closed => { AgentState.info-open = false; }
+        VerticalLayout {
+            spacing: 22px;
+            InfoSection {
+                title: @tr("Como os dados circulam");
+                Text { text: @tr("Seus registros ficam neste computador. O que um agente pode ler é enviado ao cliente de IA, que pode processar o conteúdo num provedor remoto, fora deste computador."); font-size: 14px; color: Theme.text; wrap: word-wrap; }
+                Text { text: @tr("Nunca passam pelo MCP: dados de contato e identificação pessoal, notas privadas, o PDF completo e a pasta onde você salvou cada arquivo."); font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+            }
+            InfoSection {
+                title: @tr("O que cada permissão libera");
+                VerticalLayout {
+                    spacing: 12px;
+                    Legend { term: @tr("Ler candidaturas"); text: @tr("Cargo, empresa, link, descrição, etapas, datas e a referência da versão atual do currículo."); }
+                    Legend { term: @tr("Editar candidaturas"); text: @tr("Cadastrar vagas, registrar movimentações, retornos e envios que você informar. Cadastros com possível duplicata esperam sua confirmação aqui."); }
+                    Legend { term: @tr("Ler perfil"); text: @tr("Fatos profissionais confirmados: cargos, empresas, períodos, formação, projetos e competências."); }
+                    Legend { term: @tr("Preparar currículos"); text: @tr("Escolher itens do perfil e propor texto e ordem de um rascunho. A aprovação é sempre sua."); }
+                    Legend { term: @tr("Gerar PDF"); text: @tr("Pedir o PDF de uma versão aprovada e consultar o estado. Pedir a geração exige também Editar candidaturas."); }
+                }
+            }
+            InfoSection {
+                title: @tr("Sempre feito por você");
+                Text { text: @tr("Arquivar, excluir, alterar o perfil, aprovar versões e salvar PDFs são feitos aqui, por você. Pedidos dos agentes que precisam da sua decisão aparecem em Notificações."); font-size: 14px; color: Theme.text; wrap: word-wrap; }
+            }
+        }
+    }
+    if AgentState.connect-kind >= 0: Drawer {
+        title: AgentState.connect-title;
+        context: AgentState.connect-intro;
+        primary-text: @tr("Escolher as permissões");
+        primary-enabled: AgentState.connect-phase == 2;
+        closed => { AgentState.close-connect(); }
+        primary => { AgentState.finish-connect(); }
+        ConnectGuide {
+            is-desktop: AgentState.connect-desktop;
+            step1: AgentState.connect-step1;
+            command: AgentState.connect-command;
+            config-path: AgentState.connect-config-path;
+            step2: AgentState.connect-step2;
+            step3: @tr("Teste a conexão. Uma conexão nova começa sem permissões: depois do teste, escolha o que o agente pode acessar.");
+            test-phase: AgentState.connect-phase;
+            result: AgentState.connect-result;
+            error: AgentState.connect-error;
+            test => { AgentState.test-connection(); }
+            open-folder => { AgentState.open-config-folder(); }
+        }
+    }
+    if AgentState.confirm-disable: Dialog {
+        title: @tr("Desativar o serviço MCP?");
+        text: AgentState.disable-text;
+        primary-text: @tr("Desativar");
+        danger: true;
+        secondary => { AgentState.confirm-disable = false; }
+        primary => {
+            AgentState.confirm-disable = false;
+            AgentState.disable-service();
+        }
+    }
+    if AgentState.revoke-index >= 0: Dialog {
+        title: @tr("Revogar o acesso do {}?", AgentState.conns[AgentState.revoke-index].name);
+        text: AgentState.conns[AgentState.revoke-index].revoke-text;
+        primary-text: @tr("Revogar acesso");
+        danger: true;
+        secondary => { AgentState.revoke-index = -1; }
+        primary => {
+            AgentState.revoke(AgentState.revoke-index);
+            AgentState.revoke-index = -1;
+        }
+    }
+}

@@ -1,0 +1,309 @@
+// Screen: Candidaturas (list) — docs/planning/interface/06-lista-de-candidaturas.md
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import { L10n } from "../l10n.slint";
+import { AppStatus, WhenTone } from "../types.slint";
+import {
+    PageHeader, SearchField, PillTabs, FilterButtons, TabItem, LinkButton, TableBox, TableHeader,
+    HeaderCell, TableRow, TableEmpty, StatusCell, OverlayLayer, PrimaryButton, Dialog, Drawer, Field,
+    TextArea, CheckBox, ConfirmationStrip, Notice, NoticeTone
+} from "../components/lib.slint";
+
+// A possible duplicate found when creating an application (URL or title + company).
+export struct DupItem {
+    id: string,
+    title: string,     // "Desenvolvedora Web · Atlas Varejo"
+    meta: string,      // "Enviada · cadastrada em 3 nov · mesmo link"
+}
+
+// Choice shown when the new application looks like an existing one
+// (02-candidaturas-e-perfil.md: open the existing record, create anyway or cancel).
+// Used by the quick add of Início and by "Nova candidatura" of the list.
+export component DuplicateDialog inherits Dialog {
+    in property <[DupItem]> items;
+    callback open-existing(string);
+    title: @tr("Possível candidatura repetida");
+    text: @tr("Já existe um registro parecido, com o mesmo link ou com o mesmo cargo e empresa. Abra o registro existente ou crie outra candidatura.");
+    icon: Icons.alert-circle;
+    primary-text: @tr("Criar mesmo assim");
+    dialog-width: 520px;
+    VerticalLayout {
+        spacing: 8px;
+        for d in root.items: Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface2;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 6px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    Text { text: d.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                    Text { text: d.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+                }
+                LinkButton {
+                    text: @tr("Abrir existente");
+                    accessible-label: @tr("Abrir existente") + ": " + d.title;
+                    clicked => { root.open-existing(d.id); }
+                }
+            }
+        }
+    }
+}
+
+export struct AppRow {
+    id: string,
+    role: string,
+    company: string,
+    meta: string,          // "Híbrido, São Paulo"
+    status: AppStatus,
+    done: int,
+    total: int,
+    next: string,
+    when: string,          // "Vencida há 2 dias", "Hoje, 15:00", "Sex, 5 dez"
+    when-tone: WhenTone,
+    cv: string,            // "Versão 2 · enviada"
+    cv-note: string,
+    updated: string,       // "Hoje", "Ontem", "20 nov"
+}
+
+export global ApplicationsState {
+    in property <[AppRow]> rows;
+    // [Ativas, Salva, Em preparação, Enviada, Em processo, Oferta, Encerradas]
+    in property <[int]> tab-counts: [0, 0, 0, 0, 0, 0, 0];
+    // [Qualquer, Vencidas, Hoje, Próximos 7 dias, Envios a documentar] — active applications only
+    in property <[int]> focus-counts: [0, 0, 0, 0, 0];
+    in property <int> active-count;
+    in-out property <int> tab: 0;          // 0 Ativas, 1..5 status, 6 Encerradas
+    in-out property <int> focus: 0;        // NavParams.focus
+    in-out property <string> query;
+    in-out property <int> sort-col: 2;     // 0 vaga, 1 situação, 2 próxima ação, 4 atualizada
+    in-out property <bool> sort-desc: false;
+    // Filters/sort changed: Rust recomputes rows and counts.
+    callback filters-changed();
+
+    // "Nova candidatura" drawer (form state lives here, outside `if` blocks).
+    in-out property <bool> new-open;
+    in-out property <string> na-role;
+    in-out property <string> na-company;
+    in-out property <string> na-url;
+    in-out property <string> na-description;
+    in-out property <bool> na-sent;
+    in property <string> na-role-error;
+    in property <string> na-company-error;
+    in property <string> na-error;           // unexpected failure ("" = none)
+    callback open-new();                     // Rust clears the form, then opens the drawer
+    callback create(bool);                   // true = skip the duplicate check ("Criar mesmo assim")
+    // Possible duplicates
+    in-out property <bool> dup-open;
+    in property <[DupItem]> dup-items;
+    // Confirmation after creating ("" = hidden)
+    in-out property <string> done-text;
+    in property <string> done-id;
+}
+
+// Column geometry (canvas grid): minmax(260px,2.3fr) 170px minmax(230px,2fr) minmax(190px,1.5fr) 96px,
+// gap 20, padding 20. Computed from `avail`, never from the table's own width.
+export component ApplicationsScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <length> tw: max(1000px, avail);
+    property <length> fr: (tw - 40px - 80px - 170px - 96px) / 5.8;
+    property <length> c0: max(260px, 2.3 * fr);
+    property <length> c1: 170px;
+    property <length> c2: max(230px, 2 * fr);
+    property <length> c3: max(190px, 1.5 * fr);
+    property <length> c4: 96px;
+    property <bool> filtered: ApplicationsState.tab != 0 || ApplicationsState.focus != 0 || ApplicationsState.query != "";
+    property <bool> narrow-header: avail < 760px;
+
+    function sort-by(col: int) {
+        if ApplicationsState.sort-col == col {
+            ApplicationsState.sort-desc = !ApplicationsState.sort-desc;
+        } else {
+            ApplicationsState.sort-col = col;
+            ApplicationsState.sort-desc = false;
+        }
+        ApplicationsState.filters-changed();
+    }
+
+    spacing: Theme.gap-blocks;
+
+    if !root.narrow-header: PageHeader {
+        title: @tr("Candidaturas");
+        subtitle: @tr("{} ativas · ordenadas pela próxima ação", ApplicationsState.active-count);
+        SearchField {
+            width: root.avail >= 900px ? 340px : 260px;
+            label: @tr("Buscar por cargo ou empresa");
+            placeholder: @tr("Buscar por cargo ou empresa");
+            text <=> ApplicationsState.query;
+            edited => { ApplicationsState.filters-changed(); }
+        }
+        PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; clicked => { ApplicationsState.open-new(); } }
+    }
+    if root.narrow-header: VerticalLayout {
+        spacing: 16px;
+        PageHeader {
+            title: @tr("Candidaturas");
+            subtitle: @tr("{} ativas · ordenadas pela próxima ação", ApplicationsState.active-count);
+            PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; clicked => { ApplicationsState.open-new(); } }
+        }
+        SearchField {
+            label: @tr("Buscar por cargo ou empresa");
+            placeholder: @tr("Buscar por cargo ou empresa");
+            text <=> ApplicationsState.query;
+            edited => { ApplicationsState.filters-changed(); }
+        }
+    }
+
+    if ApplicationsState.done-text != "": ConfirmationStrip {
+        text: ApplicationsState.done-text;
+        link-text: @tr("Abrir candidatura");
+        link-clicked => { Nav.open-application(ApplicationsState.done-id, false); }
+        closed => { ApplicationsState.done-text = ""; }
+    }
+
+    VerticalLayout {
+        spacing: 14px;
+        PillTabs {
+            label: @tr("Filtrar por situação");
+            items: [
+                { text: @tr("Ativas"), count: ApplicationsState.tab-counts[0] },
+                { text: L10n.status(AppStatus.saved), count: ApplicationsState.tab-counts[1] },
+                { text: L10n.status(AppStatus.preparing), count: ApplicationsState.tab-counts[2] },
+                { text: L10n.status(AppStatus.sent), count: ApplicationsState.tab-counts[3] },
+                { text: L10n.status(AppStatus.in-process), count: ApplicationsState.tab-counts[4] },
+                { text: L10n.status(AppStatus.offer), count: ApplicationsState.tab-counts[5] },
+                { text: @tr("Encerradas"), count: ApplicationsState.tab-counts[6] },
+            ];
+            current-index <=> ApplicationsState.tab;
+            selected => { ApplicationsState.filters-changed(); }
+        }
+        FilterButtons {
+            label: @tr("Próxima ação");
+            items: [
+                { text: L10n.focus(0), count: ApplicationsState.focus-counts[0] },
+                { text: L10n.focus(1), count: ApplicationsState.focus-counts[1] },
+                { text: L10n.focus(2), count: ApplicationsState.focus-counts[2] },
+                { text: L10n.focus(3), count: ApplicationsState.focus-counts[3] },
+                { text: L10n.focus(4), count: ApplicationsState.focus-counts[4] },
+            ];
+            current-index <=> ApplicationsState.focus;
+            selected => { ApplicationsState.filters-changed(); }
+            if root.filtered: LinkButton {
+                text: @tr("Limpar filtros");
+                clicked => {
+                    ApplicationsState.tab = 0;
+                    ApplicationsState.focus = 0;
+                    ApplicationsState.query = "";
+                    ApplicationsState.filters-changed();
+                }
+            }
+        }
+
+        TableBox {
+            table-width: root.tw;
+            accessible-role: table;
+            accessible-label: @tr("Lista de candidaturas");
+            TableHeader {
+                HeaderCell { width: root.c0; text: @tr("VAGA"); sorted: ApplicationsState.sort-col == 0; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(0); } }
+                HeaderCell { width: root.c1; text: @tr("SITUAÇÃO"); sorted: ApplicationsState.sort-col == 1; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(1); } }
+                HeaderCell { width: root.c2; text: @tr("PRÓXIMA AÇÃO"); sorted: ApplicationsState.sort-col == 2; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(2); } }
+                HeaderCell { width: root.c3; text: @tr("CURRÍCULO"); sortable: false; enabled: false; disabled-opacity: 1; }
+                HeaderCell { width: root.c4; text: @tr("ATUALIZADA"); align-right: true; sorted: ApplicationsState.sort-col == 4; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(4); } }
+            }
+            for r in ApplicationsState.rows: TableRow {
+                label: r.role + ", " + r.company;
+                clicked => { Nav.open-application(r.id, false); }
+                VerticalLayout {
+                    width: root.c0;
+                    spacing: 4px;
+                    alignment: center;
+                    Text { text: r.role; font-size: 14.5px; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: r.company + " · " + r.meta; font-size: 13px; color: Theme.muted; overflow: elide; }
+                }
+                StatusCell { width: root.c1; status: r.status; done: r.done; total: r.total; }
+                VerticalLayout {
+                    width: root.c2;
+                    spacing: 4px;
+                    alignment: center;
+                    Text { text: r.next; font-size: 14px; color: Theme.text; overflow: elide; }
+                    Text {
+                        text: r.when;
+                        font-size: 12.5px;
+                        font-weight: r.when-tone == WhenTone.neutral ? 500 : 600;
+                        color: r.when-tone == WhenTone.overdue ? Theme.danger : r.when-tone == WhenTone.today ? Theme.link : Theme.muted;
+                    }
+                }
+                VerticalLayout {
+                    width: root.c3;
+                    spacing: 4px;
+                    alignment: center;
+                    Text { text: r.cv; font-size: 13.5px; font-weight: 500; color: Theme.text; overflow: elide; }
+                    if r.cv-note != "": Text { text: r.cv-note; font-size: 12.5px; color: Theme.muted; overflow: elide; }
+                }
+                Text { width: root.c4; text: r.updated; font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; }
+            }
+            if ApplicationsState.rows.length == 0: TableEmpty { text: @tr("Nenhuma candidatura corresponde a este filtro."); }
+        }
+    }
+}
+
+// "Nova candidatura" (open point of 04-inicio.md, implemented as a drawer): the quick-add
+// fields plus the optional link and job description.
+export component ApplicationsOverlays inherits OverlayLayer {
+    if ApplicationsState.new-open: Drawer {
+        title: @tr("Nova candidatura");
+        context: @tr("Cargo e empresa são obrigatórios. O resto pode ser completado depois.");
+        primary-text: @tr("Adicionar candidatura");
+        closed => { ApplicationsState.new-open = false; }
+        primary => { ApplicationsState.create(false); }
+        if ApplicationsState.na-error != "": Notice { tone: NoticeTone.danger; text: ApplicationsState.na-error; }
+        Field {
+            label: @tr("Cargo");
+            required: true;
+            autofocus: true;
+            placeholder: @tr("Ex.: Desenvolvedor Back-end Pleno");
+            text <=> ApplicationsState.na-role;
+            error: ApplicationsState.na-role-error;
+        }
+        Field {
+            label: @tr("Empresa");
+            required: true;
+            placeholder: @tr("Ex.: Quintal Tech");
+            text <=> ApplicationsState.na-company;
+            error: ApplicationsState.na-company-error;
+        }
+        Field {
+            label: @tr("Link da vaga");
+            placeholder: "https://";
+            input-type: InputType.text;
+            text <=> ApplicationsState.na-url;
+            hint: @tr("Opcional. Ajuda a encontrar registros repetidos.");
+        }
+        TextArea {
+            label: @tr("Descrição da vaga");
+            placeholder: @tr("Cole aqui o texto do anúncio");
+            min-lines: 6;
+            text <=> ApplicationsState.na-description;
+            hint: @tr("Opcional. Fica guardada como versão 1 e permite comparar o currículo com a vaga.");
+        }
+        CheckBox { text: @tr("Já enviei o currículo"); description: @tr("Registra um envio informado por você. Data e canal podem ser completados depois."); checked <=> ApplicationsState.na-sent; }
+    }
+    if ApplicationsState.dup-open: DuplicateDialog {
+        items: ApplicationsState.dup-items;
+        secondary => { ApplicationsState.dup-open = false; }
+        primary => { ApplicationsState.create(true); }
+        open-existing(id) => {
+            ApplicationsState.dup-open = false;
+            ApplicationsState.new-open = false;
+            Nav.open-application(id, false);
+        }
+    }
+}

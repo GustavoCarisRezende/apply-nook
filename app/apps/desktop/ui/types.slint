@@ -1,0 +1,22 @@
+// Shared data types used by several screens and components.
+
+// Application status (spec: Salva → Em preparação → Enviada → Em processo → Oferta → Encerrada).
+export enum AppStatus { saved, preparing, sent, in-process, offer, closed }
+
+// Tone of a deadline text: neutral, overdue (--danger), today (--link).
+export enum WhenTone { neutral, overdue, today }
+
+// Pie slice. Angles in degrees, clockwise from 12 o'clock. Built in Rust (charts.rs).
+export struct PieSlice {
+    label: string,
+    count: int,
+    pct: string,
+    start: float,
+    sweep: float,
+}
+
+// One line series of a LineChart (values per x position).
+export struct LineSeries {
+    label: string,
+    values: [int],
+}

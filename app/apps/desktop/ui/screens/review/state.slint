@@ -1,0 +1,91 @@
+// State of the Revisão de currículo screen (filled by src/screens/review.rs).
+
+// One item of the draft (experience, project, education, language).
+export struct ReviewItem {
+    kind: int,            // 0 Experiências, 1 Projetos, 3 Formação, 4 Idiomas
+    id: string,
+    title: string,
+    meta: string,
+    lines: [string],      // bullets or paragraph lines
+    change: int,          // 0 none, 1 "Novo nesta versão", 2 "Texto ajustado"
+    can-edit: bool,
+    source: string,       // "Perfil › Experiências › Vela Pagamentos"
+}
+
+// A skill tag of the draft; removed ones come from the previous version.
+export struct ReviewChip {
+    name: string,
+    change: int,          // 0 none, 1 new, 2 removed
+}
+
+export struct ReviewSection {
+    title: string,
+    skills: bool,
+    items: [ReviewItem],
+    chips: [ReviewChip],
+}
+
+export struct ReviewGap {
+    kind: string,
+    quote: string,
+    text: string,
+    link: int,            // 0 none, 1 "Ver nas notificações", 2 "Atualizar o perfil"
+}
+
+export global ReviewState {
+    in property <bool> ready;
+    in property <string> load-error;
+
+    // header
+    in property <string> application-id;
+    in property <string> revision-id;
+    in property <string> role;
+    in property <string> company;
+    in property <int> number;
+    in property <int> state;              // 0 pending, 1 approval withdrawn, 2 approved
+    in property <bool> is-latest: true;
+    in property <string> origin-text;
+    in property <string> notice-title;
+    in property <string> notice-text;
+    in property <string> action-error;
+
+    // changes vs previous version
+    in property <bool> has-previous;
+    in property <string> changes-title;
+    in property <[string]> changes;
+    in property <string> changes-note;
+    in-out property <bool> show-marks: true;
+
+    // draft
+    in property <string> draft-meta;      // "9 itens do perfil · Português (Brasil)"
+    in property <string> contact-name;
+    in property <string> contact-headline;
+    in property <string> contact-line;
+    in property <[ReviewSection]> sections;
+    in-out property <string> editing-id;
+    in-out property <int> editing-kind: -1;
+    in-out property <string> edit-text;
+
+    // approval panel
+    in property <string> fact-content;
+    in property <string> fact-lang;
+    in property <string> fact-layout;
+    in property <string> fact-desc;
+    in property <string> approved-text;   // "Aprovada por você hoje, às 11:42"
+    in property <string> reference;
+
+    // gaps
+    in property <[ReviewGap]> gaps;
+    in property <string> gaps-note;
+
+    // confirmation
+    in-out property <bool> confirm-open;
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+
+    callback toggle-edit(int, string);
+    callback save-edit();
+    callback approve();
+    callback go-builder();
+    callback generate();
+}

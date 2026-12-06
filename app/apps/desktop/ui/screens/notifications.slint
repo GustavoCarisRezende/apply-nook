@@ -1,0 +1,266 @@
+// Screen: Notificações — docs/planning/interface/05-notificacoes.md
+// Requests and proposals of AI agents and results of agent-requested PDF generations.
+// Tabs Pendentes/Resolvidas, type filter and one card per notification
+// (02-padroes-de-design.md "Cartão de notificação"). Every text of a card is built in Rust
+// (src/screens/notifications.rs); actions are generic (`NotifAction.code`) and handled there.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import {
+    PageHeader, PillTabs, FilterButtons, PrimaryButton, SecondaryButton, LinkButton, Icon,
+    DashedBorder, Notice, OverlayLayer
+} from "../components/lib.slint";
+
+// One action button of a pending card. style: 0 primary, 1 secondary, 2 link.
+export struct NotifAction {
+    code: string,
+    label: string,
+    aria: string,
+    style: int,
+}
+
+export struct NotifCard {
+    id: string,
+    kind-label: string,   // "CADASTRO DE VAGA" (already upper case)
+    agent: string,        // "Claude Desktop"
+    initials: string,     // "CD" / "CC" / "CX"
+    when: string,         // "Hoje, 14:20"
+    title: string,
+    text: string,
+    pending: bool,
+    // Intake with a similar record: "Pedido do agente" and "Registro parecido" boxes.
+    has-cmp: bool,
+    req: [string],
+    similar: [string],
+    proposal: string,     // "O Claude Desktop propõe usar o registro existente."
+    note: string,         // "Os registros mudaram…" after DataChanged
+    actions: [NotifAction],
+    // Resolved
+    outcome: string,
+    open-label: string,
+}
+
+export global NotificationsState {
+    in property <[NotifCard]> cards;
+    in property <int> pending-count;
+    in property <int> resolved-count;
+    // [Todos, Cadastros, Perfil, Currículos, PDFs] inside the current tab
+    in property <[int]> type-counts: [0, 0, 0, 0, 0];
+    in property <string> empty-text;
+    in property <string> error-text;      // friendly error of the last action
+    in-out property <int> tab: 0;         // 0 Pendentes, 1 Resolvidas
+    in-out property <int> type-filter: 0; // 0 Todos, 1 Cadastros, 2 Perfil, 3 Currículos, 4 PDFs
+    callback filters-changed();
+    callback act(string /* notification id */, string /* action code */);
+    callback open-link(string /* notification id */);
+    callback dismiss-error();
+}
+
+// 40px agent box: initials in bold over --hover with a --border-strong outline.
+component AgentBox inherits Rectangle {
+    in property <string> initials;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: Theme.hover;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    accessible-role: none;
+    Text { text: root.initials; font-size: 14px; font-weight: 700; color: Theme.text; }
+}
+
+// "Pedido do agente" / "Registro parecido".
+component CompareBox inherits Rectangle {
+    in property <string> label;
+    in property <[string]> lines;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface2;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 4px;
+        Text { text: root.label; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+        for l in root.lines: Text { text: l; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+    }
+}
+
+component NotifCardView inherits Rectangle {
+    in property <NotifCard> card;
+    in property <bool> stack-cmp;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: card.pending ? Theme.surface : Theme.surface2;
+    accessible-role: groupbox;
+    accessible-label: card.kind-label + ": " + card.title;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: start;
+            AgentBox { initials: root.card.initials; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: root.card.kind-label; font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; color: Theme.link; vertical-alignment: center; }
+                if root.card.agent != "": Text { text: "·"; font-size: 12.5px; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
+                if root.card.agent != "": Text { text: root.card.agent; font-size: 12.5px; color: Theme.muted; vertical-alignment: center; }
+                Text { text: "·"; font-size: 12.5px; color: Theme.muted; vertical-alignment: center; accessible-role: none; }
+                Text { text: root.card.when; font-size: 12.5px; color: Theme.muted; vertical-alignment: center; }
+            }
+            Text { text: root.card.title; font-size: 15.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            if root.card.text != "": Text { text: root.card.text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+
+            if root.card.has-cmp && !root.stack-cmp: HorizontalLayout {
+                spacing: 12px;
+                CompareBox { horizontal-stretch: 1; label: @tr("PEDIDO DO AGENTE"); lines: root.card.req; }
+                CompareBox { horizontal-stretch: 1; label: @tr("REGISTRO PARECIDO"); lines: root.card.similar; }
+            }
+            if root.card.has-cmp && root.stack-cmp: VerticalLayout {
+                spacing: 12px;
+                CompareBox { label: @tr("PEDIDO DO AGENTE"); lines: root.card.req; }
+                CompareBox { label: @tr("REGISTRO PARECIDO"); lines: root.card.similar; }
+            }
+            if root.card.proposal != "": HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 2px;
+                    Icon { source: Icons.plug; width: 16px; height: 16px; tint: Theme.link; }
+                }
+                Text { text: root.card.proposal; font-size: 13.5px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            if root.card.note != "": HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: 2px;
+                    Icon { source: Icons.info; width: 16px; height: 16px; tint: Theme.link; }
+                }
+                Text { text: root.card.note; font-size: 13.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+
+            if root.card.pending: FlexboxLayout {
+                spacing: 8px;
+                padding-top: 4px;
+                cross-axis-alignment: center;
+                for a in root.card.actions: HorizontalLayout {
+                    if a.style == 0: PrimaryButton {
+                        text: a.label;
+                        accessible-label: a.aria;
+                        clicked => { NotificationsState.act(root.card.id, a.code); }
+                    }
+                    if a.style == 1: SecondaryButton {
+                        text: a.label;
+                        accessible-label: a.aria;
+                        clicked => { NotificationsState.act(root.card.id, a.code); }
+                    }
+                    if a.style == 2: LinkButton {
+                        text: a.label;
+                        accessible-label: a.aria;
+                        clicked => { NotificationsState.act(root.card.id, a.code); }
+                    }
+                }
+            }
+
+            if !root.card.pending && root.card.outcome != "": HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Icon { source: Icons.check; width: 16px; height: 16px; tint: Theme.link; y: (parent.height - self.height) / 2; }
+                    Text { text: root.card.outcome; font-size: 13.5px; font-weight: 600; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
+                }
+                if root.card.open-label != "": LinkButton {
+                    text: root.card.open-label;
+                    pad: 0px;
+                    clicked => { NotificationsState.open-link(root.card.id); }
+                }
+            }
+        }
+    }
+}
+
+export component NotificationsScreen inherits VerticalLayout {
+    in property <length> avail;
+    spacing: 20px;
+
+    PageHeader {
+        title: @tr("Notificações");
+        subtitle: @tr("Pedidos e propostas dos agentes de IA. Nada muda nos seus dados até você decidir aqui.");
+    }
+
+    VerticalLayout {
+        spacing: 12px;
+        PillTabs {
+            label: @tr("Situação das notificações");
+            items: [
+                { text: @tr("Pendentes"), count: NotificationsState.pending-count },
+                { text: @tr("Resolvidas"), count: NotificationsState.resolved-count },
+            ];
+            current-index <=> NotificationsState.tab;
+            selected => {
+                NotificationsState.type-filter = 0;
+                NotificationsState.filters-changed();
+            }
+        }
+        FilterButtons {
+            label: @tr("Tipo");
+            items: [
+                { text: @tr("Todos"), count: NotificationsState.type-counts[0] },
+                { text: @tr("Cadastros"), count: NotificationsState.type-counts[1] },
+                { text: @tr("Perfil"), count: NotificationsState.type-counts[2] },
+                { text: @tr("Currículos"), count: NotificationsState.type-counts[3] },
+                { text: @tr("PDFs"), count: NotificationsState.type-counts[4] },
+            ];
+            current-index <=> NotificationsState.type-filter;
+            selected => { NotificationsState.filters-changed(); }
+        }
+    }
+
+    if NotificationsState.error-text != "": Notice {
+        tone: danger;
+        title: NotificationsState.error-text;
+        LinkButton { text: @tr("Fechar"); clicked => { NotificationsState.dismiss-error(); } }
+    }
+
+    VerticalLayout {
+        spacing: 12px;
+        accessible-role: list;
+        accessible-label: NotificationsState.tab == 0 ? @tr("Notificações pendentes") : @tr("Notificações resolvidas");
+        for c in NotificationsState.cards: NotifCardView {
+            card: c;
+            stack-cmp: root.avail < 720px;
+        }
+        if NotificationsState.cards.length == 0: Rectangle {
+            border-radius: Theme.radius;
+            DashedBorder { dash-color: Theme.border-strong; inset: 10px; }
+            VerticalLayout {
+                padding-top: 48px;
+                padding-bottom: 48px;
+                padding-left: 20px;
+                padding-right: 20px;
+                Text {
+                    text: NotificationsState.empty-text;
+                    font-size: 14px;
+                    color: Theme.muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+// No dialogs on this screen: every decision is a single click on the card.
+export component NotificationsOverlays inherits OverlayLayer { }

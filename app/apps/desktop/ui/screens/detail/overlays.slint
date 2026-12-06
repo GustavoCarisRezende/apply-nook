@@ -1,0 +1,305 @@
+// Detalhe da candidatura — dialogs and drawers (rendered at window level by app.slint).
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { L10n } from "../../l10n.slint";
+import { AppStatus } from "../../types.slint";
+import {
+    Icon, ButtonBase, OverlayLayer, Dialog, Drawer, Field, TextArea, DateField, Select, CheckBox,
+    RadioGroup, IconButton, AddButton, StepCircle, StepState, MutedText, Notice, FieldMessage
+} from "../../components/lib.slint";
+import { DetailState, DetailDraftStep } from "state.slint";
+
+// Accordion item of "Gerenciar etapas". Only the expanded one shows its fields; their text
+// lives in DetailState.ed-* (Rust copies it back to the draft when another item opens).
+component DraftItem inherits Rectangle {
+    in property <DetailDraftStep> d;
+    in property <int> index;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: d.done ? Theme.border : Theme.border-strong;
+    background: Theme.surface2;
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 6px;
+            ButtonBase {
+                horizontal-stretch: 1;
+                min-height: 48px;
+                border-radius: 8px;
+                background: self.hovered ? Theme.hover : transparent;
+                accessible-label: root.d.title + ", " + root.d.summary;
+                accessible-expandable: true;
+                accessible-expanded: root.d.expanded;
+                clicked => { DetailState.draft-toggle(root.index); }
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 12px;
+                    VerticalLayout { alignment: center; StepCircle { number: root.d.number; state: root.d.done ? StepState.done : StepState.pending; } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: root.d.title; font-size: 14.5px; font-weight: 600; color: Theme.text; overflow: elide; }
+                        Text { text: root.d.summary; font-size: 12.5px; color: Theme.muted; overflow: elide; }
+                    }
+                    Icon {
+                        source: root.d.expanded ? Icons.chevron-up : Icons.chevron-down;
+                        width: 18px;
+                        height: 18px;
+                        tint: Theme.muted;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.arrow-up; label: @tr("Mover para cima:") + " " + root.d.label; enabled: root.d.up-enabled; clicked => { DetailState.draft-move(root.index, -1); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.arrow-down; label: @tr("Mover para baixo:") + " " + root.d.label; enabled: root.d.down-enabled; clicked => { DetailState.draft-move(root.index, 1); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.trash; danger: true; label: @tr("Remover:") + " " + root.d.label; enabled: root.d.remove-enabled; clicked => { DetailState.draft-remove(root.index); } }
+            }
+        }
+        if root.d.expanded: VerticalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            padding-bottom: 6px;
+            spacing: 12px;
+            Field { label: @tr("Título"); placeholder: @tr("Ex.: Entrevista com a liderança"); text <=> DetailState.ed-title; autofocus: true; }
+            TextArea { label: @tr("Descrição"); min-lines: 2; placeholder: @tr("Formato, participantes, o que preparar"); text <=> DetailState.ed-desc; }
+            TextArea { label: @tr("Comentário"); min-lines: 3; placeholder: @tr("Suas anotações sobre esta etapa"); hint: @tr("Só você vê os comentários."); text <=> DetailState.ed-comment; }
+            if root.d.done: DateField { label: @tr("Concluída em"); text <=> DetailState.ed-done-date; }
+            if !root.d.done: HorizontalLayout {
+                spacing: 12px;
+                DateField { horizontal-stretch: 3; label: @tr("Data prevista"); text <=> DetailState.ed-date; }
+                Field { horizontal-stretch: 2; label: @tr("Horário"); placeholder: @tr("15:00"); text <=> DetailState.ed-time; error: DetailState.ed-time-error; }
+            }
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: Theme.surface;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    CheckBox {
+                        text: @tr("Etapa concluída");
+                        description: root.d.done-hint;
+                        checked: root.d.done;
+                        enabled: root.d.done-enabled;
+                        toggled => { DetailState.draft-done(root.index); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component DetailOverlays inherits OverlayLayer {
+    // Drawer edge on the divider between the 5/8 and 3/8 columns (two columns from 900px).
+    property <length> edge: root.avail >= 900px ? root.content-x + (root.avail - 20px) * 5 / 8 + 10px : 0px;
+    property <string> context: DetailState.title + " · " + DetailState.company;
+
+    if DetailState.steps-open: Drawer {
+        left-edge: root.edge;
+        title: @tr("Gerenciar etapas");
+        context: root.context;
+        summary: DetailState.draft-summary;
+        primary-text: @tr("Salvar alterações");
+        closed => { DetailState.steps-open = false; }
+        primary => { DetailState.save-steps(); }
+        MutedText { text: @tr("Clique em uma etapa para ver e editar seus dados. Use as setas para mudar a ordem. Etapas concluídas ficam na posição em que foram feitas e não podem ser removidas."); }
+        if DetailState.draft-error != "": Text { text: DetailState.draft-error; font-size: 13px; font-weight: 600; color: Theme.danger; wrap: word-wrap; }
+        for d[i] in DetailState.draft: DraftItem { d: d; index: i; }
+        AddButton { text: @tr("Adicionar etapa"); clicked => { DetailState.draft-add(); } }
+    }
+
+    if DetailState.desc-view-open: Drawer {
+        left-edge: root.edge;
+        title: @tr("Descrição da vaga");
+        context: DetailState.desc-meta;
+        show-footer: false;
+        closed => { DetailState.desc-view-open = false; }
+        Text { text: DetailState.desc-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+    }
+
+    if DetailState.desc-edit-open: Drawer {
+        left-edge: root.edge;
+        title: DetailState.has-description ? @tr("Editar descrição") : @tr("Colar a descrição");
+        context: root.context;
+        primary-text: @tr("Salvar descrição");
+        closed => { DetailState.desc-edit-open = false; }
+        primary => { DetailState.save-description(); }
+        if DetailState.desc-has-approvals: Notice {
+            title: @tr("As aprovações que usam a descrição atual serão retiradas");
+            text: @tr("Salvar cria uma nova versão do anúncio e guarda a anterior. As versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo.");
+        }
+        if !DetailState.desc-has-approvals: MutedText { text: @tr("Salvar cria uma nova versão do anúncio. A versão anterior fica guardada."); }
+        TextArea {
+            label: @tr("Texto do anúncio");
+            required: true;
+            min-lines: 14;
+            autofocus: true;
+            placeholder: @tr("Cole aqui o texto completo da vaga");
+            text <=> DetailState.desc-edit-text;
+            error: DetailState.desc-edit-error;
+        }
+    }
+
+    if DetailState.det-open: Drawer {
+        left-edge: root.edge;
+        title: @tr("Editar detalhes da vaga");
+        context: root.context;
+        primary-text: @tr("Salvar alterações");
+        closed => { DetailState.det-open = false; }
+        primary => { DetailState.save-details(); }
+        Field { label: @tr("Cargo"); required: true; autofocus: true; text <=> DetailState.det-title; error: DetailState.det-title-error; }
+        Field { label: @tr("Empresa"); required: true; text <=> DetailState.det-company; error: DetailState.det-company-error; }
+        Field { label: @tr("Link do anúncio"); placeholder: @tr("https://"); input-type: InputType.text; text <=> DetailState.det-url; }
+        Field { label: @tr("Fonte"); placeholder: @tr("Ex.: LinkedIn"); text <=> DetailState.det-source; }
+        Select {
+            label: @tr("Modalidade");
+            options: [@tr("Não informado"), @tr("Remoto"), @tr("Híbrido"), @tr("Presencial")];
+            current-index <=> DetailState.det-mode-index;
+        }
+        Field { label: @tr("Local"); placeholder: @tr("Ex.: São Paulo"); text <=> DetailState.det-location; }
+        Field { label: @tr("Vínculo"); placeholder: @tr("Ex.: CLT, PJ"); text <=> DetailState.det-contract; }
+        Field { label: @tr("Faixa salarial"); placeholder: @tr("Ex.: R$ 12.000 a R$ 15.000"); text <=> DetailState.det-salary; }
+    }
+
+    if DetailState.status-open: Dialog {
+        title: @tr("Mudar situação");
+        context: root.context;
+        icon: Icons.swap;
+        text: @tr("A mudança fica no histórico da candidatura.");
+        primary-text: @tr("Salvar situação");
+        secondary => { DetailState.status-open = false; }
+        primary => { DetailState.save-status(); }
+        RadioGroup {
+            label: @tr("Situação");
+            options: [
+                { text: L10n.status(AppStatus.saved), description: "", enabled: true },
+                { text: L10n.status(AppStatus.preparing), description: "", enabled: true },
+                { text: L10n.status(AppStatus.sent), description: "", enabled: true },
+                { text: L10n.status(AppStatus.in-process), description: "", enabled: true },
+                { text: L10n.status(AppStatus.offer), description: "", enabled: true },
+                { text: L10n.status(AppStatus.closed), description: "", enabled: true },
+            ];
+            current-index <=> DetailState.status-index;
+        }
+        if DetailState.status-index == 5: Select {
+            label: @tr("Motivo do encerramento");
+            required: true;
+            options: [@tr("Recusa da empresa"), @tr("Desistência"), @tr("Vaga cancelada"), @tr("Oferta aceita"), @tr("Oferta recusada"), @tr("Outro motivo")];
+            current-index <=> DetailState.close-reason-index;
+            error: DetailState.close-reason-error;
+        }
+        TextArea { label: @tr("Observação (opcional)"); min-lines: 2; text <=> DetailState.status-note; }
+    }
+
+    if DetailState.next-open: Dialog {
+        title: DetailState.next-adding ? @tr("Adicionar próxima ação") : @tr("Reagendar");
+        context: root.context;
+        icon: Icons.calendar;
+        primary-text: @tr("Salvar");
+        secondary => { DetailState.next-open = false; }
+        primary => { DetailState.save-next(); }
+        Field { label: @tr("O que fazer"); required: true; autofocus: true; placeholder: @tr("Ex.: Enviar follow-up para a recrutadora"); text <=> DetailState.next-desc; error: DetailState.next-desc-error; }
+        HorizontalLayout {
+            spacing: 12px;
+            DateField { horizontal-stretch: 3; label: @tr("Data"); text <=> DetailState.next-date; }
+            Field { horizontal-stretch: 2; label: @tr("Horário"); placeholder: @tr("15:00"); text <=> DetailState.next-time; error: DetailState.next-time-error; }
+        }
+    }
+
+    if DetailState.comment-open: Dialog {
+        title: @tr("Etapa concluída");
+        context: DetailState.comment-step-name;
+        icon: Icons.check;
+        text: @tr("Quer deixar um comentário sobre como foi? Ele fica só para você e aparece junto da etapa.");
+        primary-text: @tr("Salvar comentário");
+        secondary-text: @tr("Agora não");
+        secondary => { DetailState.comment-open = false; }
+        primary => { DetailState.save-comment(); }
+        TextArea {
+            label: @tr("Comentário (opcional)");
+            min-lines: 4;
+            autofocus: true;
+            placeholder: @tr("Ex.: Perguntaram sobre testes de acessibilidade. Retorno prometido em uma semana.");
+            text <=> DetailState.comment-text;
+        }
+    }
+
+    if DetailState.fb-open: Dialog {
+        title: @tr("Registrar retorno");
+        context: root.context;
+        icon: Icons.mail;
+        text: @tr("Registre um contato da empresa: um e-mail, uma ligação ou uma mensagem.");
+        primary-text: @tr("Registrar retorno");
+        secondary => { DetailState.fb-open = false; }
+        primary => { DetailState.save-feedback(); }
+        HorizontalLayout {
+            spacing: 12px;
+            DateField { horizontal-stretch: 1; label: @tr("Data"); required: true; text <=> DetailState.fb-date; }
+            Field { horizontal-stretch: 1; label: @tr("Canal"); placeholder: @tr("Ex.: E-mail"); text <=> DetailState.fb-channel; }
+        }
+        TextArea { label: @tr("O que foi dito"); required: true; autofocus: true; min-lines: 3; text <=> DetailState.fb-content; error: DetailState.fb-error; }
+    }
+
+    if DetailState.sub-open: Dialog {
+        title: DetailState.sub-mode == 0 ? @tr("Registrar envio") : DetailState.sub-mode == 1 ? @tr("Documentar o envio") : @tr("Completar a referência");
+        context: root.context;
+        icon: Icons.file-check;
+        text: DetailState.sub-mode == 2 ? @tr("Informe qual documento foi enviado.") : @tr("Data, canal e nota podem ficar em branco se você não lembrar.");
+        primary-text: DetailState.sub-mode == 2 ? @tr("Salvar referência") : @tr("Salvar envio");
+        secondary => { DetailState.sub-open = false; }
+        primary => { DetailState.save-submission(); }
+        if DetailState.sub-mode != 2: HorizontalLayout {
+            spacing: 12px;
+            DateField { horizontal-stretch: 1; label: @tr("Data do envio"); text <=> DetailState.sub-date; }
+            Field { horizontal-stretch: 1; label: @tr("Canal"); placeholder: @tr("Ex.: portal da empresa"); text <=> DetailState.sub-channel; }
+        }
+        if DetailState.sub-mode != 2: TextArea { label: @tr("Nota (opcional)"); min-lines: 2; text <=> DetailState.sub-note; }
+        Select {
+            label: @tr("Qual documento foi enviado?");
+            placeholder: @tr("Escolha");
+            options: DetailState.sub-doc-options;
+            current-index <=> DetailState.sub-doc-index;
+            error: DetailState.sub-error;
+        }
+        if DetailState.sub-doc-index == DetailState.sub-doc-options.length - 1: Field {
+            label: @tr("Nome do arquivo enviado");
+            required: true;
+            placeholder: @tr("Ex.: curriculo-ana-ribeiro.pdf");
+            text <=> DetailState.sub-ext-name;
+            error: DetailState.sub-ext-error;
+        }
+    }
+
+    if DetailState.delete-open: Dialog {
+        title: @tr("Excluir candidatura?");
+        context: root.context;
+        icon: Icons.trash;
+        danger-icon: true;
+        text: @tr("Esta ação não pode ser desfeita.");
+        primary-text: @tr("Excluir definitivamente");
+        danger: true;
+        secondary => { DetailState.delete-open = false; }
+        primary => { DetailState.delete-app(); }
+        VerticalLayout {
+            spacing: 8px;
+            Text { text: @tr("Serão removidos a descrição da vaga, as etapas, o histórico, as próximas ações, as notas, as versões do currículo com suas revisões e análises e os registros de envio."); font-size: 14px; color: Theme.text; wrap: word-wrap; }
+            Text { text: @tr("Gerações de PDF em andamento serão canceladas."); font-size: 14px; color: Theme.text; wrap: word-wrap; }
+            Text { text: @tr("Os PDFs que você já salvou continuam no seu computador."); font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        }
+    }
+}

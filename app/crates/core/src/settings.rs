@@ -1,0 +1,104 @@
+//! Installation preferences (key/value).
+
+use crate::db::{Ctx, Store};
+use crate::error::Result;
+use crate::model::Lang;
+use crate::str_enum;
+use crate::util::{query_opt, ts};
+use chrono::{DateTime, Utc};
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+str_enum! {
+    /// Interface theme (dark is the default).
+    pub enum Theme {
+        Dark => "dark",
+        Light => "light",
+    }
+}
+
+const KEY_UI_LANG: &str = "ui_language";
+const KEY_THEME: &str = "theme";
+const KEY_FIRST_RUN: &str = "first_run_completed";
+const KEY_LAST_BACKUP: &str = "last_backup";
+
+/// Information about the last backup made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastBackup {
+    pub at: DateTime<Utc>,
+    pub path: PathBuf,
+    pub size_bytes: u64,
+}
+
+/// All preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Interface language (pt-BR by default); independent of job/resume languages.
+    pub ui_language: Lang,
+    pub theme: Theme,
+    pub first_run_completed: bool,
+    pub last_backup: Option<LastBackup>,
+}
+
+pub(crate) fn get_raw(ctx: &Ctx<'_>, key: &str) -> Result<Option<String>> {
+    query_opt(ctx, "SELECT value FROM settings WHERE key = ?1", [key], |r| Ok(r.get(0)?))
+}
+
+pub(crate) fn set_raw(ctx: &Ctx<'_>, key: &str, value: &str) -> Result<()> {
+    ctx.execute(
+        "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        params![key, value, ts(ctx.now())],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn load(ctx: &Ctx<'_>) -> Result<Settings> {
+    Ok(Settings {
+        ui_language: get_raw(ctx, KEY_UI_LANG)?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(Lang::PtBr),
+        theme: get_raw(ctx, KEY_THEME)?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(Theme::Dark),
+        first_run_completed: get_raw(ctx, KEY_FIRST_RUN)?.as_deref() == Some("true"),
+        last_backup: get_raw(ctx, KEY_LAST_BACKUP)?.and_then(|v| serde_json::from_str(&v).ok()),
+    })
+}
+
+pub(crate) fn record_backup(ctx: &Ctx<'_>, info: &LastBackup) -> Result<()> {
+    set_raw(ctx, KEY_LAST_BACKUP, &serde_json::to_string(info)?)
+}
+
+impl Store {
+    /// All preferences (with defaults).
+    pub fn settings(&self) -> Result<Settings> {
+        self.read(load)
+    }
+
+    /// Sets the interface language.
+    pub fn set_ui_language(&self, lang: Lang) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, KEY_UI_LANG, lang.as_str()))
+    }
+
+    /// Sets the theme.
+    pub fn set_theme(&self, theme: Theme) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, KEY_THEME, theme.as_str()))
+    }
+
+    /// Marks the first-use flow as completed (or not).
+    pub fn set_first_run_completed(&self, done: bool) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, KEY_FIRST_RUN, if done { "true" } else { "false" }))
+    }
+
+    /// Reads an arbitrary preference (UI-specific keys such as the accent color).
+    pub fn get_setting(&self, key: &str) -> Result<Option<String>> {
+        self.read(|ctx| get_raw(ctx, key))
+    }
+
+    /// Writes an arbitrary preference.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, key, value))
+    }
+}
