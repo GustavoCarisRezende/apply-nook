@@ -1,7 +1,7 @@
 //! Pure text helpers of the Perfil profissional screen: periods, durations, evidence
 //! summaries, labels of the profile enums and parsing of the drawer inputs.
 
-use apply_nook_core::profile::{EducationStatus, ExperienceDuration, LanguageLevel, LinkType};
+use apply_nook_core::profile::{EducationLevel, EducationStatus, ExperienceDuration, LanguageLevel, LinkType};
 use apply_nook_core::YearMonth;
 
 use crate::i18n::{self, Lang};
@@ -192,6 +192,19 @@ pub fn education_status(s: EducationStatus, lang: Lang) -> &'static str {
         EducationStatus::Incomplete => lang.pick("Incompleto", "Incomplete"),
     }
 }
+
+/// Types of education, in the order of the Select ("Outro" last).
+pub const EDUCATION_LEVELS: [EducationLevel; 9] = [
+    EducationLevel::Elementary,
+    EducationLevel::HighSchool,
+    EducationLevel::Technical,
+    EducationLevel::Undergraduate,
+    EducationLevel::Postgraduate,
+    EducationLevel::Masters,
+    EducationLevel::Doctorate,
+    EducationLevel::ShortCourse,
+    EducationLevel::Other,
+];
 
 pub const LINK_TYPES: [LinkType; 6] = [
     LinkType::ProfessionalProfile,

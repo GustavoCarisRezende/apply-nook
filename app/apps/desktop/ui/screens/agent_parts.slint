@@ -1,22 +1,40 @@
 // Pieces shared by Agente e MCP (agent.slint) and Primeiro uso (first_run.slint):
-// client initials box, copyable command box, numbered connection steps and the
+// client logo, copyable command box, numbered connection steps and the
 // "Testar a conexão" block.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Icon, LinkButton, SecondaryButton, StepCircle, StepState } from "../components/lib.slint";
 
-// Client icon box with the initials (the brand icons wait for trademark approval).
+// Client logo, chosen by the client code ("CD", "CC", "CX"); other clients show the code.
+// Official files, never recoloured (14-agente-e-mcp.md "Ícones dos clientes"). Claude Code has
+// its own file, so its logo can change without touching the code.
 export component ClientLogo inherits Rectangle {
     in property <string> initials;
     in property <length> size: 40px;
+    property <bool> openai: initials == "CX";
+    property <bool> claude: initials == "CD" || initials == "CC";
     width: size;
     height: size;
     border-radius: size >= 40px ? 10px : 6px;
-    background: Theme.hover;
-    border-width: 1px;
+    background: openai ? #FFFFFF : claude ? transparent : Theme.hover;
+    border-width: claude ? 0px : 1px;
     border-color: Theme.border-strong;
     accessible-role: none;
-    Text { text: root.initials; font-size: root.size >= 40px ? 14px : 9.5px; font-weight: 700; color: Theme.text; }
+    if root.claude: Image {
+        source: root.initials == "CC" ? @image-url("../brands/claude-code.svg") : @image-url("../brands/claude.svg");
+        width: root.size;
+        height: root.size;
+        image-fit: contain;
+        accessible-role: none;
+    }
+    if root.openai: Image {
+        source: @image-url("../brands/openai.svg");
+        width: root.size * 0.6;
+        height: root.size * 0.6;
+        image-fit: contain;
+        accessible-role: none;
+    }
+    if !root.claude && !root.openai: Text { text: root.initials; font-size: root.size >= 40px ? 14px : 9.5px; font-weight: 700; color: Theme.text; }
 }
 
 // Command or configuration snippet: monospace text that wraps, in an input-like box,

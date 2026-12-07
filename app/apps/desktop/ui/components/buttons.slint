@@ -123,7 +123,7 @@ export component AddButton inherits ButtonBase {
     border-radius: 8px;
     background: root.hovered ? Theme.hover : transparent;
     accessible-label: text;
-    DashedBorder { dash-color: root.hovered ? Theme.link : Theme.border-strong; }
+    DashedBorder { radius: parent.border-radius; dash-color: root.hovered ? Theme.link : Theme.border-strong; }
     HorizontalLayout {
         alignment: center;
         spacing: 8px;

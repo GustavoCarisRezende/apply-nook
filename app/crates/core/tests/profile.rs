@@ -107,3 +107,46 @@ fn identity_requires_display_name() {
     seed_profile(&s);
     assert_eq!(s.get_profile().unwrap().identity.display_name, "Marina Duarte");
 }
+
+fn course(level: Option<EducationLevel>, other: Option<&str>) -> EducationInput {
+    EducationInput {
+        course: "Enfermagem".into(),
+        institution: "Senac".into(),
+        level,
+        level_other: other.map(Into::into),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn education_type_is_optional_and_other_needs_a_text() {
+    let (s, _) = store();
+    assert_eq!(s.add_education(course(None, None)).unwrap().level, None);
+    // The free text only belongs to "Outro".
+    let e = s.add_education(course(Some(EducationLevel::Technical), Some("ignorado"))).unwrap();
+    assert_eq!((e.level, e.level_other.clone()), (Some(EducationLevel::Technical), None));
+    assert_eq!(education_level_text(e.level, None, Lang::PtBr).unwrap(), "Ensino técnico");
+
+    let err = s.update_education(&e.id, course(Some(EducationLevel::Other), Some("  ")), None).unwrap_err();
+    assert!(matches!(err, CoreError::Validation { field: Some("level_other"), .. }), "{err:?}");
+    let e2 = s.update_education(&e.id, course(Some(EducationLevel::Other), Some("Residência")), None).unwrap();
+    assert!(e2.revision > e.revision);
+    assert_eq!(education_level_text(e2.level, e2.level_other.as_deref(), Lang::EnUs).unwrap(), "Residência");
+}
+
+#[test]
+fn databases_from_before_the_education_type_are_upgraded() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("old.db");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    old.execute_batch(include_str!("../src/db/migrations/0001_initial.sql")).unwrap();
+    old.execute_batch(
+        "INSERT INTO education (id, course, institution, position, created_at, updated_at)
+         VALUES ('e1', 'Letras', 'UFPR', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+         PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(old);
+    let p = Store::open(&path).unwrap().get_profile().unwrap();
+    assert_eq!((p.education[0].course.as_str(), p.education[0].level), ("Letras", None));
+}

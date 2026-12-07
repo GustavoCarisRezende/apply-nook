@@ -6,9 +6,9 @@ import { Icons } from "../../icons.slint";
 import { L10n } from "../../l10n.slint";
 import {
     Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, LinkButton, Tag, Badge, BadgeTone,
-    IconBox, EmptyValue, MutedText, Overline
+    IconBox, EmptyValue, MutedText, Overline, SearchField
 } from "../../components/lib.slint";
-import { ProfileState, EditKind, ExpRow, ProjRow, MiniRow } from "state.slint";
+import { ProfileState, EditKind, ExpRow, ProjRow, SkillRow, MiniRow } from "state.slint";
 
 // "Adicionar …" outlined button of a section header (36px, + icon).
 component AddItemButton inherits SecondaryButton {
@@ -297,92 +297,76 @@ export component ProjectsTab inherits Panel {
 
 // ------------------------------------------------------------------ Competências
 
+component SkillCard inherits EntryBox {
+    in property <SkillRow> item;
+    accessible-role: groupbox;
+    accessible-label: item.name;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 3px;
+            Text { text: root.item.name; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: root.item.aliases; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+            Text {
+                text: root.item.evidence + " · " + root.item.place;
+                font-size: 13px;
+                font-italic: !root.item.has-evidence;
+                color: root.item.has-evidence ? Theme.text : Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            EditLink {
+                label: @tr("Editar competência {}", root.item.name);
+                clicked => { ProfileState.open-editor(EditKind.skill, root.item.id); }
+            }
+        }
+    }
+}
+
 export component SkillsTab inherits Panel {
+    in property <length> avail;
+    property <bool> two-cols: avail > 760px;
+    property <int> n: ProfileState.skills-found.length;
     accessible-role: tab-panel;
     accessible-label: @tr("Competências");
     PanelHeader {
         title: @tr("Competências");
         subtitle: @tr("Cada competência mostra onde ela foi demonstrada. Os currículos usam essas evidências.");
-        AddItemButton { text: @tr("Adicionar competência"); clicked => { ProfileState.open-editor(EditKind.skill, ""); } }
-    }
-    Rectangle {
-        border-width: 1px;
-        border-color: Theme.border;
-        border-radius: 10px;
-        clip: true;
-        accessible-role: table;
-        accessible-label: @tr("Competências do perfil");
-        VerticalLayout {
-            // header row
-            Rectangle {
-                background: Theme.surface2;
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 10px;
-                    padding-bottom: 10px;
-                    spacing: 16px;
-                    Overline { text: @tr("COMPETÊNCIA"); horizontal-stretch: 1; }
-                    Overline { text: @tr("EVIDÊNCIAS"); horizontal-stretch: 1; }
-                    Rectangle { width: 72px; }
-                }
-            }
-            for s in ProfileState.skills: Rectangle {
-                accessible-role: list-item;
-                accessible-label: s.name;
-                Rectangle { y: 0; height: 1px; background: Theme.border; }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 12px;
-                    padding-bottom: 12px;
-                    spacing: 16px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        preferred-width: 0px;
-                        spacing: 3px;
-                        alignment: center;
-                        Text { text: s.name; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-                        Text { text: s.aliases; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        preferred-width: 0px;
-                        spacing: 3px;
-                        alignment: center;
-                        Text {
-                            text: s.evidence;
-                            font-size: 13.5px;
-                            font-weight: s.has-evidence ? 600 : 400;
-                            font-italic: !s.has-evidence;
-                            color: s.has-evidence ? Theme.text : Theme.muted;
-                        }
-                        Text { text: s.place; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
-                    }
-                    HorizontalLayout {
-                        width: 72px;
-                        alignment: end;
-                        VerticalLayout {
-                            alignment: center;
-                            EditLink {
-                                label: @tr("Editar competência {}", s.name);
-                                clicked => { ProfileState.open-editor(EditKind.skill, s.id); }
-                            }
-                        }
-                    }
-                }
-            }
-            if ProfileState.skills.length == 0: Rectangle {
-                Rectangle { y: 0; height: 1px; background: Theme.border; }
-                HorizontalLayout {
-                    padding: 16px;
-                    EmptyLine { text: @tr("Nenhuma competência cadastrada."); }
-                }
+        AddItemButton {
+            text: @tr("Adicionar competência");
+            clicked => {
+                // The new skill must be visible when the drawer closes.
+                ProfileState.skill-query = "";
+                ProfileState.skill-search();
+                ProfileState.open-editor(EditKind.skill, "");
             }
         }
     }
+    if ProfileState.skills.length > 0: SearchField {
+        label: @tr("Buscar competência");
+        placeholder: @tr("Buscar competência ou outro nome");
+        helper: ProfileState.skill-helper;
+        text <=> ProfileState.skill-query;
+        edited => { ProfileState.skill-search(); }
+    }
+    if root.two-cols: VerticalLayout {
+        spacing: 12px;
+        for i in Math.ceil(root.n / 2): HorizontalLayout {
+            spacing: 12px;
+            SkillCard { item: ProfileState.skills-found[i * 2]; width: (parent.width - 12px) / 2; }
+            if i * 2 + 1 < root.n: SkillCard { item: ProfileState.skills-found[i * 2 + 1]; width: (parent.width - 12px) / 2; }
+            if i * 2 + 1 >= root.n: Rectangle { width: (parent.width - 12px) / 2; }
+        }
+    }
+    if !root.two-cols: VerticalLayout {
+        spacing: 12px;
+        for x in ProfileState.skills-found: SkillCard { item: x; }
+    }
+    if ProfileState.skills.length == 0: EmptyLine { text: @tr("Nenhuma competência cadastrada."); }
 }
 
 // ------------------------------------------------------------------ Links e publicações

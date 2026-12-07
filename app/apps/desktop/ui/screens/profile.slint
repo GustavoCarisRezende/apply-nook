@@ -43,7 +43,7 @@ export component ProfileScreen inherits VerticalLayout {
         if ProfileState.tab == 0: ExperiencesTab { }
         if ProfileState.tab == 1: EducationTab { }
         if ProfileState.tab == 2: ProjectsTab { avail: root.avail; }
-        if ProfileState.tab == 3: SkillsTab { }
+        if ProfileState.tab == 3: SkillsTab { avail: root.avail; }
         if ProfileState.tab == 4: LinksTab { }
         if ProfileState.tab == 5: ComplementaryTab { avail: root.avail; }
     }

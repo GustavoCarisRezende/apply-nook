@@ -1,6 +1,7 @@
 // Building blocks shared by every component: tinted icon, focus ring, dashed border,
 // and the focusable/clickable base used by all buttons.
 import { Theme } from "../theme.slint";
+import { Util } from "../l10n.slint";
 
 // Stroke icon from ui/icons (see Icons global). Decorative by default (no accessible role);
 // set `accessible-role: image` + `accessible-label` when the icon carries information.
@@ -28,21 +29,23 @@ export component FocusRing inherits Rectangle {
     border-color: Theme.focus;
 }
 
-// Dashed rectangular outline (Slint has no dashed borders). Place as a child filling its parent.
+// Dashed outline that follows rounded corners (Slint has no dashed borders). Place as a child
+// filling its parent; the path is built in Rust (charts.rs).
 export component DashedBorder inherits Rectangle {
     in property <color> dash-color: Theme.border-strong;
     in property <length> dash: 5px;
     in property <length> gap: 4px;
     in property <length> thickness: 1px;
-    in property <length> inset: 6px; // keeps dashes away from rounded corners
-    property <int> nx: max(0, floor((self.width - 2 * inset + gap) / (dash + gap)));
-    property <int> ny: max(0, floor((self.height - 2 * inset + gap) / (dash + gap)));
-    property <length> ox: (self.width - nx * (dash + gap) + gap) / 2;
-    property <length> oy: (self.height - ny * (dash + gap) + gap) / 2;
-    for i in nx: Rectangle { x: root.ox + i * (root.dash + root.gap); y: 0; width: root.dash; height: root.thickness; background: root.dash-color; }
-    for i in nx: Rectangle { x: root.ox + i * (root.dash + root.gap); y: root.height - root.thickness; width: root.dash; height: root.thickness; background: root.dash-color; }
-    for i in ny: Rectangle { y: root.oy + i * (root.dash + root.gap); x: 0; height: root.dash; width: root.thickness; background: root.dash-color; }
-    for i in ny: Rectangle { y: root.oy + i * (root.dash + root.gap); x: root.width - root.thickness; height: root.dash; width: root.thickness; background: root.dash-color; }
+    in property <length> radius: 8px;
+    Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        commands: Util.dashed-path(root.width / 1px, root.height / 1px, root.radius / 1px, root.dash / 1px, root.gap / 1px);
+        stroke: root.dash-color;
+        stroke-width: root.thickness;
+    }
 }
 
 // Focusable, clickable surface: mouse click, Enter/Space, accessibility default action,

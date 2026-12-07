@@ -21,7 +21,7 @@ export component Tag inherits Rectangle {
     border-width: dashed ? 0px : 1px;
     border-color: tone == TagTone.strong ? Theme.link : tone == TagTone.danger ? Theme.danger : Theme.border-strong;
     property <color> fg: tone == TagTone.strong ? Theme.link : tone == TagTone.muted ? Theme.muted : tone == TagTone.danger ? Theme.danger : Theme.text;
-    if root.dashed: DashedBorder { dash-color: Theme.border-strong; inset: 10px; dash: 4px; gap: 3px; }
+    if root.dashed: DashedBorder { dash-color: Theme.border-strong; radius: parent.border-radius; dash: 4px; gap: 3px; }
     lay := HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
@@ -56,7 +56,7 @@ export component SelectableTag inherits ButtonBase {
     accessible-role: checkbox;
     accessible-checked: selected;
     accessible-label: job ? text + " " + @tr("(citada na vaga)") : text;
-    if root.kind == SelectableTagKind.create: DashedBorder { dash-color: Theme.link; inset: 14px; }
+    if root.kind == SelectableTagKind.create: DashedBorder { dash-color: Theme.link; radius: parent.border-radius; }
     lay := HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;

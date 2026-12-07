@@ -2607,3 +2607,51 @@ msgstr "Import"
 #: ui/screens/first_run.slint
 msgid "Seus dados foram importados. O perfil e as candidaturas já estão aqui."
 msgstr "Your data was imported. The profile and applications are already here."
+
+#: ui/screens/profile/editor.slint
+msgid "Com DDD. Para número de outro país, comece com +."
+msgstr "With area code. For a number outside Brazil, start with +."
+
+#: ui/screens/profile/editor.slint
+msgid "Tipo de formação"
+msgstr "Type of education"
+
+#: ui/screens/profile/editor.slint
+msgid "Ensino fundamental"
+msgstr "Elementary school"
+
+#: ui/screens/profile/editor.slint
+msgid "Ensino médio"
+msgstr "High school"
+
+#: ui/screens/profile/editor.slint
+msgid "Ensino técnico"
+msgstr "Technical education"
+
+#: ui/screens/profile/editor.slint
+msgid "Ensino superior"
+msgstr "Higher education"
+
+#: ui/screens/profile/editor.slint
+msgid "Pós-graduação"
+msgstr "Postgraduate"
+
+#: ui/screens/profile/editor.slint
+msgid "Mestrado"
+msgstr "Master's degree"
+
+#: ui/screens/profile/editor.slint
+msgid "Doutorado"
+msgstr "Doctorate"
+
+#: ui/screens/profile/editor.slint
+msgid "Curso livre"
+msgstr "Short course"
+
+#: ui/screens/profile/editor.slint
+msgid "Qual?"
+msgstr "Which one?"
+
+#: ui/screens/profile/editor.slint
+msgid "Ex.: Residência médica, Intercâmbio"
+msgstr "E.g. Medical residency, Exchange program"

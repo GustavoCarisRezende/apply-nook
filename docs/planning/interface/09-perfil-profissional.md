@@ -15,7 +15,7 @@ O perfil é dividido em abas. O bloco **Identificação e contato** fica sempre 
 | Aba Experiências | Cargo, empresa, modalidade ou local, período com duração calculada, atividades, realizações e competências demonstradas |
 | Aba Formação | Curso, instituição, período e situação |
 | Aba Projetos | Nome, contexto e ano, descrição com a contribuição, link e competências demonstradas |
-| Aba Competências | Tabela com nome, outros nomes e evidências |
+| Aba Competências | Busca por nome ou outros nomes e cartões em 2 colunas (uma em telas estreitas), com nome, outros nomes e evidências |
 | Aba Links e publicações | Lista livre de endereços, cada um com tipo, título, endereço e observação |
 | Aba Complementares | Idiomas com nível, certificações e trabalho voluntário |
 
@@ -47,7 +47,7 @@ Os links saíram do bloco de contato e ganharam uma aba própria. O objetivo é 
 | --- | --- |
 | Identificação e contato | Nome de exibição*, título profissional, e-mail, telefone, localização |
 | Experiência | Cargo*, empresa ou organização*, local ou modalidade, início* (mês e ano), "Trabalho aqui atualmente", fim (oculto se atual), atividades e realizações (uma por linha), competências demonstradas |
-| Formação | Curso*, instituição*, ano de início, ano de conclusão ou previsão, situação (Concluído, Em andamento, Trancado, Incompleto) |
+| Formação | Tipo (Ensino fundamental, Ensino médio, Ensino técnico, Ensino superior, Pós-graduação, Mestrado, Doutorado, Curso livre ou Outro, que abre um campo de texto livre obrigatório), curso*, instituição*, ano de início, ano de conclusão ou previsão, situação (Concluído, Em andamento, Trancado, Incompleto) |
 | Projeto | Nome*, contexto, ano ou período, descrição e contribuição, link, competências demonstradas |
 | Competência | Nome preferido*, outros nomes (separados por vírgula), onde foi demonstrada (experiências e projetos) |
 | Link | Tipo, título*, endereço*, observação |
@@ -57,6 +57,7 @@ Os links saíram do bloco de contato e ganharam uma aba própria. O objetivo é 
 
 Regras:
 
+- O telefone aceita só números e recebe a máscara ao digitar: `(41) 3333-4444` ou `(41) 93333-4444`, com ou sem o 9 adicional. Um número de outro país começa com `+`. Um número incompleto bloqueia o salvamento.
 - Campos obrigatórios vazios bloqueiam o salvamento e mostram "Preencha este campo." abaixo do campo.
 - **Nova competência sem sair do formulário:** no cadastro ou na edição de experiência e de projeto, a lista de competências termina com a etiqueta **+ Nova competência**. Ela abre um segundo painel, sobreposto ao primeiro, com nome preferido* e outros nomes. **Criar e marcar** adiciona a competência ao perfil e já a deixa marcada no item em edição. A competência é criada na hora, mesmo que depois o formulário da experiência ou do projeto seja cancelado.
 - O painel de nova competência não aceita um nome que já exista no perfil, nem como nome preferido nem como outro nome (sem diferenciar maiúsculas). A mensagem indica qual competência já existe.

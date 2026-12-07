@@ -58,6 +58,11 @@ export global ProfileState {
     in property <[EduRow]> education;
     in property <[ProjRow]> projects;
     in property <[SkillRow]> skills;
+    // Competências tab: search by name or other names, and the skills it found.
+    in-out property <string> skill-query;
+    in property <[SkillRow]> skills-found;
+    in property <string> skill-helper;
+    callback skill-search();
     in property <[LinkRow]> links;
     in property <[MiniRow]> languages;
     in property <[MiniRow]> certifications;
@@ -83,6 +88,7 @@ export global ProfileState {
     in-out property <[string]> errors: ["", "", "", "", "", ""];
     in-out property <bool> ed-current;        // "Trabalho aqui atualmente"
     in-out property <int> ed-choice: -1;      // Select: education status, link type, language level
+    in-out property <int> ed-level: -1;       // Select: type of education (8 = Outro, text in f4)
     in property <string> ed-duration;         // computed experience duration (hint under the dates)
     in property <string> ed-notice;           // save error (conflict, removed item...)
     in property <bool> ed-stale;              // conflict: offer to reload the current version

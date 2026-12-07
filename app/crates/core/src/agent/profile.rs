@@ -4,7 +4,7 @@ use super::{AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, Guid
 use crate::mcp::Scope;
 use crate::model::{Lang, YearMonth};
 use crate::notifications::NotificationState;
-use crate::profile::{EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
+use crate::profile::{EducationLevel, EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
 use crate::resumes::assist::condition_skills;
 use crate::util::normalize;
 use apply_nook_ats as ats;
@@ -72,6 +72,9 @@ pub struct EducationFact {
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub status: Option<EducationStatus>,
+    pub level: Option<EducationLevel>,
+    /// The person's own text when `level` is `other`.
+    pub level_other: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -346,6 +349,8 @@ impl AgentSession<'_> {
                         start_year: e.start_year,
                         end_year: e.end_year,
                         status: e.status,
+                        level: e.level,
+                        level_other: e.level_other.clone(),
                     });
                 }
             }

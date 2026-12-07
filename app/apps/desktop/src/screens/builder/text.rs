@@ -3,7 +3,7 @@
 //! labels of the comparator codes. Pure functions (unit-tested below).
 
 use apply_nook_core::ats::{ReqKind, SelectionStatus};
-use apply_nook_core::profile::{EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
+use apply_nook_core::profile::{education_level_text, EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
 use apply_nook_core::resumes::{format_experience_period, ResumeSection};
 use chrono::{DateTime, Utc};
 
@@ -164,7 +164,9 @@ pub fn item_title_meta(profile: &Profile, source: &SourceRef, lang: Lang) -> Opt
                 (None, None) => None,
             };
             let status = e.status.map(|s| education_status(s, lang).to_string());
-            (e.course.clone(), join_dot(&[Some(e.institution.clone()), years, status]))
+            let core_lang = lang.code().parse().unwrap_or(apply_nook_core::Lang::PtBr);
+            let level = education_level_text(e.level, e.level_other.as_deref(), core_lang);
+            (e.course.clone(), join_dot(&[level, Some(e.institution.clone()), years, status]))
         }
         ProfileItemKind::Language => {
             let l = profile.languages.iter().find(|x| x.id == id)?;

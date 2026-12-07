@@ -3,7 +3,7 @@
 use super::content::{DraftContent, ResumeSection};
 use crate::error::{CoreError, Result};
 use crate::model::{Lang, YearMonth};
-use crate::profile::{EducationStatus, LanguageLevel, Profile, SourceRef};
+use crate::profile::{education_level_text, EducationLevel, EducationStatus, LanguageLevel, Profile, SourceRef};
 use apply_nook_pdf_model::{section_title, DocEntry, DocSection, ResumeDoc};
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +38,11 @@ pub enum SnapshotEntry {
         start_year: Option<i32>,
         end_year: Option<i32>,
         status: Option<EducationStatus>,
+        // Absent in copies approved before the type existed.
+        #[serde(default)]
+        level: Option<EducationLevel>,
+        #[serde(default)]
+        level_other: Option<String>,
     },
     Language {
         name: String,
@@ -125,6 +130,8 @@ fn resolve_entry(profile: &Profile, item: &super::content::DraftItem) -> Result<
                 start_year: e.start_year,
                 end_year: e.end_year,
                 status: e.status,
+                level: e.level,
+                level_other: e.level_other.clone(),
             }
         }
         crate::profile::ProfileItemKind::Language => {
@@ -289,9 +296,9 @@ fn entry_to_doc(entry: &SnapshotEntry, lang: Lang) -> DocEntry {
             tags: vec![name.clone()],
             ..Default::default()
         },
-        SnapshotEntry::Education { course, institution, start_year, end_year, status } => DocEntry {
+        SnapshotEntry::Education { course, institution, start_year, end_year, status, level, level_other } => DocEntry {
             title: course.clone(),
-            subtitle: join_opt(&[Some(institution), status.and_then(|s| education_status_label(s, lang))]),
+            subtitle: join_opt(&[education_level_text(*level, level_other.as_deref(), lang).as_deref(), Some(institution), status.and_then(|s| education_status_label(s, lang))]),
             period: year_period(*start_year, *end_year),
             ..Default::default()
         },

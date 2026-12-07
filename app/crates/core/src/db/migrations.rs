@@ -6,11 +6,10 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension};
 
 /// `(version, name, sql)` for every migration, in order.
-pub const MIGRATIONS: &[(i64, &str, &str)] = &[(
-    1,
-    "0001_initial",
-    include_str!("migrations/0001_initial.sql"),
-)];
+pub const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (1, "0001_initial", include_str!("migrations/0001_initial.sql")),
+    (2, "0002_education_level", include_str!("migrations/0002_education_level.sql")),
+];
 
 /// Schema version this binary knows.
 pub const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;

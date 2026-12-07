@@ -247,6 +247,31 @@ where
     });
 }
 
+/// Keeps the installed service at the version shipped with this app: when the installed copy
+/// differs from the binary next to the app, the (idempotent) installation runs again in the
+/// background. Without this, an app update that changes the database would leave the agents
+/// with a service that refuses it. Only for a service the person installed and left enabled.
+pub fn update_installed(store: std::sync::Arc<apply_nook_core::Store>) {
+    use apply_nook_core::mcp::ServiceState;
+    use apply_nook_core::db::{default_data_dir, default_db_path};
+    let enabled = store.service_status().is_ok_and(|s| matches!(s.state, ServiceState::Active | ServiceState::Unavailable));
+    if store.path() != Some(default_db_path().as_path()) || !enabled {
+        return;
+    }
+    let installed = default_data_dir().join("bin").join(exe_name());
+    let Some(shipped) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(exe_name()))) else { return };
+    std::thread::spawn(move || {
+        let (Ok(new), Ok(old)) = (std::fs::read(&shipped), std::fs::read(&installed)) else { return };
+        if new == old || BUSY.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if let Err(e) = run(&shipped, Action::Install, &|_| {}) {
+            eprintln!("service: could not update the installed service: {e:?}");
+        }
+        BUSY.store(false, Ordering::SeqCst);
+    });
+}
+
 /// Removes the service and waits for it (call from a worker thread). Nothing to do when the
 /// binary is not part of this installation.
 pub fn uninstall_blocking() -> Result<(), Failure> {

@@ -7,7 +7,7 @@ pub mod setup;
 
 use std::rc::Rc;
 
-use apply_nook_core::profile::{experience_duration, Profile};
+use apply_nook_core::profile::{education_level_text, experience_duration, Profile};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::ctx::AppCtx;
@@ -17,6 +17,13 @@ use crate::{AppWindow, EduRow, EditKind, ExpRow, LinkRow, MiniRow, ProfileState,
 /// Register the callbacks of `ProfileState` (once, at startup).
 pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     editor::bind(app, ctx);
+    let weak = app.as_weak();
+    let ctx2 = ctx.clone();
+    app.global::<ProfileState>().on_skill_search(move || {
+        if let (Some(app), Ok(profile)) = (weak.upgrade(), ctx2.store.get_profile()) {
+            search_skills(&app, &profile, ctx2.lang());
+        }
+    });
     app.global::<ProfileState>().on_open_url(|url| open_in_browser(&url));
 }
 
@@ -52,7 +59,8 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.set_experiences(model(experience_rows(&profile, ctx.today(), lang)));
     st.set_education(model(education_rows(&profile, lang)));
     st.set_projects(model(project_rows(&profile, lang)));
-    st.set_skills(model(skill_rows(&profile, lang)));
+    st.set_skills(model(skill_rows(&profile, lang, "")));
+    search_skills(app, &profile, lang);
     st.set_links(model(link_rows(&profile, lang)));
     st.set_languages(model(
         profile
@@ -155,7 +163,12 @@ fn education_rows(profile: &Profile, lang: Lang) -> Vec<EduRow> {
             id: e.id.clone().into(),
             course: e.course.clone().into(),
             institution: e.institution.clone().into(),
-            period: format::education_period(e.start_year, e.end_year, e.status, lang).into(),
+            period: format::join_dot([
+                education_level_text(e.level, e.level_other.as_deref(), lang.code().parse().unwrap_or(apply_nook_core::Lang::PtBr))
+                    .unwrap_or_default(),
+                format::education_period(e.start_year, e.end_year, e.status, lang),
+            ])
+            .into(),
         })
         .collect()
 }
@@ -179,10 +192,32 @@ fn project_rows(profile: &Profile, _lang: Lang) -> Vec<ProjRow> {
         .collect()
 }
 
-fn skill_rows(profile: &Profile, lang: Lang) -> Vec<SkillRow> {
+/// Fills the Competências tab with the skills that match its search.
+fn search_skills(app: &AppWindow, profile: &Profile, lang: Lang) {
+    let st = app.global::<ProfileState>();
+    let query = st.get_skill_query().trim().to_owned();
+    let found = skill_rows(profile, lang, &query);
+    st.set_skill_helper(search_text(found.len(), profile.skills.len(), &query, lang).into());
+    st.set_skills_found(model(found));
+}
+
+/// Line under the search: how many skills were found (empty without a search).
+fn search_text(found: usize, total: usize, query: &str, lang: Lang) -> String {
+    match (query.is_empty(), found, lang) {
+        (true, ..) => String::new(),
+        (_, 0, Lang::PtBr) => format!("Nenhuma competência corresponde a “{query}”."),
+        (_, 0, Lang::EnUs) => format!("No skill matches “{query}”."),
+        (_, n, Lang::PtBr) => format!("{n} de {total} competências"),
+        (_, n, Lang::EnUs) => format!("{n} of {total} skills"),
+    }
+}
+
+/// Skills whose name or other names match `query` (ignoring case and accents; "" = all).
+fn skill_rows(profile: &Profile, lang: Lang, query: &str) -> Vec<SkillRow> {
     profile
         .skills
         .iter()
+        .filter(|s| crate::screens::builder::text::skill_matches(&s.name, &s.aliases, query))
         .map(|s| {
             let (evidence, place, has) = format::evidence_texts(s.experience_ids.len(), s.project_ids.len(), lang);
             SkillRow {
