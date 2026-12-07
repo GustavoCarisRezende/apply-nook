@@ -3,6 +3,7 @@
 // Tabs Pendentes/Resolvidas, type filter and one card per notification
 // (02-padroes-de-design.md "Cartão de notificação"). Every text of a card is built in Rust
 // (src/screens/notifications.rs); actions are generic (`NotifAction.code`) and handled there.
+import { ClientLogo } from "agent_parts.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import {
@@ -55,19 +56,6 @@ export global NotificationsState {
     callback dismiss-error();
 }
 
-// 40px agent box: initials in bold over --hover with a --border-strong outline.
-component AgentBox inherits Rectangle {
-    in property <string> initials;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: Theme.hover;
-    border-width: 1px;
-    border-color: Theme.border-strong;
-    accessible-role: none;
-    Text { text: root.initials; font-size: 14px; font-weight: 700; color: Theme.text; }
-}
-
 // "Pedido do agente" / "Registro parecido".
 component CompareBox inherits Rectangle {
     in property <string> label;
@@ -104,7 +92,7 @@ component NotifCardView inherits Rectangle {
         spacing: 16px;
         VerticalLayout {
             alignment: start;
-            AgentBox { initials: root.card.initials; }
+            ClientLogo { initials: root.card.initials; }
         }
         VerticalLayout {
             horizontal-stretch: 1;
@@ -244,7 +232,7 @@ export component NotificationsScreen inherits VerticalLayout {
         }
         if NotificationsState.cards.length == 0: Rectangle {
             border-radius: Theme.radius;
-            DashedBorder { dash-color: Theme.border-strong; inset: 10px; }
+            DashedBorder { dash-color: Theme.border-strong; radius: parent.border-radius; }
             VerticalLayout {
                 padding-top: 48px;
                 padding-bottom: 48px;

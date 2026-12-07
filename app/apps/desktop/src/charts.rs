@@ -87,9 +87,76 @@ pub fn line_path(values: &[i32], y_max: i32, w: f32, h: f32) -> String {
     p
 }
 
+/// Point at distance `s` along a rounded rectangle, clockwise from the end of the top-left
+/// corner. Half a pixel inside, so a 1 px stroke is not clipped.
+fn outline_point(s: f32, w: f32, h: f32, r: f32) -> (f32, f32) {
+    use std::f32::consts::FRAC_PI_2;
+    let (right, bottom) = (w - 0.5, h - 0.5);
+    let (sx, sy, arc) = (w - 1.0 - 2.0 * r, h - 1.0 - 2.0 * r, r * FRAC_PI_2);
+    // (length, start of the side, direction, centre of the corner after it, start angle)
+    let sides = [
+        (sx, (0.5 + r, 0.5), (1.0, 0.0), (right - r, 0.5 + r), -FRAC_PI_2),
+        (sy, (right, 0.5 + r), (0.0, 1.0), (right - r, bottom - r), 0.0),
+        (sx, (right - r, bottom), (-1.0, 0.0), (0.5 + r, bottom - r), FRAC_PI_2),
+        (sy, (0.5, bottom - r), (0.0, -1.0), (0.5 + r, 0.5 + r), 2.0 * FRAC_PI_2),
+    ];
+    let mut s = s.rem_euclid(2.0 * (sx + sy) + 4.0 * arc);
+    for (len, start, dir, centre, angle) in sides {
+        if s <= len {
+            return (start.0 + dir.0 * s, start.1 + dir.1 * s);
+        }
+        s -= len;
+        if s <= arc && r > 0.0 {
+            let a = angle + s / r;
+            return (centre.0 + r * a.cos(), centre.1 + r * a.sin());
+        }
+        s -= arc;
+    }
+    (0.5 + r, 0.5)
+}
+
+/// SVG path of a dashed rounded rectangle. The gap stretches a little so that a whole number
+/// of dashes closes the outline.
+pub fn dashed_path(w: f32, h: f32, radius: f32, dash: f32, gap: f32) -> String {
+    if w < 2.0 || h < 2.0 || dash <= 0.0 || gap < 0.0 {
+        return String::new();
+    }
+    let r = radius.clamp(0.0, (w.min(h) - 1.0) / 2.0);
+    let total = 2.0 * (w - 1.0 - 2.0 * r + h - 1.0 - 2.0 * r) + 2.0 * std::f32::consts::PI * r;
+    let count = (total / (dash + gap)).round().max(1.0);
+    let mut p = String::new();
+    for i in 0..count as u32 {
+        let start = i as f32 * total / count;
+        for k in 0..=4 {
+            let (x, y) = outline_point(start + dash * k as f32 / 4.0, w, h, r);
+            p += &format!("{}{x:.2} {y:.2} ", if k == 0 { "M" } else { "L" });
+        }
+    }
+    p
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dashes_follow_the_rounded_outline() {
+        let (w, h, r) = (160.0_f32, 36.0_f32, 17.5_f32);
+        let path = dashed_path(w, h, 18.0, 5.0, 4.0);
+        let points: Vec<(f32, f32)> = path
+            .split(['M', 'L'])
+            .filter_map(|p| p.trim().split_once(' ').map(|(x, y)| (x.parse().unwrap(), y.parse().unwrap())))
+            .collect();
+        assert!(points.len() > 100);
+        // Every point is on the pill: top/bottom edges or the half circles at the ends.
+        for (x, y) in &points {
+            let cx = x.clamp(0.5 + r, w - 0.5 - r);
+            assert!((((x - cx).powi(2) + (y - h / 2.0).powi(2)).sqrt() - r).abs() < 0.05, "{x} {y}");
+        }
+        // The ends are drawn too (they were missing before).
+        assert!(points.iter().any(|p| p.0 < 2.0) && points.iter().any(|p| p.0 > w - 2.0));
+        assert_eq!(dashed_path(0.0, 36.0, 8.0, 5.0, 4.0), "");
+    }
 
     #[test]
     fn angles_cover_the_circle() {

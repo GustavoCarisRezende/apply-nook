@@ -15,6 +15,7 @@ mod app;
 mod charts;
 mod ctx;
 mod i18n;
+mod mask;
 mod nav;
 mod screens;
 mod service_ctl;

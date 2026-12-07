@@ -35,6 +35,8 @@ O protótipo tem um seletor **Simular estado do serviço**, marcado como "só no
 - **Desativar o serviço** pede confirmação e informa quantas gerações da fila serão canceladas.
 - Cores do indicador: verde ativo, azul instalando, âmbar indisponível e cinza para não instalado e desativado. O nome do estado sempre acompanha a cor.
 
+- **Atualização:** ao abrir, o app compara o serviço instalado com o que veio com ele. Se forem diferentes, reinstala em segundo plano, mantendo dados e conexões. Sessões de agentes já abertas usam a versão nova quando forem reabertas.
+
 ## Conexões e permissões
 
 - Cliente conectado: data do último acesso, as cinco permissões como caixas de seleção e **Revogar acesso**.

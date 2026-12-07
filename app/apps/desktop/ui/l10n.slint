@@ -2,8 +2,8 @@
 // Texts composed at runtime from data (dates, plurals with values, ...) are built in Rust
 // (src/i18n.rs) and passed ready to the UI.
 
-import { AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
-export { AppStatus, WhenTone, PieSlice, LineSeries }
+import { InputMask, AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
+export { InputMask, AppStatus, WhenTone, PieSlice, LineSeries }
 
 export global L10n {
     pure public function status(s: AppStatus) -> string {
@@ -38,8 +38,13 @@ export global Util {
     pure callback date-valid(text: string, month-only: bool) -> bool;
     // Placeholder for a date field in the current language.
     pure callback date-placeholder(month-only: bool) -> string;
+    // Input masks (src/mask.rs): text to show for what was typed, and where the cursor goes.
+    pure callback mask-text(mask: InputMask, typed: string, at: int) -> string;
+    pure callback mask-cursor(mask: InputMask, typed: string, at: int) -> int;
     // Index of the pie slice under `angle` (degrees, clockwise from 12 o'clock). -1 when empty.
     pure callback slice-at(slices: [PieSlice], angle: float) -> int;
+    // SVG path of a dashed outline with rounded corners, all in px.
+    pure callback dashed-path(w: float, h: float, radius: float, dash: float, gap: float) -> string;
     // SVG path ("M x y L x y ...") of a line series fitted in w x h px, with the chart insets.
     pure callback line-path(values: [int], y-max: int, w: float, h: float) -> string;
 }

@@ -9,7 +9,7 @@
 use crate::db::{Ctx, Store};
 use crate::error::{CoreError, Result};
 use crate::events::InvalidationReason;
-use crate::model::{Origin, YearMonth};
+use crate::model::{Lang, Origin, YearMonth};
 use crate::str_enum;
 use crate::util::{clean_opt, new_id, query_opt, query_vec, required, to_json, ts, RowExt};
 use chrono::NaiveDate;
@@ -73,6 +73,38 @@ str_enum! {
         Paused => "paused",
         Incomplete => "incomplete",
     }
+}
+
+str_enum! {
+    /// Type of education. `Other` comes with the person's own text (`level_other`).
+    pub enum EducationLevel {
+        Elementary => "elementary",
+        HighSchool => "high_school",
+        Technical => "technical",
+        Undergraduate => "undergraduate",
+        Postgraduate => "postgraduate",
+        Masters => "masters",
+        Doctorate => "doctorate",
+        ShortCourse => "short_course",
+        Other => "other",
+    }
+}
+
+/// Type of education to show: the preset name in `lang`, or the person's text for `Other`.
+pub fn education_level_text(level: Option<EducationLevel>, other: Option<&str>, lang: Lang) -> Option<String> {
+    use EducationLevel::*;
+    let (pt, en) = match level? {
+        Elementary => ("Ensino fundamental", "Elementary school"),
+        HighSchool => ("Ensino médio", "High school"),
+        Technical => ("Ensino técnico", "Technical education"),
+        Undergraduate => ("Ensino superior", "Higher education"),
+        Postgraduate => ("Pós-graduação", "Postgraduate"),
+        Masters => ("Mestrado", "Master's degree"),
+        Doctorate => ("Doutorado", "Doctorate"),
+        ShortCourse => ("Curso livre", "Short course"),
+        Other => return other.map(str::to_owned),
+    };
+    Some(if lang == Lang::PtBr { pt } else { en }.to_owned())
 }
 
 str_enum! {
@@ -161,6 +193,9 @@ pub struct Education {
     /// Conclusion (or expected) year.
     pub end_year: Option<i32>,
     pub status: Option<EducationStatus>,
+    pub level: Option<EducationLevel>,
+    /// The person's own text when `level` is `Other`.
+    pub level_other: Option<String>,
     pub revision: i64,
 }
 
@@ -172,6 +207,18 @@ pub struct EducationInput {
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub status: Option<EducationStatus>,
+    pub level: Option<EducationLevel>,
+    /// Required when `level` is `Other`, ignored otherwise.
+    pub level_other: Option<String>,
+}
+
+impl EducationInput {
+    fn other_text(&self) -> Result<Option<String>> {
+        match self.level {
+            Some(EducationLevel::Other) => Ok(Some(required(self.level_other.as_deref().unwrap_or_default(), "level_other")?)),
+            _ => Ok(None),
+        }
+    }
 }
 
 /// Project.
@@ -453,6 +500,8 @@ fn education(ctx: &Ctx<'_>) -> Result<Vec<Education>> {
             start_year: r.get("start_year")?,
             end_year: r.get("end_year")?,
             status: r.get("status")?,
+            level: r.get("level")?,
+            level_other: r.get("level_other")?,
             revision: r.get("revision")?,
         })
     })?;
@@ -904,8 +953,8 @@ impl Store {
             let id = new_id();
             ctx.execute(
                 "INSERT INTO education (id, course, institution, start_year, end_year, status, position,
-                     created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                     created_at, updated_at, level, level_other)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10)",
                 params![
                     id,
                     required(&input.course, "course")?,
@@ -914,7 +963,9 @@ impl Store {
                     input.end_year,
                     input.status,
                     next_position(ctx, ProfileItemKind::Education)?,
-                    ts(ctx.now())
+                    ts(ctx.now()),
+                    input.level,
+                    input.other_text()?
                 ],
             )?;
             find_education(ctx, &id)
@@ -934,14 +985,16 @@ impl Store {
             let before = find_education(ctx, id)?;
             ctx.execute(
                 "UPDATE education SET course = ?2, institution = ?3, start_year = ?4, end_year = ?5,
-                     status = ?6 WHERE id = ?1",
+                     status = ?6, level = ?7, level_other = ?8 WHERE id = ?1",
                 params![
                     id,
                     required(&input.course, "course")?,
                     required(&input.institution, "institution")?,
                     input.start_year,
                     input.end_year,
-                    input.status
+                    input.status,
+                    input.level,
+                    input.other_text()?
                 ],
             )?;
             let after = find_education(ctx, id)?;

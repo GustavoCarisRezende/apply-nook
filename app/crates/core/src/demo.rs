@@ -165,6 +165,8 @@ fn seed_profile(store: &Store) -> Result<Profile> {
             start_year: Some(2015),
             end_year: Some(2019),
             status: Some(EducationStatus::Completed),
+            level: Some(EducationLevel::Undergraduate),
+            level_other: None,
         })?
         .id;
     store.add_education(EducationInput {
@@ -173,6 +175,8 @@ fn seed_profile(store: &Store) -> Result<Profile> {
         start_year: Some(2025),
         end_year: Some(2026),
         status: Some(EducationStatus::InProgress),
+        level: Some(EducationLevel::Postgraduate),
+        level_other: None,
     })?;
     let lib = store
         .add_project(ProjectInput {

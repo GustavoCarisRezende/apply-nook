@@ -6,7 +6,7 @@
 // recreates its children and the typed text is lost when a breakpoint is crossed.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Util, Locale } from "../l10n.slint";
+import { Util, Locale, InputMask } from "../l10n.slint";
 import { Icon, FocusRing, ButtonBase } from "base.slint";
 
 // Label line above a control: 13px muted, "*" in --danger when required.
@@ -42,6 +42,7 @@ export component TextBox inherits Rectangle {
     in property <bool> autofocus;
     in property <length> right-inset: 0px;  // room for trailing buttons (search clear)
     in property <InputType> input-type: InputType.text;
+    in property <InputMask> mask: InputMask.none;
     in property <string> accessible-name;
     in-out property <string> text <=> input.text;
     out property <bool> has-focus: input.has-focus;
@@ -50,6 +51,10 @@ export component TextBox inherits Rectangle {
     callback key(KeyEvent) -> EventResult;
     forward-focus: input;
     public function select-all() { input.select-all(); }
+    function apply-mask(typed: string, at: int) {
+        input.text = Util.mask-text(root.mask, typed, at);
+        input.set-selection-offsets(Util.mask-cursor(root.mask, typed, at), Util.mask-cursor(root.mask, typed, at));
+    }
     public function clear-text() { input.text = ""; }
 
     height: 44px;
@@ -68,14 +73,14 @@ export component TextBox inherits Rectangle {
 
     if root.icon.width > 0: Icon { source: root.icon; x: 14px; width: 16px; height: 16px; tint: Theme.faint; }
     Text {
-        x: input.x;
+        x: view.x;
         visible: input.text == "" && input.preedit-text == "";
         text: root.placeholder;
         color: Theme.faint;
         font-size: 14px;
         vertical-alignment: center;
         height: parent.height;
-        width: input.width;
+        width: view.width;
         overflow: elide;
         accessible-role: none;
     }
@@ -83,22 +88,41 @@ export component TextBox inherits Rectangle {
         focus-on-click: false;
         focus-on-tab-navigation: false;
         key-pressed(e) => { return root.key(e); }
-        input := TextInput {
+        // Visible part of the text: a longer text slides so that the cursor is always in view.
+        view := Rectangle {
             x: root.icon.width > 0 ? 40px : 14px;
             width: root.width - self.x - 14px - root.right-inset;
             height: root.height;
-            vertical-alignment: center;
-            color: Theme.text;
-            font-size: 14px;
-            enabled: root.enabled;
-            read-only: root.read-only;
-            input-type: root.input-type;
-            selection-background-color: Theme.primary;
-            selection-foreground-color: Theme.on-primary;
-            single-line: true;
-            accessible-label: root.accessible-name != "" ? root.accessible-name : root.placeholder;
-            edited => { root.edited(self.text); }
-            accepted => { root.accepted(self.text); }
+            clip: true;
+            input := TextInput {
+                property <length> slide;
+                property <length> margin: min(24px, view.width / 4);
+                x: min(0px, max(view.width - self.width, self.slide));
+                width: max(view.width, self.preferred-width + self.text-cursor-width);
+                height: view.height;
+                cursor-position-changed(c) => {
+                    if c.x + self.slide < self.margin {
+                        self.slide = min(0px, self.margin - c.x);
+                    } else if c.x + self.slide > view.width - self.margin {
+                        self.slide = view.width - self.margin - c.x;
+                    }
+                }
+                vertical-alignment: center;
+                color: Theme.text;
+                font-size: 14px;
+                enabled: root.enabled;
+                read-only: root.read-only;
+                input-type: root.input-type;
+                selection-background-color: Theme.primary;
+                selection-foreground-color: Theme.on-primary;
+                single-line: true;
+                accessible-label: root.accessible-name != "" ? root.accessible-name : root.placeholder;
+                edited => {
+                    if root.mask != InputMask.none { root.apply-mask(self.text, self.cursor-position-byte-offset); }
+                    root.edited(self.text);
+                }
+                accepted => { root.accepted(self.text); }
+            }
         }
     }
     FocusRing { show: input.has-focus; radius: 8px; w: parent.width; h: parent.height; }
@@ -116,6 +140,7 @@ export component Field inherits VerticalLayout {
     in property <bool> autofocus;
     in property <image> icon;
     in property <InputType> input-type: InputType.text;
+    in property <InputMask> mask: InputMask.none;
     in-out property <string> text <=> box.text;
     callback edited(string);
     callback accepted(string);
@@ -131,6 +156,7 @@ export component Field inherits VerticalLayout {
         read-only: root.read-only;
         autofocus: root.autofocus;
         input-type: root.input-type;
+        mask: root.mask;
         accessible-name: root.label;
         edited(t) => { root.edited(t); }
         accepted(t) => { root.accepted(t); }
@@ -266,13 +292,16 @@ export component DateField inherits VerticalLayout {
     out property <bool> valid: box.text == "" || Util.date-valid(box.text, root.month-only);
     callback edited(string);
     forward-focus: box;
-    property <string> format-error: root.valid ? "" : (Locale.lang == "" ? "" : @tr("Data inválida. Use o formato {}.", Util.date-placeholder(root.month-only)));
+    // No error while the date is still being typed.
+    property <bool> typing: box.has-focus && box.text.character-count < (root.month-only ? 7 : 10);
+    property <string> format-error: root.valid || root.typing ? "" : (Locale.lang == "" ? "" : @tr("Data inválida. Use o formato {}.", Util.date-placeholder(root.month-only)));
     spacing: 6px;
     if root.label != "": FieldLabel { text: root.label; required: root.required; }
     box := TextBox {
         placeholder: Locale.lang == "" ? "" : Util.date-placeholder(root.month-only);
         icon: Icons.calendar;
-        invalid: root.error != "" || !root.valid;
+        mask: root.month-only ? InputMask.month : InputMask.date;
+        invalid: root.error != "" || (!root.valid && !root.typing);
         enabled: root.enabled;
         accessible-name: root.label;
         edited(t) => { root.edited(t); }

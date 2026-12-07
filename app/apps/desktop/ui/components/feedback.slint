@@ -252,7 +252,7 @@ export component CopyableReference inherits Rectangle {
     min-height: 44px;
     border-radius: 8px;
     background: Theme.surface2;
-    DashedBorder { dash-color: Theme.border-strong; }
+    DashedBorder { radius: parent.border-radius; dash-color: Theme.border-strong; }
     clip-input := TextInput { visible: false; text: root.text; single-line: true; read-only: true; }
     HorizontalLayout {
         padding-left: 12px;

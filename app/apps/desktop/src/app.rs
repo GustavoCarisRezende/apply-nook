@@ -152,5 +152,6 @@ pub fn run(ctx: Rc<AppCtx>, start: Page) -> Result<(), slint::PlatformError> {
     let app = create(&ctx, start, nav::no_params())?;
     let _timer = start_refresh_timer(&app, &ctx);
     app.window().set_maximized(true);
+    crate::service_ctl::update_installed(ctx.store.clone());
     app.run()
 }

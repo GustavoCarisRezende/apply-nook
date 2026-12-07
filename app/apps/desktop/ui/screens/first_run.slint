@@ -102,6 +102,10 @@ component ClientOption inherits ButtonBase {
     in property <string> initials;
     in property <bool> chosen;
     min-height: 96px;
+    // Same width for the three options.
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
     border-radius: 12px;
     border-width: 1px;
     border-color: chosen ? Theme.link : Theme.border-strong;

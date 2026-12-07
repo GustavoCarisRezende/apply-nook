@@ -73,11 +73,14 @@ pub fn bind_util(app: &AppWindow, ctx: &std::rc::Rc<crate::ctx::AppCtx>) {
         let ctx = ctx.clone();
         util.on_date_placeholder(move |month_only| date_placeholder(ctx.lang(), month_only).into());
     }
+    util.on_mask_text(|mask, typed, at| crate::mask::apply(mask, &typed, at.max(0) as usize).0.into());
+    util.on_mask_cursor(|mask, typed, at| crate::mask::apply(mask, &typed, at.max(0) as usize).1 as i32);
     util.on_slice_at(|slices, angle| {
         use slint::Model;
         let ends: Vec<f32> = slices.iter().map(|s| s.start + s.sweep).collect();
         crate::charts::slice_at(&ends, angle)
     });
+    util.on_dashed_path(|w, h, radius, dash, gap| crate::charts::dashed_path(w, h, radius, dash, gap).into());
     util.on_line_path(|values, y_max, w, h| {
         use slint::Model;
         let v: Vec<i32> = values.iter().collect();

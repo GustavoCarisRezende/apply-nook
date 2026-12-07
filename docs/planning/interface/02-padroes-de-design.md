@@ -129,6 +129,8 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 
 - 44 px de altura, contorno `--border-strong`, raio de 8 px.
 - Sempre com rótulo visível acima do campo. A busca tem rótulo oculto para leitores de tela e um ícone de lupa.
+- Campos de data colocam a `/` sozinhos ao digitar (`03/2022`, `05/12/2026`) e aceitam só números. Digitar `3/` completa para `03`. O erro de data inválida só aparece depois que a pessoa termina de digitar ou sai do campo.
+- Campos só de ano aceitam até 4 dígitos. Num campo de uma linha, o texto desliza para o cursor ficar sempre visível.
 - Placeholders com um exemplo real (ex.: "Ex.: Desenvolvedor Back-end Pleno").
 
 ### Menu lateral

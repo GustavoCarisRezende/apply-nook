@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use apply_nook_core::profile::{
-    experience_duration, CertificationInput, EducationInput, Experience, ExperienceInput, IdentityInput, LanguageInput,
+    experience_duration, CertificationInput, EducationInput, EducationLevel, Experience, ExperienceInput, IdentityInput, LanguageInput,
     LinkInput, Profile, ProfileItemKind, ProjectInput, SkillInput, SourceRef, VolunteerInput, IDENTITY_ID,
 };
 use apply_nook_core::{Code, CoreError, YearMonth};
@@ -232,8 +232,9 @@ fn load(st: &ProfileState, p: &Profile, kind: EditKind, id: &str) -> Option<Load
                 set_slots(st, blank());
             } else {
                 let e = p.education.iter().find(|e| e.id == id)?;
-                set_slots(st, [e.course.clone(), e.institution.clone(), year(e.start_year), year(e.end_year), String::new(), String::new()]);
+                set_slots(st, [e.course.clone(), e.institution.clone(), year(e.start_year), year(e.end_year), s(&e.level_other), String::new()]);
                 st.set_ed_choice(format::index_of(&format::EDUCATION_STATUSES, e.status));
+                st.set_ed_level(format::index_of(&format::EDUCATION_LEVELS, e.level));
                 loaded.name = e.course.clone();
                 loaded.revision = Some(e.revision);
             }
@@ -322,6 +323,7 @@ pub(super) fn open(app: &AppWindow, ctx: &Rc<AppCtx>, ed: &Shared, kind: EditKin
     };
     st.set_ed_current(false);
     st.set_ed_choice(-1);
+    st.set_ed_level(-1);
     st.set_ed_notice("".into());
     st.set_ed_stale(false);
     st.set_pick_query("".into());
@@ -602,12 +604,19 @@ fn slot_of(kind: EditKind, field: &str) -> Option<usize> {
 }
 
 /// Checks the form; returns the per-slot errors (all empty = valid).
+fn education_level(st: &ProfileState) -> Option<EducationLevel> {
+    format::at_index(&format::EDUCATION_LEVELS, st.get_ed_level())
+}
+
 fn validate(st: &ProfileState, kind: EditKind, lang: Lang) -> Vec<String> {
     let mut errors = vec![String::new(); SLOTS];
     for &i in required_slots(kind) {
         if slot(st, i).is_empty() {
             errors[i] = required_text(lang).to_owned();
         }
+    }
+    if kind == EditKind::Education && education_level(st) == Some(EducationLevel::Other) && slot(st, 4).is_empty() {
+        errors[4] = required_text(lang).to_owned();
     }
     let year_error = lang.pick("Use um ano com 4 dígitos, por exemplo 2018.", "Use a 4-digit year, for example 2018.");
     let year_slots: &[usize] = match kind {
@@ -619,6 +628,11 @@ fn validate(st: &ProfileState, kind: EditKind, lang: Lang) -> Vec<String> {
         if format::parse_year(&slot(st, i)).is_err() {
             errors[i] = year_error.to_owned();
         }
+    }
+    if kind == EditKind::Identity && !crate::mask::is_valid_phone(&slot(st, 3)) {
+        errors[3] = lang
+            .pick("Número incompleto. Use o DDD e 8 ou 9 dígitos.", "Incomplete number. Use the area code and 8 or 9 digits.")
+            .to_owned();
     }
     if kind == EditKind::Experience {
         let bad = lang.pick("Data inválida. Use o formato mm/aaaa.", "Invalid date. Use the format mm/yyyy.");
@@ -686,6 +700,8 @@ fn write(st: &ProfileState, ctx: &AppCtx, ed: &Editor, kind: EditKind) -> Result
                 start_year: year(2),
                 end_year: year(3),
                 status: format::at_index(&format::EDUCATION_STATUSES, st.get_ed_choice()),
+                level: education_level(st),
+                level_other: opt(slot(st, 4)),
             };
             match id {
                 Some(id) => store.update_education(id, input, rev).map(drop),
