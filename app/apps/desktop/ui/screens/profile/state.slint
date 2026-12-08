@@ -124,6 +124,16 @@ export global ProfileState {
     callback setup-edit(id: string);
     callback setup-leave(to-profile: bool);
 
+    // ---- "Adicionar várias": paste a list of skills
+    in-out property <bool> bulk-open;
+    in-out property <string> bulk-text;
+    in property <int> bulk-new;               // how many will be added
+    in property <string> bulk-summary;        // "8 novas. Já existem: React, Vue."
+    in-out property <string> bulk-result;     // confirmation shown in the tab
+    callback open-bulk();
+    callback bulk-edited();
+    callback bulk-save();
+
     // ---- delete confirmation
     in-out property <bool> confirm-delete;
     in property <string> delete-title;

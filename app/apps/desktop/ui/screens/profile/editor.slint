@@ -17,7 +17,7 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import {
     Field, TextArea, DateField, Select, CheckBox, SearchField, FieldLabel, SelectableTag,
-    SelectableTagKind, MutedText, Notice, NoticeTone, LinkButton
+    SelectableTagKind, MutedText, Notice, NoticeTone, LinkButton, Drawer
 } from "../../components/lib.slint";
 import { ProfileState, EditKind } from "state.slint";
 import { InputMask } from "../../types.slint";
@@ -236,4 +236,28 @@ export component NewSkillBody inherits VerticalLayout {
         text <=> ProfileState.sub-aliases;
         accepted => { ProfileState.sub-save(); }
     }
+}
+
+// "Adicionar várias competências": one text with the whole list, and what it will do.
+export component BulkSkillsBody inherits VerticalLayout {
+    spacing: 16px;
+    TextArea {
+        label: @tr("Lista de competências");
+        placeholder: @tr("React, TypeScript, Node.js");
+        hint: @tr("Cole a lista. Separe por vírgula, ponto e vírgula ou uma por linha.");
+        min-lines: 8;
+        autofocus: true;
+        text <=> ProfileState.bulk-text;
+        edited => { ProfileState.bulk-edited(); }
+    }
+    if ProfileState.bulk-summary != "": MutedText { text: ProfileState.bulk-summary; font-size: 14px; }
+}
+
+export component BulkSkillsDrawer inherits Drawer {
+    title: @tr("Adicionar várias competências");
+    context: @tr("As que já existem no perfil não são repetidas.");
+    primary-text: ProfileState.bulk-new == 1 ? @tr("Adicionar 1") : @tr("Adicionar {}", ProfileState.bulk-new);
+    primary-enabled: ProfileState.bulk-new > 0;
+    closed => { ProfileState.bulk-open = false; }
+    primary => { ProfileState.bulk-save(); }
 }

@@ -5,7 +5,7 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { PrimaryButton, SecondaryButton, LinkButton, SelectableTag, MutedText, OverlayLayer, Drawer } from "../components/lib.slint";
 import { ProfileState, EditKind } from "profile/state.slint";
-import { EditorBody, NewSkillBody } from "profile/editor.slint";
+import { EditorBody, NewSkillBody, BulkSkillsBody, BulkSkillsDrawer } from "profile/editor.slint";
 
 component Steps inherits HorizontalLayout {
     in property <int> index;
@@ -114,6 +114,10 @@ export component ProfileSetupScreen inherits VerticalLayout {
                     Text { text: root.texts[root.step]; font-size: 14.5px; color: Theme.muted; wrap: word-wrap; }
                 }
                 if !root.done && ProfileState.setup-rows.length > 0: SavedItems { }
+                if !root.done && ProfileState.ed-kind == EditKind.skill: HorizontalLayout {
+                    alignment: start;
+                    SecondaryButton { text: @tr("Colar uma lista de competências"); icon: Icons.plus; clicked => { ProfileState.open-bulk(); } }
+                }
                 if !root.done: EditorBody { }
                 if !root.done && root.step > 0: HorizontalLayout {
                     alignment: start;
@@ -152,6 +156,7 @@ export component ProfileSetupScreen inherits VerticalLayout {
 
 // The stacked "Nova competência" drawer, used by the experience and project steps.
 export component ProfileSetupOverlays inherits OverlayLayer {
+    if ProfileState.bulk-open: BulkSkillsDrawer { BulkSkillsBody { } }
     if ProfileState.sub-open: Drawer {
         max-panel-width: 460px;
         title: @tr("Nova competência");

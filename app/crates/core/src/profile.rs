@@ -90,6 +90,48 @@ str_enum! {
     }
 }
 
+/// Result of [`Store::add_skills`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AddSkillsOutcome {
+    pub added: Vec<Skill>,
+    /// Pasted names the profile already had.
+    pub existing: Vec<String>,
+}
+
+/// Splits a pasted list into skill names: one per line, or separated by commas, semicolons,
+/// tabs, "|" or "•". Commas inside parentheses stay, list marks ("- ", "1. ") are removed and
+/// repeated names are kept once (ignoring case). "CI/CD", "C++" and ".NET" are preserved.
+pub fn parse_skill_list(text: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let mut depth = 0_u32;
+        let parts = line.split(|c: char| {
+            match c {
+                '(' => depth += 1,
+                ')' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            matches!(c, ';' | '\t' | '|' | '•') || (c == ',' && depth == 0)
+        });
+        for part in parts {
+            let name = strip_list_mark(part.trim()).trim_end_matches('.').trim();
+            if !name.is_empty() && !names.iter().any(|n| n.to_lowercase() == name.to_lowercase()) {
+                names.push(name.to_owned());
+            }
+        }
+    }
+    names
+}
+
+fn strip_list_mark(text: &str) -> &str {
+    let rest = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() < text.len() {
+        // "1. React", "2) Vue"; "3D" and "5S" are names.
+        return rest.strip_prefix(". ").or_else(|| rest.strip_prefix(") ")).map_or(text, str::trim);
+    }
+    ["- ", "* ", "– ", "— ", "· "].iter().find_map(|m| text.strip_prefix(m)).map_or(text, str::trim)
+}
+
 /// Type of education to show: the preset name in `lang`, or the person's text for `Other`.
 pub fn education_level_text(level: Option<EducationLevel>, other: Option<&str>, lang: Lang) -> Option<String> {
     use EducationLevel::*;
@@ -813,6 +855,27 @@ pub(crate) fn add_skill_in(ctx: &Ctx<'_>, input: SkillInput) -> Result<Skill> {
     get_skill(ctx, &id)
 }
 
+/// Adds other names to a skill, leaving out the ones it already has or that belong to
+/// another skill. Returns the names added.
+pub(crate) fn add_aliases_in(ctx: &Ctx<'_>, skill_id: &str, aliases: &[String]) -> Result<Vec<String>> {
+    let skill = get_skill(ctx, skill_id)?;
+    let mut all = skill.aliases.clone();
+    let mut added = Vec::new();
+    for alias in clean_aliases(&skill.name, aliases) {
+        let key = alias.to_lowercase();
+        let taken: bool = ctx.query_row("SELECT EXISTS (SELECT 1 FROM skill_names WHERE name_key = ?1)", [&key], |r| r.get(0))?;
+        if !taken {
+            ctx.execute("INSERT INTO skill_names (name_key, skill_id) VALUES (?1, ?2)", params![key, skill_id])?;
+            all.push(alias.clone());
+            added.push(alias);
+        }
+    }
+    if !added.is_empty() {
+        ctx.execute("UPDATE skills SET aliases = ?2, updated_at = ?3 WHERE id = ?1", params![skill_id, to_json(&all)?, ts(ctx.now())])?;
+    }
+    Ok(added)
+}
+
 pub(crate) fn get_skill(ctx: &Ctx<'_>, id: &str) -> Result<Skill> {
     skills(ctx)?
         .into_iter()
@@ -1065,6 +1128,22 @@ impl Store {
         self.write(|ctx| add_skill_in(ctx, input))
     }
 
+    /// Adds a list of skills at once (see [`parse_skill_list`]). Names that already exist, as
+    /// a name or as another name of a skill, are left as they are and reported.
+    pub fn add_skills(&self, names: &[String]) -> Result<AddSkillsOutcome> {
+        self.write(|ctx| {
+            let mut out = AddSkillsOutcome::default();
+            for name in names.iter().filter(|n| !n.trim().is_empty()) {
+                match add_skill_in(ctx, SkillInput { name: name.clone(), ..Default::default() }) {
+                    Ok(skill) => out.added.push(skill),
+                    Err(CoreError::NameTaken { .. }) => out.existing.push(name.trim().to_owned()),
+                    Err(e) => return Err(e),
+                }
+            }
+            Ok(out)
+        })
+    }
+
     /// Edits a skill (name, aliases and evidence links in both directions).
     pub fn update_skill(&self, id: &str, input: SkillInput, expected_revision: Option<i64>) -> Result<Skill> {
         self.write(|ctx| {
@@ -1082,7 +1161,8 @@ impl Store {
             )?;
             write_skill_names(ctx, id, &keys)?;
             set_skill_evidence(ctx, id, &input)?;
-            if before.name != name || before.aliases != aliases {
+            // Other names never appear in a resume: changing only them keeps the approvals.
+            if before.name != name {
                 bump(ctx, &source)?;
             }
             get_skill(ctx, id)

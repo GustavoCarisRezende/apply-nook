@@ -255,6 +255,20 @@ pub struct SuggestEvidenceParams {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SkillAliasesParams {
+    /// Skill id from query_profile.
+    pub skill_id: String,
+    /// Other names of the same skill (e.g. "ReactJS" for React), never a different skill.
+    pub aliases: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SuggestAliasesParams {
+    /// Send every skill in one call: the person gets a single card to confirm.
+    pub skills: Vec<SkillAliasesParams>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct DraftItemParams {
     /// Profile item id from query_profile (its kind comes from the section).
     pub id: String,

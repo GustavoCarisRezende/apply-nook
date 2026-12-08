@@ -6,7 +6,7 @@ import { Icons } from "../../icons.slint";
 import { L10n } from "../../l10n.slint";
 import {
     Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, LinkButton, Tag, Badge, BadgeTone,
-    IconBox, EmptyValue, MutedText, Overline, SearchField
+    IconBox, EmptyValue, MutedText, Overline, SearchField, ConfirmationStrip
 } from "../../components/lib.slint";
 import { ProfileState, EditKind, ExpRow, ProjRow, SkillRow, MiniRow } from "state.slint";
 
@@ -336,6 +336,7 @@ export component SkillsTab inherits Panel {
     PanelHeader {
         title: @tr("Competências");
         subtitle: @tr("Cada competência mostra onde ela foi demonstrada. Os currículos usam essas evidências.");
+        AddItemButton { text: @tr("Adicionar várias"); clicked => { ProfileState.open-bulk(); } }
         AddItemButton {
             text: @tr("Adicionar competência");
             clicked => {
@@ -346,6 +347,7 @@ export component SkillsTab inherits Panel {
             }
         }
     }
+    if ProfileState.bulk-result != "": ConfirmationStrip { text: ProfileState.bulk-result; closed => { ProfileState.bulk-result = ""; } }
     if ProfileState.skills.length > 0: SearchField {
         label: @tr("Buscar competência");
         placeholder: @tr("Buscar competência ou outro nome");

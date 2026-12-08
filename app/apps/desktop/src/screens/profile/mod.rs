@@ -1,6 +1,7 @@
 //! Perfil profissional (09-perfil-profissional.md): fixed identity block, section tabs with
 //! item cards, and edit drawers for every item kind (see `editor`).
 
+mod bulk;
 mod editor;
 mod format;
 pub mod setup;
@@ -17,6 +18,7 @@ use crate::{AppWindow, EduRow, EditKind, ExpRow, LinkRow, MiniRow, ProfileState,
 /// Register the callbacks of `ProfileState` (once, at startup).
 pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     editor::bind(app, ctx);
+    bulk::bind(app, ctx);
     let weak = app.as_weak();
     let ctx2 = ctx.clone();
     app.global::<ProfileState>().on_skill_search(move || {

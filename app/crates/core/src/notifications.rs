@@ -22,6 +22,7 @@ str_enum! {
         IntakeRequest => "intake_request",
         ProfileSkillSuggestion => "profile_skill_suggestion",
         ProfileEvidenceSuggestion => "profile_evidence_suggestion",
+        ProfileAliasSuggestion => "profile_alias_suggestion",
         DraftCreated => "draft_created",
         PdfReady => "pdf_ready",
         PdfFailed => "pdf_failed",
@@ -44,9 +45,9 @@ impl NotificationKind {
     pub fn group(self) -> NotificationGroup {
         match self {
             NotificationKind::IntakeRequest => NotificationGroup::Intake,
-            NotificationKind::ProfileSkillSuggestion | NotificationKind::ProfileEvidenceSuggestion => {
-                NotificationGroup::Profile
-            }
+            NotificationKind::ProfileSkillSuggestion
+            | NotificationKind::ProfileEvidenceSuggestion
+            | NotificationKind::ProfileAliasSuggestion => NotificationGroup::Profile,
             NotificationKind::DraftCreated => NotificationGroup::Resume,
             _ => NotificationGroup::Pdf,
         }
@@ -117,6 +118,8 @@ pub enum NotificationPayload {
         source: SourceRef,
         source_label: String,
     },
+    /// Other names for existing skills, all in one card.
+    ProfileAliasSuggestion { items: Vec<AliasSuggestion> },
     /// Draft created by an agent.
     DraftCreated {
         application_id: String,
@@ -166,12 +169,21 @@ impl NotificationPayload {
             NotificationPayload::IntakeRequest { .. } => NotificationKind::IntakeRequest,
             NotificationPayload::ProfileSkillSuggestion { .. } => NotificationKind::ProfileSkillSuggestion,
             NotificationPayload::ProfileEvidenceSuggestion { .. } => NotificationKind::ProfileEvidenceSuggestion,
+            NotificationPayload::ProfileAliasSuggestion { .. } => NotificationKind::ProfileAliasSuggestion,
             NotificationPayload::DraftCreated { .. } => NotificationKind::DraftCreated,
             NotificationPayload::PdfReady { .. } => NotificationKind::PdfReady,
             NotificationPayload::PdfFailed { .. } => NotificationKind::PdfFailed,
             NotificationPayload::PdfCancelled { .. } => NotificationKind::PdfCancelled,
         }
     }
+}
+
+/// Other names proposed for one skill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AliasSuggestion {
+    pub skill_id: String,
+    pub skill_name: String,
+    pub aliases: Vec<String>,
 }
 
 /// A notification card.
@@ -480,6 +492,37 @@ impl Store {
         })
     }
 
+    /// Agent proposes other names for existing skills (`(skill id, names)`), in one card. Names
+    /// the profile already uses are left out; `None` when nothing new remains.
+    pub fn suggest_aliases(&self, origin: &Origin, proposals: &[(String, Vec<String>)]) -> Result<Option<Notification>> {
+        self.write(|ctx| {
+            let p = profile::load(ctx)?;
+            let mut items: Vec<AliasSuggestion> = Vec::new();
+            for (skill_id, names) in proposals {
+                let skill = p.skill(skill_id).ok_or_else(|| CoreError::not_found("skill", skill_id))?;
+                for name in names.iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+                    let same = |a: &String| a.to_lowercase() == name.to_lowercase();
+                    if p.skill_named(name).is_some() || items.iter().any(|i| i.aliases.iter().any(same)) {
+                        continue;
+                    }
+                    match items.iter_mut().find(|i| i.skill_id == skill.id) {
+                        Some(i) => i.aliases.push(name.to_owned()),
+                        None => items.push(AliasSuggestion {
+                            skill_id: skill.id.clone(),
+                            skill_name: skill.name.clone(),
+                            aliases: vec![name.to_owned()],
+                        }),
+                    }
+                }
+            }
+            if items.is_empty() {
+                return Ok(None);
+            }
+            let id = insert(ctx, origin, None, &NotificationPayload::ProfileAliasSuggestion { items })?;
+            get(ctx, &id).map(Some)
+        })
+    }
+
     /// "Usar o registro existente" / "Criar outra vaga" / "Cancelar pedido".
     /// `presented_application_ids` are the similar records shown on the card.
     pub fn resolve_intake_notification(
@@ -518,6 +561,7 @@ impl Store {
                             for e in &evidence {
                                 profile::link_evidence_in(ctx, &id, e)?;
                             }
+                            profile::add_aliases_in(ctx, &id, aliases)?;
                         }
                         None => {
                             let by_kind = |k| {
@@ -541,6 +585,13 @@ impl Store {
                 }
                 NotificationPayload::ProfileEvidenceSuggestion { skill_id, source, .. } => {
                     profile::link_evidence_in(ctx, skill_id, source)?;
+                }
+                NotificationPayload::ProfileAliasSuggestion { items } => {
+                    // Skills deleted meanwhile are skipped; the rest still applies.
+                    let p = profile::load(ctx)?;
+                    for i in items.iter().filter(|i| p.skill(&i.skill_id).is_some()) {
+                        profile::add_aliases_in(ctx, &i.skill_id, &i.aliases)?;
+                    }
                 }
                 _ => return Err(CoreError::rule(Code::NotificationActionUnsupported)),
             }

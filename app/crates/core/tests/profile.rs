@@ -150,3 +150,31 @@ fn databases_from_before_the_education_type_are_upgraded() {
     let p = Store::open(&path).unwrap().get_profile().unwrap();
     assert_eq!((p.education[0].course.as_str(), p.education[0].level), ("Letras", None));
 }
+
+#[test]
+fn pasted_lists_become_skill_names() {
+    let names = |t: &str| parse_skill_list(t);
+    assert_eq!(names("React, TypeScript; Node.js\n- CI/CD\n• C++\n1. .NET\n2) C#"), ["React", "TypeScript", "Node.js", "CI/CD", "C++", ".NET", "C#"]);
+    assert_eq!(names("3D, 5S, react, REACT,, \n\n"), ["3D", "5S", "react"]);
+    assert_eq!(names("AWS (EC2, S3), Comunicação."), ["AWS (EC2, S3)", "Comunicação"]);
+    assert!(names(" \n, ;").is_empty());
+}
+
+#[test]
+fn skills_are_added_in_bulk_and_existing_names_are_kept() {
+    let (s, _) = store();
+    s.add_skill(SkillInput { name: "React".into(), aliases: vec!["ReactJS".into()], ..Default::default() }).unwrap();
+    let out = s.add_skills(&parse_skill_list("Vue, reactjs, REACT, Go")).unwrap();
+    assert_eq!(out.added.iter().map(|k| k.name.as_str()).collect::<Vec<_>>(), ["Vue", "Go"]);
+    assert_eq!(out.existing, ["reactjs", "REACT"]);
+    assert_eq!(s.get_profile().unwrap().skills.len(), 3);
+}
+
+#[test]
+fn changing_only_other_names_keeps_the_skill_revision() {
+    let (s, _) = store();
+    let k = s.add_skill(SkillInput { name: "React".into(), ..Default::default() }).unwrap();
+    let input = |name: &str| SkillInput { name: name.into(), aliases: vec!["ReactJS".into()], ..Default::default() };
+    assert_eq!(s.update_skill(&k.id, input("React"), None).unwrap().revision, k.revision);
+    assert!(s.update_skill(&k.id, input("React.js"), None).unwrap().revision > k.revision);
+}

@@ -610,3 +610,33 @@ fn draft_needs_confirmed_facts_and_reports_gaps() {
     assert!(cur.current.is_none());
     assert_eq!(cur.latest.unwrap().revision_id, d.revision_id);
 }
+
+#[test]
+fn agents_propose_other_names_in_one_card() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let (_, token) = connect(&s, &[Scope::ReadProfile]);
+    let a = AgentSession::new(&s, &token);
+    let other = s.add_skill(SkillInput { name: "Vue".into(), ..Default::default() }).unwrap();
+    let ask = |list: &[(&str, &[&str])]| {
+        a.suggest_profile_aliases(SuggestAliasesInput {
+            skills: list
+                .iter()
+                .map(|(id, names)| SkillAliasesInput { skill_id: id.to_string(), aliases: names.iter().map(|n| n.to_string()).collect() })
+                .collect(),
+        })
+    };
+    // "react" is a skill of its own and must not become another name of Vue.
+    let v = ask(&[(&ids.react, &["Biblioteca React"]), (&other.id, &["Vue 3", "react", "VUE 3"])]).unwrap();
+    assert!(s.find_skill_by_name("Vue 3").unwrap().is_none(), "profile unchanged until confirmed");
+    s.confirm_suggestion(&v.notification_id).unwrap();
+    assert_eq!(s.find_skill_by_name("vue 3").unwrap().unwrap().id, other.id);
+    assert_eq!(s.find_skill_by_name("biblioteca react").unwrap().unwrap().id, ids.react);
+    assert_eq!(s.find_skill_by_name("Vue").unwrap().unwrap().aliases, ["Vue 3"]);
+    // Nothing new left to propose, unknown skills and missing permission.
+    assert_eq!(ask(&[(&other.id, &["vue 3"])]).unwrap_err().code, ErrorCode::InvalidInput);
+    assert!(ask(&[("nope", &["x"])]).is_err());
+    let (_, no_scope) = connect(&s, &[Scope::EditApplications]);
+    let input = SuggestAliasesInput { skills: vec![SkillAliasesInput { skill_id: other.id.clone(), aliases: vec!["V".into()] }] };
+    assert!(AgentSession::new(&s, &no_scope).suggest_profile_aliases(input).is_err());
+}

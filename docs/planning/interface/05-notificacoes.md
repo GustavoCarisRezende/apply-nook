@@ -33,6 +33,7 @@ As sugestões por regra local da Montagem de currículo **não** são notificaç
 | Cadastro de vaga | Claude Desktop quer cadastrar Desenvolvedora Front-end Sênior · Rota Fintech | Lado a lado: **Pedido do agente** e **Registro parecido**. Quando o agente propôs uma resolução, ela aparece com o ícone de conector. | **Usar o registro existente**, **Criar outra vaga** e **Cancelar pedido** |
 | Proposta para o perfil: nova competência | Desempenho web, demonstrada na Vela Pagamentos | Competência e onde foi demonstrada | **Confirmar** e **Recusar** |
 | Proposta para o perfil: nova evidência | Testes automatizados no projeto Biblioteca de componentes acessíveis | Competência e o item que vira evidência | **Confirmar** e **Recusar** |
+| Proposta para o perfil: outros nomes | Outros nomes para 3 competências | Cada competência com os nomes propostos, num cartão só | **Confirmar** e **Recusar** |
 | Currículo | Rascunho da versão 1 da Lumi Saúde, criado pelo Claude Code | Quantos itens o agente usou e quantas lacunas apontou | **Revisar o rascunho**, que abre a Revisão, e **Descartar rascunho** |
 | Geração de PDF: pronto | PDF da versão 1 da Quintal Tech, gerado em segundo plano | Resultado da legibilidade e o lembrete de que o app recria e confere o PDF antes de salvar | **Ver análise e baixar** e **Marcar como vista** |
 | Geração de PDF: falha | Falha ao gerar a versão 2 da Atlas Varejo | Motivo da falha e que a versão continua aprovada | **Tentar gerar de novo**, que manda um novo pedido para a fila, e **Marcar como vista** |

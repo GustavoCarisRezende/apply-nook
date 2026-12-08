@@ -162,7 +162,9 @@ fn status_text(s: ApplicationStatus, lang: Lang) -> &'static str {
 fn kind_label(group_kind: &NotificationPayload, lang: Lang) -> String {
     match group_kind {
         NotificationPayload::IntakeRequest { .. } => lang.pick("Cadastro de vaga", "Job registration"),
-        NotificationPayload::ProfileSkillSuggestion { .. } | NotificationPayload::ProfileEvidenceSuggestion { .. } => {
+        NotificationPayload::ProfileSkillSuggestion { .. }
+        | NotificationPayload::ProfileEvidenceSuggestion { .. }
+        | NotificationPayload::ProfileAliasSuggestion { .. } => {
             lang.pick("Proposta para o perfil", "Profile proposal")
         }
         NotificationPayload::DraftCreated { .. } => lang.pick("Currículo", "Resume"),
@@ -365,6 +367,28 @@ fn card(ctx: &AppCtx, n: &Notification, changed: bool) -> NotifCard {
                 (Some(ResolutionResult::Confirmed), Lang::PtBr) => format!("Confirmada: {source_label} passou a ser evidência de {skill_name}."),
                 (Some(ResolutionResult::Confirmed), Lang::EnUs) => format!("Confirmed: {source_label} is now evidence of {skill_name}."),
                 _ => lang.pick("Recusada. O perfil não mudou.", "Refused. The profile did not change.").into(),
+            }
+            .into();
+        }
+        NotificationPayload::ProfileAliasSuggestion { items } => {
+            c.title = match (items.as_slice(), lang) {
+                ([one], Lang::PtBr) => format!("Outros nomes para {}", one.skill_name),
+                ([one], Lang::EnUs) => format!("Other names for {}", one.skill_name),
+                (all, Lang::PtBr) => format!("Outros nomes para {} competências", all.len()),
+                (all, Lang::EnUs) => format!("Other names for {} skills", all.len()),
+            }
+            .into();
+            let list: Vec<String> = items.iter().map(|i| format!("{}: {}", i.skill_name, i.aliases.join(", "))).collect();
+            c.text = format!(
+                "{}\n{}",
+                list.join("\n"),
+                lang.pick("Só entram no perfil se você confirmar.", "They only enter the profile if you confirm.")
+            )
+            .into();
+            push_confirm_refuse(&mut actions, lang, lang.pick("os outros nomes", "the other names"));
+            c.outcome = match n.result {
+                Some(ResolutionResult::Confirmed) => lang.pick("Confirmada: os outros nomes entraram no perfil.", "Confirmed: the other names were added to the profile."),
+                _ => lang.pick("Recusada. O perfil não mudou.", "Refused. The profile did not change."),
             }
             .into();
         }
