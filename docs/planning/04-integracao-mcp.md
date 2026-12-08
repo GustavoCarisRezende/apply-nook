@@ -20,6 +20,7 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 | Propor resolução de cadastro | Identificador da solicitação, ação sugerida, referência da revisão apresentada e chave da proposta | Proposta registrada para confirmação no desktop |
 | Atualizar candidatura | Identificador, versão conhecida e mudanças | Registro atualizado, evento no histórico ou conflito |
 | Consultar fatos do perfil | Termos, filtros e finalidade | Fatos permitidos, identificadores, vínculos e dependências relevantes |
+| Sugerir outros nomes | Competências existentes e os nomes propostos para cada uma | Proposta única em Notificações, aplicada só se a pessoa confirmar |
 | Criar ou revisar rascunho | Candidatura, versão esperada para edição, itens do perfil e redação proposta. A versão da descrição é usada quando disponível. | Rascunho, referências de origem, lacunas e estado de revisão |
 | Consultar revisão atual | Identificador da candidatura | Identificador da revisão, versão esperada e estado da aprovação quando disponíveis |
 | Solicitar geração e análise do PDF | Identificador da revisão com aprovação válida, versão esperada e chave da solicitação | Identificador do pedido e estado inicial de processamento em segundo plano |

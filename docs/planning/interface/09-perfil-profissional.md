@@ -75,6 +75,9 @@ Regras:
 - **Sem categoria:** a competência não tem campo de categoria. A especificação previa o campo, mas não definia nenhum uso para ele: o comparador ATS, as dependências entre competências e a montagem do currículo usam só o nome e os outros nomes. Usar a categoria para agrupar o currículo obrigaria a criar e manter categorias que mudam de uma área para outra. Decisão: remover o campo para simplificar o cadastro.
 - Nas experiências e nos projetos, as competências demonstradas aparecem como etiquetas.
 
+- **Adicionar várias** abre um painel para colar uma lista, separada por vírgula, ponto e vírgula ou uma por linha. Antes de salvar, ele mostra quantas são novas e quais já existem. As que já existem não são repetidas. Também aparece no passo a passo.
+- Mudar só os outros nomes não retira a aprovação de currículos, porque eles não aparecem no PDF.
+
 ## Sugestões do agente
 
 A especificação diz que uma associação sugerida pelo agente fica pendente até a pessoa confirmar. As sugestões não aparecem mais no Perfil: cada uma vira uma notificação em [Notificações](05-notificacoes.md), com **Confirmar** e **Recusar**. Ao confirmar, a competência ou a nova evidência entra no perfil.

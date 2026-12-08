@@ -2655,3 +2655,39 @@ msgstr "Which one?"
 #: ui/screens/profile/editor.slint
 msgid "Ex.: Residência médica, Intercâmbio"
 msgstr "E.g. Medical residency, Exchange program"
+
+#: ui/screens/profile_setup.slint
+msgid "Colar uma lista de competências"
+msgstr "Paste a list of skills"
+
+#: ui/screens/profile/editor.slint
+msgid "Lista de competências"
+msgstr "List of skills"
+
+#: ui/screens/profile/editor.slint
+msgid "React, TypeScript, Node.js"
+msgstr "React, TypeScript, Node.js"
+
+#: ui/screens/profile/editor.slint
+msgid "Cole a lista. Separe por vírgula, ponto e vírgula ou uma por linha."
+msgstr "Paste the list. Separate with commas, semicolons or one per line."
+
+#: ui/screens/profile/editor.slint
+msgid "Adicionar várias competências"
+msgstr "Add several skills"
+
+#: ui/screens/profile/editor.slint
+msgid "As que já existem no perfil não são repetidas."
+msgstr "The ones already in the profile are not repeated."
+
+#: ui/screens/profile/editor.slint
+msgid "Adicionar 1"
+msgstr "Add 1"
+
+#: ui/screens/profile/editor.slint
+msgid "Adicionar {}"
+msgstr "Add {}"
+
+#: ui/screens/profile/sections.slint
+msgid "Adicionar várias"
+msgstr "Add several"

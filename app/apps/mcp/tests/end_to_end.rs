@@ -84,7 +84,7 @@ fn tools_follow_the_granted_permissions() {
 
     let tools = c.request("tools/list", json!({}));
     let names = tools["result"]["tools"].as_array().unwrap();
-    assert_eq!(names.len(), 14, "{names:?}");
+    assert_eq!(names.len(), 15, "{names:?}");
 
     // A new connection has no permissions.
     let denied = c.call("list_applications", json!({}));

@@ -8,7 +8,7 @@ import { ProfileState, EditKind } from "profile/state.slint";
 import {
     IdentityPanel, ExperiencesTab, EducationTab, ProjectsTab, SkillsTab, LinksTab, ComplementaryTab
 } from "profile/sections.slint";
-import { EditorBody, NewSkillBody } from "profile/editor.slint";
+import { EditorBody, NewSkillBody, BulkSkillsBody, BulkSkillsDrawer } from "profile/editor.slint";
 
 export { ProfileState, EditKind }
 export { ExpRow, EduRow, ProjRow, SkillRow, LinkRow, MiniRow, PickItem } from "profile/state.slint";
@@ -64,6 +64,7 @@ export component ProfileOverlays inherits OverlayLayer {
         delete => { ProfileState.confirm-delete = true; }
         EditorBody { }
     }
+    if ProfileState.bulk-open: BulkSkillsDrawer { BulkSkillsBody { } }
     if ProfileState.sub-open: Drawer {
         max-panel-width: 460px;
         title: @tr("Nova competência");

@@ -183,6 +183,19 @@ pub struct SuggestEvidenceInput {
     pub source: SourceRef,
 }
 
+/// "Sugerir outros nomes" for one skill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillAliasesInput {
+    pub skill_id: String,
+    pub aliases: Vec<String>,
+}
+
+/// "Sugerir outros nomes" for one or more existing skills.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SuggestAliasesInput {
+    pub skills: Vec<SkillAliasesInput>,
+}
+
 /// A suggestion waiting for the person.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SuggestionView {
@@ -497,6 +510,23 @@ impl AgentSession<'_> {
             .suggest_evidence(&conn.origin(), &input.skill_id, input.source)
             .agent(&conn)?;
         Ok(suggestion(n.id, n.state))
+    }
+
+    /// Suggests other names for existing skills (`read_profile`), all in one card.
+    pub fn suggest_profile_aliases(&self, input: SuggestAliasesInput) -> AgentResult<SuggestionView> {
+        let conn = self.connect(&[Scope::ReadProfile])?;
+        if input.skills.is_empty() {
+            return Err(AgentError::missing("skills"));
+        }
+        let proposals: Vec<_> = input.skills.into_iter().map(|s| (s.skill_id, s.aliases)).collect();
+        match self.store.suggest_aliases(&conn.origin(), &proposals).agent(&conn)? {
+            Some(n) => Ok(suggestion(n.id, n.state)),
+            None => Err(AgentError::new(
+                super::ErrorCode::InvalidInput,
+                "The profile already uses every proposed name.",
+                "Check the aliases in query_profile and propose only names that are missing.",
+            )),
+        }
     }
 }
 
