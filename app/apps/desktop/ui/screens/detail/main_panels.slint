@@ -165,7 +165,10 @@ export component DescriptionPanel inherits Panel {
             height: DetailState.desc-expanded || !self.overflows ? t.preferred-height : root.collapsed-h;
             clip: true;
             t := Text {
+                // Without a width, a long line is centred and cut on both sides instead of wrapping.
+                x: 0;
                 y: 0;
+                width: body.width;
                 height: self.preferred-height;
                 text: DetailState.desc-text;
                 font-size: 14px;
