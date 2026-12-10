@@ -20,6 +20,7 @@ pub const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 pub fn create(ctx: &Rc<AppCtx>, start: Page, params: NavParams) -> Result<AppWindow, slint::PlatformError> {
     let app = AppWindow::new()?;
     i18n::bind_util(&app, ctx);
+    bind_focus_trap(&app);
     nav::bind(&app, ctx);
     screens::bind_all(&app, ctx);
 
@@ -30,6 +31,22 @@ pub fn create(ctx: &Rc<AppCtx>, start: Page, params: NavParams) -> Result<AppWin
     nav::go(&app, ctx, start, params, false);
     ctx.seen_token.set(ctx.change_token());
     Ok(app)
+}
+
+/// Dialogs and drawers keep the keyboard focus (see FocusTrap in overlays.slint): when a
+/// guard at one edge is reached, the Tab is replayed from the other edge, after the current
+/// key event has been handled.
+fn bind_focus_trap(app: &AppWindow) {
+    let weak = app.as_weak();
+    app.global::<crate::FocusTrap>().on_wrap(move |forward| {
+        let weak = weak.clone();
+        Timer::single_shot(Duration::ZERO, move || {
+            let Some(app) = weak.upgrade() else { return };
+            let key: slint::SharedString = if forward { slint::platform::Key::Tab } else { slint::platform::Key::Backtab }.into();
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: key.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: key });
+        });
+    });
 }
 
 /// Starts the periodic refresh. Keep the returned Timer alive.

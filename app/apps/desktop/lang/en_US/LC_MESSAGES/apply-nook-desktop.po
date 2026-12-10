@@ -2691,3 +2691,15 @@ msgstr "Add {}"
 #: ui/screens/profile/sections.slint
 msgid "Adicionar várias"
 msgstr "Add several"
+
+#: ui/screens/settings.slint
+msgid "Sobre o Apply Nook"
+msgstr "About Apply Nook"
+
+#: ui/screens/settings.slint
+msgid "Versão {}. Código aberto, sob a licença Apache 2.0."
+msgstr "Version {}. Open source, under the Apache 2.0 license."
+
+#: ui/screens/settings.slint
+msgid "Feito com Slint, usado sob a Slint Royalty-free License 2.0. Fontes Inter e Space Grotesk, sob a SIL Open Font License."
+msgstr "Made with Slint, used under the Slint Royalty-free License 2.0. Inter and Space Grotesk fonts, under the SIL Open Font License."

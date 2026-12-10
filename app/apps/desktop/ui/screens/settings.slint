@@ -1,6 +1,7 @@
 // Screen: Configurações — docs/planning/interface/15-configuracoes.md
 // Tabs: Geral (language + theme, applied immediately) and Backup e restauração
 // (16-backup-e-restauracao.md: make a copy, restore a copy with checks, progress and result).
+import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
@@ -17,6 +18,7 @@ export global SettingsState {
     in-out property <int> tab: 0;             // 0 Geral, 1 Backup e restauração (NavParams.tab)
     in-out property <int> lang-index: 0;      // 0 pt-BR, 1 en-US
     in-out property <int> theme-index: 0;     // 0 Escuro, 1 Claro
+    in property <string> app-version;
     callback set-lang(int);                   // Rust: switch translation, persist, refresh
     callback set-theme(int);                  // Rust: Theme.dark, persist
 
@@ -334,6 +336,16 @@ component GeneralTab inherits VerticalLayout {
             selected(i) => { SettingsState.set-theme(i); }
         }
         MutedText { text: @tr("A escolha fica salva neste computador e vale na próxima abertura."); font-size: 13px; }
+    }
+    Panel {
+        title: @tr("Sobre o Apply Nook");
+        MutedText { text: @tr("Versão {}. Código aberto, sob a licença Apache 2.0.", SettingsState.app-version); font-size: 13px; }
+        MutedText { text: @tr("Feito com Slint, usado sob a Slint Royalty-free License 2.0. Fontes Inter e Space Grotesk, sob a SIL Open Font License."); font-size: 13px; }
+        HorizontalLayout {
+            alignment: start;
+            // Official #MadeWithSlint badge (opens slint.dev); required by the Slint license.
+            AboutSlint { width: 280px; }
+        }
     }
 }
 

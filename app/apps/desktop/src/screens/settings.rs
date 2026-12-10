@@ -91,6 +91,7 @@ pub fn enter(app: &AppWindow, ctx: &Rc<AppCtx>, params: &NavParams) {
 }
 
 pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
+    app.global::<SettingsState>().set_app_version(env!("CARGO_PKG_VERSION").into());
     let st = app.global::<SettingsState>();
     let lang = ctx.lang();
     {

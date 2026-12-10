@@ -195,6 +195,10 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 - Etapa atual com fundo `--info-bg` e rótulo "ATUAL" em `--link`.
 - Caixa de seleção de 20 px à direita, com rótulo ligado ao nome da etapa.
 
+### Foco do teclado em diálogos e painéis
+
+- Com um diálogo ou painel lateral aberto, o Tab e o Shift+Tab circulam só pelos controles dele e nunca alcançam a página atrás. Ao abrir, o foco entra no diálogo.
+
 ### Painel lateral (drawer)
 
 - Abre pela direita sobre um fundo escurecido e desfocado (desfoque de 4 px).

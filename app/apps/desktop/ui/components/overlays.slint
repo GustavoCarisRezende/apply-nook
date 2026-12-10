@@ -18,6 +18,33 @@ import { Icon, ButtonBase } from "base.slint";
 import { PrimaryButton, SecondaryButton, DangerButton, IconButton } from "buttons.slint";
 import { ScrollView } from "std-widgets.slint";
 
+// Keyboard focus trap of dialogs and drawers (Slint has none). Two invisible guards sit at
+// the edges of the box: when Tab (or Shift+Tab) reaches one, the focus jumps to the other
+// guard and Rust replays the key, landing on the first (or last) control of the box. An
+// anchor between them takes the focus on opening, so the page behind is never reached.
+export global FocusTrap {
+    callback wrap(forward: bool);
+}
+
+component FocusGuard inherits FocusScope {
+    callback reached;
+    width: 1px;
+    height: 1px;
+    focus-on-click: false;
+    accessible-role: none;
+    focus-gained(reason) => {
+        if reason == FocusReason.tab-navigation { root.reached(); }
+    }
+}
+
+component FocusAnchor inherits FocusScope {
+    width: 1px;
+    height: 1px;
+    focus-on-click: false;
+    focus-on-tab-navigation: false;
+    accessible-role: none;
+}
+
 // Base of every screen's overlay host. Geometry is in window coordinates.
 export component OverlayLayer inherits Rectangle {
     in property <length> content-x;   // window x where the content column (inside padding) starts
@@ -64,6 +91,9 @@ export component Dialog inherits Rectangle {
         width: root.box-w;
         height: root.box-h;
         focus-on-click: false;
+        focus-on-tab-navigation: false;
+        trap-start := FocusGuard { reached => { trap-end.focus(); FocusTrap.wrap(false); } }
+        trap-anchor := FocusAnchor { }
         key-pressed(e) => {
             if e.text == Key.Escape { root.secondary(); return accept; }
             return reject;
@@ -116,8 +146,9 @@ export component Dialog inherits Rectangle {
                 }
             }
         }
+        trap-end := FocusGuard { reached => { trap-start.focus(); FocusTrap.wrap(true); } }
     }
-    init => { fs.focus(); }
+    init => { trap-anchor.focus(); }
 }
 
 // Side panel from the right over a dimmed window. The left edge sits on `left-edge`
@@ -150,6 +181,9 @@ export component Drawer inherits Rectangle {
         width: root.panel-width;
         height: root.height;
         focus-on-click: false;
+        focus-on-tab-navigation: false;
+        trap-start := FocusGuard { reached => { trap-end.focus(); FocusTrap.wrap(false); } }
+        trap-anchor := FocusAnchor { }
         key-pressed(e) => {
             if e.text == Key.Escape { root.closed(); return accept; }
             return reject;
@@ -217,8 +251,9 @@ export component Drawer inherits Rectangle {
                 }
             }
         }
+        trap-end := FocusGuard { reached => { trap-start.focus(); FocusTrap.wrap(true); } }
     }
-    init => { fs.focus(); }
+    init => { trap-anchor.focus(); }
 }
 
 // Tooltip box (max 280px, --surface, --border-strong, shadow, arrow pointing down).

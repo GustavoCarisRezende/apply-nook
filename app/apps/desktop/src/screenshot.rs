@@ -137,6 +137,7 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
             Some(match k {
                 "enter" | "return" => slint::platform::Key::Return.into(),
                 "tab" => slint::platform::Key::Tab.into(),
+                "backtab" => slint::platform::Key::Backtab.into(),
                 "esc" | "escape" => slint::platform::Key::Escape.into(),
                 "space" => " ".into(),
                 "down" => slint::platform::Key::DownArrow.into(),
