@@ -1,4 +1,5 @@
 // Apply Nook main window: shell + routing + window-level overlay layer.
+import { FocusTrap } from "components/lib.slint";
 import "../fonts/inter/Inter-Regular.ttf";
 import "../fonts/inter/Inter-Medium.ttf";
 import "../fonts/inter/Inter-SemiBold.ttf";
@@ -29,7 +30,7 @@ import { SettingsScreen, SettingsState, SettingsOverlays, BackupCheck } from "sc
 import { CatalogScreen, CatalogState, CatalogOverlays } from "screens/catalog.slint";
 
 // Everything Rust needs to reach.
-export { Theme, Icons, Nav, Page, NavParams, L10n, Locale, Util, InputMask, AppStatus, WhenTone, PieSlice, LineSeries, Shell, ServiceTone }
+export { FocusTrap, Theme, Icons, Nav, Page, NavParams, L10n, Locale, Util, InputMask, AppStatus, WhenTone, PieSlice, LineSeries, Shell, ServiceTone }
 export { FirstRunState, HomeState, NotificationsState, ApplicationsState, AppRow, DupItem, DetailState, ProfileState }
 export { BuilderState, ReviewState, AnalysisState, ArchivedState, ArchivedRow, AgentState, SettingsState, BackupCheck, CatalogState }
 export { NotifCard, NotifAction }
