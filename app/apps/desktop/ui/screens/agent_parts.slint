@@ -143,6 +143,25 @@ export component ConnectGuide inherits VerticalLayout {
     in property <string> error;
     callback open-folder();
     spacing: 16px;
+    // Consent moment: shown before the connection exists (decision of 2026-12-11).
+    Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.banner-border;
+        background: Theme.info-bg;
+        accessible-role: AccessibleRole.text;
+        accessible-label: @tr("O que o agente poderá ler pode ser processado fora do seu computador, pelo provedor do cliente de IA. Ele receberá as cinco permissões; você pode desmarcar qualquer uma depois que ele conectar.");
+        HorizontalLayout {
+            padding: 12px;
+            Text {
+                text: @tr("O que o agente poderá ler pode ser processado fora do seu computador, pelo provedor do cliente de IA. Ele receberá as cinco permissões; você pode desmarcar qualquer uma depois que ele conectar.");
+                font-size: 13.5px;
+                color: Theme.text;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+    }
     GuideStep {
         number: 1;
         Text { text: root.step1; font-size: 14px; color: Theme.text; wrap: word-wrap; }

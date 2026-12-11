@@ -227,7 +227,7 @@ pub(crate) fn apply_install_event(view: &mut InstallView, event: Event) -> Optio
     }
 }
 
-/// Creates the connection for `kind` (no scopes, token shown once).
+/// Creates the connection for `kind` (all five scopes, token shown once).
 pub(crate) fn begin_connection(ctx: &AppCtx, kind: ClientKind) -> Result<ConnectSession, CoreError> {
     let created = ctx.store.create_connection(kind, service_ctl::client_name(kind))?;
     Ok(ConnectSession { kind, connection_id: created.connection.id, token: created.token, phase: 0 })
@@ -638,8 +638,8 @@ fn finish_connect(app: &AppWindow, ctx: &Rc<AppCtx>) {
         l.notes[kind_index(session.kind)] = ctx
             .lang()
             .pick(
-                "Conexão criada sem permissões. Marque o que este agente pode acessar.",
-                "Connection created without permissions. Choose what this agent can access.",
+                "Conexão criada com as cinco permissões. Desmarque as que este agente não deve ter.",
+                "Connection created with all five permissions. Uncheck the ones this agent should not have.",
             )
             .into();
     });
@@ -849,8 +849,8 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
                     timeout_text(lang, s.kind)
                 } else {
                     match lang {
-                        Lang::PtBr => format!("Conexão recebida do {name}. Ela foi ligada ao perfil {profile}, ainda sem permissões."),
-                        Lang::EnUs => format!("Connection received from {name}. It was linked to the {profile} profile, still without permissions."),
+                        Lang::PtBr => format!("Conexão recebida do {name}. Ela foi ligada ao perfil {profile}, com as cinco permissões."),
+                        Lang::EnUs => format!("Connection received from {name}. It was linked to the {profile} profile, with all five permissions."),
                     }
                 }
                 .into(),
@@ -1015,7 +1015,7 @@ fn revoke_text(lang: Lang, n: i64) -> String {
             } else {
                 "Cadastros que aguardam confirmação são cancelados. ".into()
             };
-            format!("A credencial desta conexão deixa de valer e todas as permissões são retiradas. {jobs}Para usar de novo, conecte outra vez: a conexão começa sem permissões.")
+            format!("A credencial desta conexão deixa de valer e todas as permissões são retiradas. {jobs}Para usar de novo, conecte outra vez: a nova conexão vem com as cinco permissões.")
         }
         Lang::EnUs => {
             let jobs = if n > 0 {
@@ -1026,7 +1026,7 @@ fn revoke_text(lang: Lang, n: i64) -> String {
             } else {
                 "Registrations awaiting confirmation are cancelled. ".into()
             };
-            format!("This connection's credential stops working and every permission is removed. {jobs}To use it again, connect once more: the connection starts without permissions.")
+            format!("This connection's credential stops working and every permission is removed. {jobs}To use it again, connect once more: the new connection comes with all five permissions.")
         }
     }
 }

@@ -255,7 +255,7 @@ component ConnCard inherits Rectangle {
                 toggled(i, v) => { AgentState.set-scope(root.conn.kind, i, v); }
             }
             if !root.conn.scopes[0] && !root.conn.scopes[1] && !root.conn.scopes[2] && !root.conn.scopes[3] && !root.conn.scopes[4]: Text {
-                text: @tr("Sem permissões: o agente ainda não consegue fazer nada. Marque o que ele pode acessar.");
+                text: @tr("Sem permissões: o agente não consegue fazer nada. Marque o que ele pode acessar.");
                 font-size: 13px;
                 font-italic: true;
                 color: Theme.muted;
@@ -469,7 +469,7 @@ export component AgentOverlays inherits OverlayLayer {
     if AgentState.connect-kind >= 0: Drawer {
         title: AgentState.connect-title;
         context: AgentState.connect-intro;
-        primary-text: @tr("Escolher as permissões");
+        primary-text: @tr("Concluir");
         primary-enabled: AgentState.connect-phase == 2;
         closed => { AgentState.close-connect(); }
         primary => { AgentState.finish-connect(); }
@@ -479,7 +479,7 @@ export component AgentOverlays inherits OverlayLayer {
             command: AgentState.connect-command;
             config-path: AgentState.connect-config-path;
             step2: AgentState.connect-step2;
-            step3: @tr("Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela começa sem permissões.");
+            step3: @tr("Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela vem com as cinco permissões.");
             test-phase: AgentState.connect-phase;
             result: AgentState.connect-result;
             error: AgentState.connect-error;

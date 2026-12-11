@@ -14,16 +14,20 @@
 //! and authorization never depends on content.
 
 mod applications;
+mod batch;
 mod filter;
 mod generation;
 mod profile;
 mod resumes;
+mod workflow;
 
 pub use applications::*;
+pub use batch::*;
 pub use filter::Redactor;
 pub use generation::*;
 pub use profile::*;
 pub use resumes::*;
+pub use workflow::*;
 
 use crate::db::Store;
 use crate::error::{Code, CoreError};
@@ -251,6 +255,14 @@ str_enum! {
         ReadScopeNeeded => "read_scope_needed",
         ExcerptsHidden => "excerpts_hidden",
         PartiallyApplied => "partially_applied",
+        /// A write tool ran outside the stage that lists it ("Fluxo por etapas").
+        OutOfStage => "out_of_stage",
+        /// `wait_for_batch`: the person answered every request of the batch.
+        BatchResolved => "batch_resolved",
+        /// `wait_for_batch`: requests of the batch still wait for the person.
+        BatchOpen => "batch_open",
+        /// `wait_for_batch`: no batch is waiting for this application.
+        NoBatch => "no_batch",
     }
 }
 

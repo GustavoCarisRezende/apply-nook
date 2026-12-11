@@ -409,8 +409,8 @@ msgid "Permissões"
 msgstr "Permissions"
 
 #: ui/screens/agent.slint
-msgid "Sem permissões: o agente ainda não consegue fazer nada. Marque o que ele pode acessar."
-msgstr "No permissions: the agent can't do anything yet. Check what it may access."
+msgid "Sem permissões: o agente não consegue fazer nada. Marque o que ele pode acessar."
+msgstr "No permissions: the agent can't do anything. Check what it may access."
 
 #: ui/screens/agent.slint
 msgid "Conexões"
@@ -521,8 +521,8 @@ msgid "Arquivar, excluir, alterar o perfil, aprovar versões e salvar PDFs são 
 msgstr "Archiving, deleting, changing the profile, approving versions and saving PDFs are done here, by you. Agent requests that need your decision appear in Notifications."
 
 #: ui/screens/agent.slint
-msgid "Escolher as permissões"
-msgstr "Choose permissions"
+msgid "Concluir"
+msgstr "Done"
 
 #: ui/screens/agent.slint
 msgid "Teste a conexão. Uma conexão nova começa sem permissões: depois do teste, escolha o que o agente pode acessar."
@@ -2571,8 +2571,8 @@ msgid "A cópia vai para {}"
 msgstr "The copy goes to {}"
 
 #: ui/screens/agent.slint
-msgid "Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela começa sem permissões."
-msgstr "No click needed: when the client opens, it calls Apply Nook with the credential from step 1 and this screen shows the connection. It starts without permissions."
+msgid "Não precisa clicar em nada: quando o cliente abrir, ele chama o Apply Nook com a credencial do passo 1 e esta tela mostra a conexão. Ela vem com as cinco permissões."
+msgstr "No click needed: when the client opens, it calls Apply Nook with the credential from step 1 and this screen shows the connection. It comes with all five permissions."
 
 #: ui/screens/first_run.slint
 msgid "Importar meus dados"
@@ -2849,3 +2849,7 @@ msgstr "No benefits listed."
 
 msgid "Um por linha. O agente de IA preenche a partir da descrição da vaga, e você pode ajustar."
 msgstr "One per line. The AI agent fills them in from the job description, and you can adjust them."
+
+#: ui/screens/agent_parts.slint
+msgid "O que o agente poderá ler pode ser processado fora do seu computador, pelo provedor do cliente de IA. Ele receberá as cinco permissões; você pode desmarcar qualquer uma depois que ele conectar."
+msgstr "What the agent can read may be processed outside your computer, by the AI client's provider. It will receive all five permissions; you can uncheck any of them after it connects."

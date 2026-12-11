@@ -19,6 +19,14 @@ export struct NotifAction {
     style: int,
 }
 
+// One suggestion inside an application package: decided on its own.
+export struct NotifRow {
+    id: string,           // notification id of the suggestion
+    title: string,
+    text: string,
+    actions: [NotifAction],
+}
+
 export struct NotifCard {
     id: string,
     kind-label: string,   // "CADASTRO DE VAGA" (already upper case)
@@ -35,6 +43,8 @@ export struct NotifCard {
     proposal: string,     // "O Claude Desktop propõe usar o registro existente."
     note: string,         // "Os registros mudaram…" after DataChanged
     actions: [NotifAction],
+    // Package of the application: the profile suggestions that travel with the draft.
+    rows: [NotifRow],
     // Resolved
     outcome: string,
     open-label: string,
@@ -108,6 +118,46 @@ component NotifCardView inherits Rectangle {
             }
             Text { text: root.card.title; font-size: 15.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
             if root.card.text != "": Text { text: root.card.text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+
+            if root.card.rows.length > 0: VerticalLayout {
+                spacing: 8px;
+                accessible-role: list;
+                accessible-label: @tr("Sugestões para o perfil neste pacote");
+                for r in root.card.rows: Rectangle {
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: Theme.surface2;
+                    accessible-role: groupbox;
+                    accessible-label: r.title;
+                    VerticalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 6px;
+                        Text { text: r.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                        if r.text != "": Text { text: r.text; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+                        FlexboxLayout {
+                            spacing: 8px;
+                            padding-top: 2px;
+                            cross-axis-alignment: center;
+                            for a in r.actions: HorizontalLayout {
+                                if a.style == 0: PrimaryButton {
+                                    text: a.label;
+                                    accessible-label: a.aria;
+                                    clicked => { NotificationsState.act(r.id, a.code); }
+                                }
+                                if a.style != 0: SecondaryButton {
+                                    text: a.label;
+                                    accessible-label: a.aria;
+                                    clicked => { NotificationsState.act(r.id, a.code); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if root.card.has-cmp && !root.stack-cmp: HorizontalLayout {
                 spacing: 12px;

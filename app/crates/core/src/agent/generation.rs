@@ -1,6 +1,7 @@
 //! Background PDF generation requests, their state and the analysis report.
 
-use super::{require_key, AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, GuidanceCode};
+use super::{require_key, AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, GuidanceCode, Workflow};
+use crate::mcp::Connection;
 use crate::generation::{CancelReason, Coverage, CoverageUnavailable, JobReply, JobStage, JobState, Verdict};
 use crate::mcp::{Scope, ServiceState};
 use crate::model::Lang;
@@ -37,6 +38,8 @@ pub struct JobView {
     /// Effective state of the local service.
     pub service_state: ServiceState,
     pub guidance: Vec<Guidance>,
+    /// Stage of the job's application, when it still exists.
+    pub workflow: Option<Workflow>,
 }
 
 /// "Consultar análise".
@@ -128,7 +131,7 @@ impl AgentSession<'_> {
             .unwrap_or(ServiceState::Unavailable)
     }
 
-    fn job_view(&self, r: JobReply) -> JobView {
+    fn job_view(&self, conn: &Connection, r: JobReply) -> JobView {
         let service_state = self.service_state();
         let mut guidance = Vec::new();
         let retry_possible = r.state == JobState::Failed;
@@ -168,6 +171,11 @@ impl AgentSession<'_> {
                 "The request was cancelled (final state). A new generation needs a new valid request with a new key.",
             )),
         }
+        let workflow = r
+            .revision_id
+            .as_deref()
+            .and_then(|rid| self.store.get_revision(rid).ok())
+            .and_then(|rev| self.workflow_of(conn, &rev.application_id).ok());
         JobView {
             job_id: r.job_id,
             state: r.state,
@@ -182,6 +190,7 @@ impl AgentSession<'_> {
             revision_id: r.revision_id,
             service_state,
             guidance,
+            workflow,
         }
     }
 
@@ -197,14 +206,14 @@ impl AgentSession<'_> {
             .store
             .mcp_request_generation(&conn, input.revision.trim(), input.expected_version, &key)
             .agent(&conn)?;
-        Ok(self.job_view(reply))
+        Ok(self.job_view(&conn, reply))
     }
 
     /// "Consultar geração" (`generate_pdf`; others' requests also `read_applications`).
     pub fn get_generation(&self, job_id: &str) -> AgentResult<JobView> {
         let conn = self.connect(&[Scope::GeneratePdf])?;
         let reply = self.store.mcp_get_job(&conn, job_id).agent(&conn)?;
-        Ok(self.job_view(reply))
+        Ok(self.job_view(&conn, reply))
     }
 
     /// "Consultar análise". Basic technical state with `generate_pdf` (own requests);

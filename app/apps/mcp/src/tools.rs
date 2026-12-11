@@ -255,12 +255,18 @@ pub struct SuggestSkillParams {
     /// Experiences/projects of the profile that evidence the skill.
     #[serde(default)]
     pub evidence: Vec<SourceRefParams>,
+    /// Application you are preparing: the suggestion then arrives in the same card as its draft. Needs read_applications.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SuggestEvidenceParams {
     pub skill_id: String,
     pub source: SourceRefParams,
+    /// Application you are preparing (optional, needs read_applications).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -275,6 +281,9 @@ pub struct SkillAliasesParams {
 pub struct SuggestAliasesParams {
     /// Send every skill in one call: the person gets a single card to confirm.
     pub skills: Vec<SkillAliasesParams>,
+    /// Application you are preparing (optional, needs read_applications).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -328,6 +337,15 @@ pub struct RequestGenerationParams {
 pub struct JobIdParams {
     /// Generation request id returned by request_pdf_generation.
     pub job_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct WaitForBatchParams {
+    /// Application whose batch of requests you are waiting for.
+    pub application_id: String,
+    /// Seconds to wait for the person's answers (default 45, at most 50; 0 only looks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_seconds: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

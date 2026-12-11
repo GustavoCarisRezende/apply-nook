@@ -34,7 +34,8 @@ str_enum! {
 }
 
 str_enum! {
-    /// Permission scopes of a connection (a new connection has none).
+    /// Permission scopes of a connection. A new connection starts with all of them
+    /// ([`Scope::ALL`]); the person unchecks the ones the agent must not have.
     pub enum Scope {
         /// "Ler candidaturas".
         ReadApplications => "read_applications",
@@ -210,7 +211,9 @@ fn revoke_in(ctx: &Ctx<'_>, connection_id: &str) -> Result<ScopeChangeOutcome> {
 }
 
 impl Store {
-    /// Registers a connection for a client. It starts **without scopes**. The returned
+    /// Registers a connection for a client. It starts with **all five scopes**
+    /// ([`Scope::ALL`], decision of 2026-12-11): the person unchecks the ones the agent
+    /// must not have, and only the desktop ever grants or widens scopes. The returned
     /// token is shown once; only its hash is stored.
     pub fn create_connection(&self, client_kind: ClientKind, display_name: &str) -> Result<NewConnection> {
         let display_name = crate::util::required(display_name, "display_name")?;
@@ -222,6 +225,13 @@ impl Store {
                  VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![id, client_kind, display_name, token_hash(&token), ts(ctx.now())],
             )?;
+            let now = ts(ctx.now());
+            for scope in Scope::ALL {
+                ctx.execute(
+                    "INSERT INTO mcp_scopes (connection_id, scope, granted_at) VALUES (?1, ?2, ?3)",
+                    params![id, scope, now],
+                )?;
+            }
             Ok(NewConnection {
                 connection: get(ctx, &id)?,
                 token,
