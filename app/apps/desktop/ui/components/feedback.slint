@@ -188,6 +188,7 @@ export component TimelineItem inherits HorizontalLayout {
     in property <string> title;
     in property <string> meta;
     in property <bool> last;
+    in property <bool> minor;     // routine event: 13px/500 title, no second line
     spacing: 12px;
     Text { width: 56px; text: root.date; font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: top; }
     Rectangle {
@@ -208,8 +209,8 @@ export component TimelineItem inherits HorizontalLayout {
         horizontal-stretch: 1;
         spacing: 3px;
         padding-bottom: root.last ? 0px : 18px;
-        Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-        if root.meta != "": Text { text: root.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        Text { text: root.title; font-size: root.minor ? 13px : 14px; font-weight: root.minor ? 500 : 600; color: root.minor ? Theme.muted : Theme.text; wrap: word-wrap; }
+        if root.meta != "" && !root.minor: Text { text: root.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
     }
 }
 

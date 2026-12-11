@@ -5,7 +5,7 @@ import { L10n } from "../../l10n.slint";
 import { AppStatus } from "../../types.slint";
 import {
     Icon, ButtonBase, OverlayLayer, Dialog, Drawer, Field, TextArea, DateField, Select, CheckBox,
-    RadioGroup, IconButton, AddButton, StepCircle, StepState, MutedText, Notice, FieldMessage
+    RadioButton, IconButton, AddButton, StepCircle, StepState, MutedText, Notice, FieldMessage, FormGroup, Overline
 } from "../../components/lib.slint";
 import { DetailState, DetailDraftStep } from "state.slint";
 
@@ -104,6 +104,14 @@ component DraftItem inherits Rectangle {
     }
 }
 
+// One status of the "Mudar situação" dialog, laid out in two columns.
+component StatusOption inherits RadioButton {
+    in property <int> index;
+    min-height: 40px;
+    checked: DetailState.status-index == root.index;
+    clicked => { DetailState.status-index = root.index; }
+}
+
 export component DetailOverlays inherits OverlayLayer {
     // Drawer edge on the divider between the 5/8 and 3/8 columns (two columns from 900px).
     property <length> edge: root.avail >= 900px ? root.content-x + (root.avail - 20px) * 5 / 8 + 10px : 0px;
@@ -144,14 +152,19 @@ export component DetailOverlays inherits OverlayLayer {
             text: @tr("Salvar cria uma nova versão do anúncio e guarda a anterior. As versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo.");
         }
         if !DetailState.desc-has-approvals: MutedText { text: @tr("Salvar cria uma nova versão do anúncio. A versão anterior fica guardada."); }
-        TextArea {
-            label: @tr("Texto do anúncio");
-            required: true;
-            min-lines: 14;
-            autofocus: true;
-            placeholder: @tr("Cole aqui o texto completo da vaga");
-            text <=> DetailState.desc-edit-text;
-            error: DetailState.desc-edit-error;
+        FormGroup {
+            first: true;
+            title: @tr("TEXTO DO ANÚNCIO");
+            TextArea {
+                label: @tr("Texto do anúncio");
+                hide-label: true;
+                required: true;
+                min-lines: 14;
+                autofocus: true;
+                placeholder: @tr("Cole aqui o texto completo da vaga");
+                text <=> DetailState.desc-edit-text;
+                error: DetailState.desc-edit-error;
+            }
         }
     }
 
@@ -162,18 +175,46 @@ export component DetailOverlays inherits OverlayLayer {
         primary-text: @tr("Salvar alterações");
         closed => { DetailState.det-open = false; }
         primary => { DetailState.save-details(); }
-        Field { label: @tr("Cargo"); required: true; autofocus: true; text <=> DetailState.det-title; error: DetailState.det-title-error; }
-        Field { label: @tr("Empresa"); required: true; text <=> DetailState.det-company; error: DetailState.det-company-error; }
-        Field { label: @tr("Link do anúncio"); placeholder: @tr("https://"); input-type: InputType.text; text <=> DetailState.det-url; }
-        Field { label: @tr("Fonte"); placeholder: @tr("Ex.: LinkedIn"); text <=> DetailState.det-source; }
-        Select {
-            label: @tr("Modalidade");
-            options: [@tr("Não informado"), @tr("Remoto"), @tr("Híbrido"), @tr("Presencial")];
-            current-index <=> DetailState.det-mode-index;
+        FormGroup {
+            first: true;
+            title: @tr("VAGA");
+            Field { label: @tr("Cargo"); required: true; autofocus: true; text <=> DetailState.det-title; error: DetailState.det-title-error; }
+            Field { label: @tr("Empresa"); required: true; text <=> DetailState.det-company; error: DetailState.det-company-error; }
+            Field { label: @tr("Link do anúncio"); placeholder: @tr("https://"); input-type: InputType.text; text <=> DetailState.det-url; }
         }
-        Field { label: @tr("Local"); placeholder: @tr("Ex.: São Paulo"); text <=> DetailState.det-location; }
-        Field { label: @tr("Vínculo"); placeholder: @tr("Ex.: CLT, PJ"); text <=> DetailState.det-contract; }
-        Field { label: @tr("Faixa salarial"); placeholder: @tr("Ex.: R$ 12.000 a R$ 15.000"); text <=> DetailState.det-salary; }
+        FormGroup {
+            title: @tr("LOCAL E VÍNCULO");
+            HorizontalLayout {
+                spacing: 16px;
+                Select {
+                    horizontal-stretch: 1;
+                    label: @tr("Modalidade");
+                    options: [@tr("Não informado"), @tr("Remoto"), @tr("Híbrido"), @tr("Presencial")];
+                    current-index <=> DetailState.det-mode-index;
+                }
+                Field { horizontal-stretch: 1; label: @tr("Local"); placeholder: @tr("Ex.: São Paulo"); text <=> DetailState.det-location; }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                Field { horizontal-stretch: 1; label: @tr("Vínculo"); placeholder: @tr("Ex.: CLT, PJ"); text <=> DetailState.det-contract; }
+                Field { horizontal-stretch: 1; label: @tr("Faixa salarial"); placeholder: @tr("Ex.: R$ 12.000 a R$ 15.000"); text <=> DetailState.det-salary; }
+            }
+        }
+        FormGroup {
+            title: @tr("BENEFÍCIOS");
+            TextArea {
+                label: @tr("Benefícios");
+                hide-label: true;
+                min-lines: 5;
+                placeholder: @tr("Ex.: Vale-refeição\nPlano de saúde\nAuxílio home office");
+                hint: @tr("Um por linha. O agente de IA preenche a partir da descrição da vaga, e você pode ajustar.");
+                text <=> DetailState.det-benefits;
+            }
+        }
+        FormGroup {
+            title: @tr("ORIGEM");
+            Field { label: @tr("Fonte"); placeholder: @tr("Ex.: LinkedIn"); text <=> DetailState.det-source; }
+        }
     }
 
     if DetailState.status-open: Dialog {
@@ -184,17 +225,26 @@ export component DetailOverlays inherits OverlayLayer {
         primary-text: @tr("Salvar situação");
         secondary => { DetailState.status-open = false; }
         primary => { DetailState.save-status(); }
-        RadioGroup {
-            label: @tr("Situação");
-            options: [
-                { text: L10n.status(AppStatus.saved), description: "", enabled: true },
-                { text: L10n.status(AppStatus.preparing), description: "", enabled: true },
-                { text: L10n.status(AppStatus.sent), description: "", enabled: true },
-                { text: L10n.status(AppStatus.in-process), description: "", enabled: true },
-                { text: L10n.status(AppStatus.offer), description: "", enabled: true },
-                { text: L10n.status(AppStatus.closed), description: "", enabled: true },
-            ];
-            current-index <=> DetailState.status-index;
+        VerticalLayout {
+            spacing: 4px;
+            accessible-role: groupbox;
+            accessible-label: @tr("Situação");
+            Overline { text: @tr("SITUAÇÃO"); }
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    StatusOption { text: L10n.status(AppStatus.saved); index: 0; }
+                    StatusOption { text: L10n.status(AppStatus.preparing); index: 1; }
+                    StatusOption { text: L10n.status(AppStatus.sent); index: 2; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    StatusOption { text: L10n.status(AppStatus.in-process); index: 3; }
+                    StatusOption { text: L10n.status(AppStatus.offer); index: 4; }
+                    StatusOption { text: L10n.status(AppStatus.closed); index: 5; }
+                }
+            }
         }
         if DetailState.status-index == 5: Select {
             label: @tr("Motivo do encerramento");

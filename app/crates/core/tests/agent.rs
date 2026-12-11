@@ -640,3 +640,91 @@ fn agents_propose_other_names_in_one_card() {
     let input = SuggestAliasesInput { skills: vec![SkillAliasesInput { skill_id: other.id.clone(), aliases: vec!["V".into()] }] };
     assert!(AgentSession::new(&s, &no_scope).suggest_profile_aliases(input).is_err());
 }
+
+#[test]
+fn agent_registers_stages_and_benefits_from_the_posting() {
+    let (s, _) = store();
+    let (_, token) = connect(&s, &[Scope::EditApplications, Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    let mut input = create_input("k-posting", "Dev Back-end", "Ferrugem");
+    input.description = Some("Etapas: triagem, entrevista com RH, teste técnico e entrevista final.".into());
+    input.benefits = vec!["Vale-refeição".into(), " plano de saúde ".into(), "VALE-REFEIÇÃO".into(), "".into()];
+    input.steps = vec![
+        NewStepInput { title: "Triagem do currículo".into(), ..Default::default() },
+        NewStepInput { title: "Entrevista com RH".into(), description: Some("30 minutos".into()), ..Default::default() },
+        NewStepInput { title: "triagem do currículo".into(), ..Default::default() },
+        NewStepInput { title: "Teste técnico".into(), ..Default::default() },
+    ];
+    let reply = a.create_application(input.clone()).unwrap();
+    let id = reply.application_id.clone().expect("read scope returns the id");
+    let view = a.get_application(&id).unwrap();
+    assert_eq!(view.benefits, vec!["Vale-refeição", "plano de saúde"], "trimmed, without empties or repeats");
+    let titles: Vec<_> = view.steps.iter().map(|x| x.title.as_deref().unwrap_or("")).collect();
+    assert_eq!(titles, ["Triagem do currículo", "Entrevista com RH", "Teste técnico"]);
+    assert_eq!(view.steps_total, 3);
+    assert_eq!(view.steps_done, 0);
+
+    // Repeating the request returns the same application, never a second process.
+    let again = a.create_application(input).unwrap();
+    assert_eq!(again.application_id.as_deref(), Some(id.as_str()));
+    assert_eq!(a.get_application(&id).unwrap().steps_total, 3);
+
+    // A step without a title is refused before anything is written.
+    let mut bad = create_input("k-bad", "Dev", "Outra");
+    bad.steps = vec![NewStepInput { title: "  ".into(), ..Default::default() }];
+    assert!(a.create_application(bad).is_err());
+}
+
+#[test]
+fn agent_completes_an_existing_application_without_duplicating_stages() {
+    let (s, _) = store();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[Scope::EditApplications, Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &token);
+    let stages = |names: &[&str]| StepsInput {
+        add: names.iter().map(|n| NewStepInput { title: (*n).into(), ..Default::default() }).collect(),
+        ..Default::default()
+    };
+    let v = a.get_application(&app.id).unwrap().version;
+    let up = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(v),
+            changes: ApplicationChanges {
+                details: Some(DetailsInput { benefits: Some(vec!["Plano de saúde".into(), "Gympass".into()]), ..Default::default() }),
+                steps: Some(stages(&["Triagem", "Teste técnico"])),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    let v = up.version.unwrap();
+    // Sending the whole list again only adds what is new; the new benefits replace the old ones.
+    let up = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(v),
+            changes: ApplicationChanges {
+                details: Some(DetailsInput { benefits: Some(vec!["Gympass".into()]), ..Default::default() }),
+                steps: Some(stages(&["triagem", "Teste técnico", "Entrevista final"])),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    let view = up.application.unwrap();
+    assert_eq!(view.benefits, vec!["Gympass"]);
+    let titles: Vec<_> = view.steps.iter().map(|x| x.title.as_deref().unwrap_or("")).collect();
+    assert_eq!(titles, ["Triagem", "Teste técnico", "Entrevista final"]);
+
+    // An empty list clears the benefits.
+    let up = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(view.version),
+            changes: ApplicationChanges {
+                details: Some(DetailsInput { benefits: Some(vec![]), ..Default::default() }),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    assert!(up.application.unwrap().benefits.is_empty());
+}

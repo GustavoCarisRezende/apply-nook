@@ -106,6 +106,18 @@ pub fn clean_opt(value: Option<String>) -> Option<String> {
     })
 }
 
+/// Trims every text, drops the empty ones and the repeats (ignoring case), keeping the order.
+pub fn clean_list(values: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for v in values {
+        let t = v.trim();
+        if !t.is_empty() && !out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) {
+            out.push(t.to_owned());
+        }
+    }
+    out
+}
+
 /// Trims a required value, failing with [`crate::Code::RequiredField`] when empty.
 pub fn required(value: &str, field: &'static str) -> Result<String> {
     let t = value.trim();

@@ -27,9 +27,11 @@ export component Panel inherits Card {
         padding-top: root.pad-y;
         padding-bottom: root.pad-y;
         spacing: root.spacing;
+        // A panel taller than its content keeps the content at the top instead of spreading it.
+        alignment: start;
         if root.title != "": VerticalLayout {
             spacing: 4px;
-            Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: root.title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
             if root.subtitle != "": Text { text: root.subtitle; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
         }
         @children
@@ -45,7 +47,7 @@ export component PanelHeader inherits HorizontalLayout {
         horizontal-stretch: 1;
         alignment: center;
         spacing: 4px;
-        Text { text: root.title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        Text { text: root.title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
         if root.subtitle != "": Text { text: root.subtitle; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
     }
     HorizontalLayout {
@@ -153,4 +155,27 @@ export component FactRow inherits HorizontalLayout {
         font-weight: root.empty ? 400 : 500;
         wrap: word-wrap;
     }
+}
+
+// Card of a list: rows are separated by hairlines drawn by the rows themselves (never a card
+// inside a card). Clips the rows to the rounded corners.
+export component ListCard inherits Rectangle {
+    background: Theme.surface;
+    border-color: Theme.border;
+    border-width: 1px;
+    border-radius: Theme.radius;
+    clip: true;
+    VerticalLayout { @children }
+}
+
+// Group of fields in a side panel: hairline above (except the first), 12px uppercase title
+// and the fields below (docs: 02-padroes-de-design.md "Hierarquia").
+export component FormGroup inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> first;
+    spacing: 14px;
+    alignment: start;
+    if !root.first: Rectangle { height: 1px; background: Theme.border; }
+    if root.title != "": Overline { text: root.title; }
+    @children
 }

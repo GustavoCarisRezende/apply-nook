@@ -10,6 +10,8 @@ export struct TabItem {
     pending: int,
     // true hides the count
     hide-count: bool,
+    // FilterButtons only: the count turns --danger when above zero and the filter is not selected
+    hot: bool,
 }
 
 // Status tabs: pills (40px, full radius) with name + count. Active: --surface fill,
@@ -44,8 +46,8 @@ export component PillTabs inherits FlexboxLayout {
     }
 }
 
-// Next-action filters: outlined 36px buttons, 8px corners, name + count. Active: --primary fill,
-// white text. Starts with a label ("Próxima ação"); children (e.g. LinkButton "Limpar filtros")
+// Next-action filters: outlined 36px buttons, 8px corners, name + count. Active: --info-bg fill,
+// --link text and outline (the --primary fill is reserved for the screen's main action). Starts with a label ("Próxima ação"); children (e.g. LinkButton "Limpar filtros")
 // are appended at the end of the row.
 export component FilterButtons inherits FlexboxLayout {
     in property <string> label;
@@ -63,8 +65,8 @@ export component FilterButtons inherits FlexboxLayout {
         width: lay.preferred-width;
         border-radius: 8px;
         border-width: 1px;
-        border-color: on ? Theme.primary : Theme.border-strong;
-        background: on ? Theme.primary : self.hovered ? Theme.hover : transparent;
+        border-color: on ? Theme.link : Theme.border-strong;
+        background: on ? Theme.info-bg : self.hovered ? Theme.hover : transparent;
         accessible-label: t.text;
         accessible-description: !t.hide-count ? t.count : "";
         accessible-checked: on;
@@ -73,8 +75,8 @@ export component FilterButtons inherits FlexboxLayout {
             padding-left: 12px;
             padding-right: 12px;
             spacing: 8px;
-            Text { text: t.text; font-size: 13.5px; font-weight: 500; color: on ? Theme.on-primary : btn.hovered ? Theme.text : Theme.muted; vertical-alignment: center; }
-            if !t.hide-count: Text { text: t.count; font-size: 12px; font-weight: 600; color: on ? Theme.on-primary : Theme.muted; vertical-alignment: center; }
+            Text { text: t.text; font-size: 13.5px; font-weight: on ? 600 : 500; color: on ? Theme.link : Theme.text; vertical-alignment: center; }
+            if !t.hide-count: Text { text: t.count; font-size: 12px; font-weight: 600; color: on ? Theme.link : t.hot && t.count > 0 ? Theme.danger : Theme.muted; vertical-alignment: center; }
         }
     }
     @children

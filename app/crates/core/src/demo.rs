@@ -323,6 +323,12 @@ fn create(store: &Store, spec: &Spec, origin: &Origin, description: Option<&str>
             work_mode: Some(spec.mode),
             contract_type: Some("CLT".into()),
             salary: None,
+            benefits: if description.is_some() {
+                vec!["Vale-refeição".into(), "Plano de saúde e odontológico".into(), "Auxílio home office".into(), "Day off no aniversário".into()]
+            } else {
+                Vec::new()
+            },
+            steps: Vec::new(),
             status: None,
             already_sent: None,
         },

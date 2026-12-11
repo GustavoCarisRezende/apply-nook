@@ -1,27 +1,30 @@
-// Perfil profissional — identity block and the six tab panels (09-perfil-profissional.md,
-// 02-padroes-de-design.md "Item de seção", "Etiqueta de competência", "Linha de link",
-// "Valor vazio"). Data and callbacks come from ProfileState.
+// Perfil profissional — identity strip and the six tab panels (09-perfil-profissional.md,
+// 02-padroes-de-design.md "Hierarquia"). Lists are rows inside one card (ListCard), never cards
+// inside cards. Data and callbacks come from ProfileState.
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { L10n } from "../../l10n.slint";
 import {
-    Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, LinkButton, Tag, Badge, BadgeTone,
-    IconBox, EmptyValue, MutedText, Overline, SearchField, ConfirmationStrip
+    Icon, ButtonBase, Card, ListCard, SecondaryButton, PrimaryButton, LinkButton, IconButton, Tag, TagTone,
+    Badge, BadgeTone, IconBox, MutedText, SearchField, PillTabs, ConfirmationStrip, DashedBorder
 } from "../../components/lib.slint";
-import { ProfileState, EditKind, ExpRow, ProjRow, SkillRow, MiniRow } from "state.slint";
+import { ProfileState, EditKind, ExpRow, EduRow, ProjRow, SkillRow, MiniRow } from "state.slint";
 
-// "Adicionar …" outlined button of a section header (36px, + icon).
-component AddItemButton inherits SecondaryButton {
+// "+ Adicionar …" main action of a tab (the only filled button of the area).
+component AddMain inherits PrimaryButton {
     icon: Icons.plus;
+    button-height: 40px;
+}
+
+// Outlined secondary action of a block ("Adicionar várias", group "Adicionar idioma").
+component AddSecondary inherits SecondaryButton {
     button-height: 36px;
 }
 
-// "Editar" light action of an item, with a descriptive accessible name.
-component EditLink inherits LinkButton {
-    in property <string> label;
-    text: @tr("Editar");
-    pad: 4px;
-    accessible-label: label;
+// Quiet icon-only "edit" of a list row, named after the item for screen readers.
+component EditButton inherits IconButton {
+    icon: Icons.edit;
+    outlined: false;
 }
 
 // Address shown as a link; opens in the default browser.
@@ -48,354 +51,448 @@ component UrlLink inherits ButtonBase {
     }
 }
 
-// Card of a section item: --surface2, --border, 10px corners, 16/18px padding.
-component EntryBox inherits Rectangle {
-    in property <length> gap: 12px;
-    background: Theme.surface2;
-    border-width: 1px;
-    border-color: Theme.border;
-    border-radius: 10px;
-    VerticalLayout {
-        padding-top: 16px;
-        padding-bottom: 16px;
-        padding-left: 18px;
-        padding-right: 18px;
-        spacing: root.gap;
-        @children
-    }
-}
-
-// Skill tags (26px pills) that wrap.
+// Skill tags that wrap (quiet tags: they come after the title and bullets in the hierarchy).
 component TagList inherits FlexboxLayout {
     in property <[string]> tags;
     spacing: 6px;
     accessible-role: list;
     accessible-label: @tr("Competências demonstradas");
-    for t in root.tags: Tag { text: t; }
+    for t in root.tags: Tag { text: t; tone: TagTone.soft; }
 }
 
-// Bulleted list (activities and achievements).
-component BulletList inherits VerticalLayout {
-    in property <[string]> items;
-    spacing: 4px;
-    accessible-role: list;
-    for b in root.items: HorizontalLayout {
-        spacing: 8px;
-        padding-left: 4px;
-        Text { text: "•"; font-size: 14px; color: Theme.muted; width: 10px; vertical-alignment: top; }
-        Text { text: b; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+// One activity or achievement.
+component BulletLine inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    padding-left: 4px;
+    Text { text: "•"; font-size: 14px; color: Theme.muted; width: 10px; vertical-alignment: top; }
+    Text { text: root.text; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+// Dashed empty state of a tab.
+component EmptyCard inherits Rectangle {
+    in property <string> text;
+    height: lay.preferred-height + 2px;
+    DashedBorder { radius: Theme.radius; }
+    lay := VerticalLayout {
+        padding: 32px;
+        Text { text: root.text; font-size: 14px; color: Theme.muted; horizontal-alignment: center; wrap: word-wrap; }
     }
 }
 
-// Muted line for an empty section ("Nenhuma … cadastrada.").
-component EmptyLine inherits Text {
-    font-size: 13.5px;
-    font-italic: true;
-    color: Theme.muted;
-    wrap: word-wrap;
-}
-
-// One contact value with its label; empty values read "Não informado" in muted italics.
-component ContactItem inherits VerticalLayout {
-    in property <string> label;
-    in property <string> value;
-    spacing: 4px;
-    alignment: start;
-    horizontal-stretch: 1;
-    Text { text: root.label; font-size: 12.5px; font-weight: 500; color: Theme.muted; }
-    if root.value != "": Text { text: root.value; font-size: 14px; font-weight: 500; color: Theme.text; overflow: elide; }
-    if root.value == "": EmptyValue { }
-}
-
-// Fixed "Identificação e contato" block above the tabs.
-export component IdentityPanel inherits Panel {
-    in property <length> avail;
-    property <bool> wide: avail > 900px;
-    PanelHeader {
-        title: @tr("Identificação e contato");
-        SecondaryButton {
-            text: @tr("Editar");
-            button-height: 36px;
-            accessible-label: @tr("Editar identificação e contato");
-            clicked => { ProfileState.open-editor(EditKind.identity, ""); }
-        }
-    }
+// Summary line on the left, main action on the right.
+component Toolbar inherits HorizontalLayout {
+    in property <string> summary;
+    spacing: 16px;
+    Text { text: root.summary; font-size: 14px; color: Theme.muted; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
     HorizontalLayout {
-        spacing: 18px;
-        alignment: start;
-        Rectangle {
-            width: 64px;
-            height: 64px;
-            border-radius: 32px;
-            background: Theme.info-bg;
-            accessible-role: none;
-            Text { text: ProfileState.initials; font-family: Theme.display-font; font-size: 24px; font-weight: 600; color: Theme.link; }
+        horizontal-stretch: 0;
+        spacing: 8px;
+        alignment: end;
+        @children
+    }
+}
+
+// Row of a timeline list (Experiências, Formação, Projetos): period and duration at the left,
+// the item in the middle, quiet edit button at the right. `stacked` puts the period above the
+// item in narrow windows.
+component TimelineRow inherits Rectangle {
+    in property <bool> first;
+    in property <bool> stacked;
+    in property <string> when-main;
+    in property <string> when-sub;
+    in property <bool> when-empty;
+    in property <string> item-label;   // accessible name of the row and of its edit button
+    callback edit();
+    accessible-role: groupbox;
+    accessible-label: item-label;
+    if !root.first: Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 16px;
+        padding-top: 22px;
+        padding-bottom: 22px;
+        spacing: 24px;
+        if !root.stacked: VerticalLayout {
+            width: 168px;
+            alignment: start;
+            spacing: 2px;
+            Text {
+                text: root.when-main;
+                font-size: root.when-empty ? 13.5px : 14px;
+                font-weight: root.when-empty ? 400 : 600;
+                font-italic: root.when-empty;
+                color: root.when-empty ? Theme.muted : Theme.text;
+                wrap: word-wrap;
+            }
+            if root.when-sub != "": Text { text: root.when-sub; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
         }
         VerticalLayout {
-            alignment: center;
-            spacing: 4px;
-            Text { text: ProfileState.name; font-size: 20px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-            if ProfileState.headline != "": Text { text: ProfileState.headline; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
-            if ProfileState.headline == "": EmptyValue { }
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 10px;
+            if root.stacked: HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                Text {
+                    text: root.when-main;
+                    font-size: 14px;
+                    font-weight: root.when-empty ? 400 : 600;
+                    font-italic: root.when-empty;
+                    color: root.when-empty ? Theme.muted : Theme.text;
+                }
+                if root.when-sub != "": Text { text: root.when-sub; font-size: 13px; color: Theme.muted; }
+            }
+            @children
+        }
+        VerticalLayout {
+            alignment: start;
+            EditButton { label: root.item-label; clicked => { root.edit(); } }
         }
     }
-    if root.wide: HorizontalLayout {
-        spacing: 24px;
-        ContactItem { label: @tr("E-mail"); value: ProfileState.email; }
-        ContactItem { label: @tr("Telefone"); value: ProfileState.phone; }
-        ContactItem { label: @tr("Localização"); value: ProfileState.location; }
+}
+
+// Title (16/600) and the secondary line (14.5/500) of an item.
+component ItemHead inherits VerticalLayout {
+    in property <string> title;
+    in property <string> line;
+    in property <length> line-size: 14.5px;
+    in property <color> line-color: Theme.text;
+    in property <int> line-weight: 500;
+    spacing: 2px;
+    Text { text: root.title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+    if root.line != "": Text { text: root.line; font-size: root.line-size; font-weight: root.line-weight; color: root.line-color; wrap: word-wrap; }
+}
+
+// Contact value of the identity strip: icon + value; empty values read in muted italics.
+component ContactItem inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> value;
+    in property <string> empty-text;
+    spacing: 8px;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Icon { source: root.icon; width: 16px; height: 16px; tint: Theme.muted; }
     }
-    if !root.wide: VerticalLayout {
-        spacing: 16px;
+    Text {
+        text: root.value != "" ? root.value : root.empty-text;
+        font-size: 14px;
+        font-italic: root.value == "";
+        color: root.value != "" ? Theme.text : Theme.muted;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-label: root.value != "" ? root.value : root.empty-text;
+    }
+}
+
+// Compact "Identificação e contato" strip above the tabs.
+export component IdentityPanel inherits Card {
+    in property <length> avail;
+    property <bool> wide: avail > 1000px;
+    accessible-role: groupbox;
+    accessible-label: @tr("Identificação e contato");
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 18px;
+        padding-bottom: 18px;
+        spacing: 14px;
         HorizontalLayout {
             spacing: 24px;
-            ContactItem { label: @tr("E-mail"); value: ProfileState.email; }
-            ContactItem { label: @tr("Telefone"); value: ProfileState.phone; }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 16px;
+                alignment: start;
+                Rectangle {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: 28px;
+                    background: Theme.info-bg;
+                    accessible-role: none;
+                    Text { text: ProfileState.initials; font-family: Theme.display-font; font-size: 21px; font-weight: 600; color: Theme.link; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: ProfileState.name; font-family: Theme.display-font; font-size: 22px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                    if ProfileState.headline != "": Text { text: ProfileState.headline; font-size: 14.5px; color: Theme.muted; wrap: word-wrap; }
+                    if ProfileState.headline == "": Text { text: L10n.not-informed(); font-size: 14.5px; font-italic: true; color: Theme.muted; }
+                }
+            }
+            if root.wide: HorizontalLayout {
+                horizontal-stretch: 2;
+                spacing: 24px;
+                alignment: end;
+                ContactItem { icon: Icons.mail; value: ProfileState.email; empty-text: @tr("E-mail não informado"); }
+                ContactItem { icon: Icons.phone; value: ProfileState.phone; empty-text: @tr("Telefone não informado"); }
+                ContactItem { icon: Icons.map-pin; value: ProfileState.location; empty-text: @tr("Localização não informada"); }
+            }
+            VerticalLayout {
+                alignment: center;
+                AddSecondary {
+                    text: @tr("Editar");
+                    icon: Icons.edit;
+                    accessible-label: @tr("Editar identificação e contato");
+                    clicked => { ProfileState.open-editor(EditKind.identity, ""); }
+                }
+            }
         }
-        HorizontalLayout {
-            spacing: 24px;
-            ContactItem { label: @tr("Localização"); value: ProfileState.location; }
-            Rectangle { horizontal-stretch: 1; }
+        if !root.wide: VerticalLayout {
+            spacing: 6px;
+            ContactItem { icon: Icons.mail; value: ProfileState.email; empty-text: @tr("E-mail não informado"); }
+            ContactItem { icon: Icons.phone; value: ProfileState.phone; empty-text: @tr("Telefone não informado"); }
+            ContactItem { icon: Icons.map-pin; value: ProfileState.location; empty-text: @tr("Localização não informada"); }
         }
     }
 }
 
 // ------------------------------------------------------------------ Experiências
 
-component ExperienceCard inherits EntryBox {
+component ExperienceRow inherits TimelineRow {
     in property <ExpRow> item;
-    accessible-role: groupbox;
-    accessible-label: item.role;
-    HorizontalLayout {
-        spacing: 12px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 3px;
-            Text { text: root.item.role; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-            Text { text: root.item.org-line; font-size: 14px; color: Theme.text; wrap: word-wrap; }
-            Text { text: root.item.period; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-        }
-        VerticalLayout {
-            alignment: start;
-            EditLink {
-                label: @tr("Editar experiência {}", root.item.role);
-                clicked => { ProfileState.open-editor(EditKind.experience, root.item.id); }
-            }
-        }
-    }
+    property <bool> open;
+    property <int> visible-bullets: 3;
+    when-main: item.range;
+    when-sub: item.duration;
+    item-label: @tr("Editar experiência {}", item.role);
+    ItemHead { title: root.item.role; line: root.item.org-line; }
     if root.item.bullets.length > 0: VerticalLayout {
-        spacing: 6px;
-        Overline { text: @tr("ATIVIDADES E REALIZAÇÕES"); }
-        BulletList { items: root.item.bullets; }
+        spacing: 5px;
+        accessible-role: list;
+        for b in (root.open ? root.item.bullets : root.item.bullets-short): BulletLine { text: b; }
+    }
+    if root.item.bullets.length > root.visible-bullets: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            pad: 4px;
+            text: root.open ? @tr("Mostrar menos") : @tr("Ver mais {}", root.item.bullets.length - root.visible-bullets);
+            accessible-expanded: root.open;
+            clicked => { root.open = !root.open; }
+        }
     }
     if root.item.skills.length > 0: TagList { tags: root.item.skills; }
+    edit => { ProfileState.open-editor(EditKind.experience, root.item.id); }
 }
 
-export component ExperiencesTab inherits Panel {
+export component ExperiencesTab inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Experiências");
-    PanelHeader {
-        title: @tr("Experiências");
-        AddItemButton { text: @tr("Adicionar experiência"); clicked => { ProfileState.open-editor(EditKind.experience, ""); } }
+    Toolbar {
+        summary: ProfileState.exp-summary;
+        AddMain { text: @tr("Adicionar experiência"); clicked => { ProfileState.open-editor(EditKind.experience, ""); } }
     }
-    for x in ProfileState.experiences: ExperienceCard { item: x; }
-    if ProfileState.experiences.length == 0: EmptyLine { text: @tr("Nenhuma experiência cadastrada. Adicione a primeira para usá-la nos currículos."); }
+    if ProfileState.experiences.length == 0: EmptyCard { text: @tr("Nenhuma experiência cadastrada. Adicione a primeira para usá-la nos currículos."); }
+    if ProfileState.experiences.length > 0: ListCard {
+        for x[i] in ProfileState.experiences: ExperienceRow { item: x; first: i == 0; stacked: root.stacked; }
+    }
 }
 
 // ------------------------------------------------------------------ Formação
 
-export component EducationTab inherits Panel {
+component EducationRow inherits TimelineRow {
+    in property <EduRow> item;
+    when-main: item.range != "" ? item.range : @tr("Sem período");
+    when-empty: item.range == "";
+    when-sub: item.status;
+    item-label: @tr("Editar formação {}", item.course);
+    ItemHead { title: root.item.course; line: root.item.institution; }
+    edit => { ProfileState.open-editor(EditKind.education, root.item.id); }
+}
+
+export component EducationTab inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Formação");
-    PanelHeader {
-        title: @tr("Formação");
-        AddItemButton { text: @tr("Adicionar formação"); clicked => { ProfileState.open-editor(EditKind.education, ""); } }
+    Toolbar {
+        summary: ProfileState.edu-summary;
+        AddMain { text: @tr("Adicionar formação"); clicked => { ProfileState.open-editor(EditKind.education, ""); } }
     }
-    for x in ProfileState.education: EntryBox {
-        accessible-role: groupbox;
-        accessible-label: x.course;
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 3px;
-                Text { text: x.course; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-                Text { text: x.institution; font-size: 14px; color: Theme.text; wrap: word-wrap; }
-                if x.period != "": Text { text: x.period; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-                if x.period == "": EmptyValue { font-size: 13px; }
-            }
-            VerticalLayout {
-                alignment: start;
-                EditLink {
-                    label: @tr("Editar formação {}", x.course);
-                    clicked => { ProfileState.open-editor(EditKind.education, x.id); }
-                }
-            }
-        }
+    if ProfileState.education.length == 0: EmptyCard { text: @tr("Nenhuma formação cadastrada."); }
+    if ProfileState.education.length > 0: ListCard {
+        for x[i] in ProfileState.education: EducationRow { item: x; first: i == 0; stacked: root.stacked; }
     }
-    if ProfileState.education.length == 0: EmptyLine { text: @tr("Nenhuma formação cadastrada."); }
 }
 
 // ------------------------------------------------------------------ Projetos
 
-component ProjectCard inherits EntryBox {
+component ProjectRow inherits TimelineRow {
     in property <ProjRow> item;
-    accessible-role: groupbox;
-    accessible-label: item.name;
-    HorizontalLayout {
-        spacing: 12px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 3px;
-            Text { text: root.item.name; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-            if root.item.meta != "": Text { text: root.item.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-        }
-        VerticalLayout {
-            alignment: start;
-            EditLink {
-                label: @tr("Editar projeto {}", root.item.name);
-                clicked => { ProfileState.open-editor(EditKind.project, root.item.id); }
-            }
-        }
-    }
+    when-main: item.year != "" ? item.year : @tr("Sem período");
+    when-empty: item.year == "";
+    item-label: @tr("Editar projeto {}", item.name);
+    ItemHead { title: root.item.name; line: root.item.context; line-size: 13.5px; line-color: Theme.muted; line-weight: 400; }
     if root.item.description != "": Text { text: root.item.description; font-size: 14px; color: Theme.text; wrap: word-wrap; }
     if root.item.url != "": HorizontalLayout {
         alignment: start;
         UrlLink { url: root.item.url; text: root.item.url-label; }
     }
     if root.item.skills.length > 0: TagList { tags: root.item.skills; }
-    Rectangle { vertical-stretch: 1; }
+    edit => { ProfileState.open-editor(EditKind.project, root.item.id); }
 }
 
-export component ProjectsTab inherits Panel {
-    in property <length> avail;
-    property <bool> two-cols: avail > 900px;
+export component ProjectsTab inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Projetos");
-    PanelHeader {
-        title: @tr("Projetos");
-        AddItemButton { text: @tr("Adicionar projeto"); clicked => { ProfileState.open-editor(EditKind.project, ""); } }
+    Toolbar {
+        summary: ProfileState.proj-summary;
+        AddMain { text: @tr("Adicionar projeto"); clicked => { ProfileState.open-editor(EditKind.project, ""); } }
     }
-    if root.two-cols: VerticalLayout {
-        spacing: 12px;
-        for i in Math.ceil(ProfileState.projects.length / 2): HorizontalLayout {
-            spacing: 12px;
-            ProjectCard { item: ProfileState.projects[i * 2]; horizontal-stretch: 1; width: (parent.width - 12px) / 2; }
-            if i * 2 + 1 < ProfileState.projects.length: ProjectCard {
-                item: ProfileState.projects[i * 2 + 1];
-                width: (parent.width - 12px) / 2;
-            }
-            if i * 2 + 1 >= ProfileState.projects.length: Rectangle { width: (parent.width - 12px) / 2; }
-        }
+    if ProfileState.projects.length == 0: EmptyCard { text: @tr("Nenhum projeto cadastrado."); }
+    if ProfileState.projects.length > 0: ListCard {
+        for x[i] in ProfileState.projects: ProjectRow { item: x; first: i == 0; stacked: root.stacked; }
     }
-    if !root.two-cols: VerticalLayout {
-        spacing: 12px;
-        for x in ProfileState.projects: ProjectCard { item: x; }
-    }
-    if ProfileState.projects.length == 0: EmptyLine { text: @tr("Nenhum projeto cadastrado."); }
 }
 
 // ------------------------------------------------------------------ Competências
 
-component SkillCard inherits EntryBox {
+// "Sem evidência · ligar a uma experiência ou projeto": dashed, link coloured, opens the editor.
+component LinkPill inherits ButtonBase {
+    in property <string> text;
+    height: 26px;
+    width: lay.preferred-width;
+    border-radius: 13px;
+    background: root.hovered ? Theme.info-bg : transparent;
+    accessible-label: text;
+    DashedBorder { dash-color: Theme.link; radius: parent.border-radius; dash: 4px; gap: 3px; }
+    lay := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text { text: root.text; font-size: 12.5px; font-weight: 600; color: Theme.link; vertical-alignment: center; }
+    }
+}
+
+component SkillListRow inherits Rectangle {
     in property <SkillRow> item;
+    in property <bool> first;
+    in property <bool> stacked;
     accessible-role: groupbox;
     accessible-label: item.name;
-    HorizontalLayout {
-        spacing: 12px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: start;
-            spacing: 3px;
-            Text { text: root.item.name; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-            Text { text: root.item.aliases; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
-            Text {
-                text: root.item.evidence + " · " + root.item.place;
-                font-size: 13px;
-                font-italic: !root.item.has-evidence;
-                color: root.item.has-evidence ? Theme.text : Theme.muted;
-                wrap: word-wrap;
+    if !root.first: Rectangle { y: 0; height: 1px; background: Theme.border; }
+    VerticalLayout {
+        padding-left: 24px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 24px;
+            VerticalLayout {
+                min-width: root.stacked ? 0px : 260px;
+                max-width: root.stacked ? 100000px : 260px;
+                horizontal-stretch: root.stacked ? 1 : 0;
+                alignment: center;
+                spacing: 2px;
+                Text { text: root.item.name; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                Text { text: root.item.aliases; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            }
+            if !root.stacked: VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                if root.item.has-evidence: TagList { tags: root.item.where-names; accessible-label: @tr("Onde foi demonstrada"); }
+                if !root.item.has-evidence: HorizontalLayout {
+                    alignment: start;
+                    LinkPill {
+                        text: @tr("Sem evidência · ligar a uma experiência ou projeto");
+                        accessible-label: @tr("Ligar {} a uma experiência ou projeto", root.item.name);
+                        clicked => { ProfileState.open-editor(EditKind.skill, root.item.id); }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                EditButton { label: @tr("Editar competência {}", root.item.name); clicked => { ProfileState.open-editor(EditKind.skill, root.item.id); } }
             }
         }
-        VerticalLayout {
+        if root.stacked && root.item.has-evidence: TagList { tags: root.item.where-names; accessible-label: @tr("Onde foi demonstrada"); }
+        if root.stacked && !root.item.has-evidence: HorizontalLayout {
             alignment: start;
-            EditLink {
-                label: @tr("Editar competência {}", root.item.name);
+            LinkPill {
+                text: @tr("Sem evidência · ligar a uma experiência ou projeto");
+                accessible-label: @tr("Ligar {} a uma experiência ou projeto", root.item.name);
                 clicked => { ProfileState.open-editor(EditKind.skill, root.item.id); }
             }
         }
     }
 }
 
-export component SkillsTab inherits Panel {
-    in property <length> avail;
-    property <bool> two-cols: avail > 760px;
-    property <int> n: ProfileState.skills-found.length;
+export component SkillsTab inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Competências");
-    PanelHeader {
-        title: @tr("Competências");
-        subtitle: @tr("Cada competência mostra onde ela foi demonstrada. Os currículos usam essas evidências.");
-        AddItemButton { text: @tr("Adicionar várias"); clicked => { ProfileState.open-bulk(); } }
-        AddItemButton {
+    Toolbar {
+        summary: ProfileState.skill-summary;
+        AddSecondary { text: @tr("Adicionar várias"); button-height: 40px; clicked => { ProfileState.open-bulk(); } }
+        AddMain {
             text: @tr("Adicionar competência");
             clicked => {
                 // The new skill must be visible when the drawer closes.
                 ProfileState.skill-query = "";
+                ProfileState.skill-filter = 0;
                 ProfileState.skill-search();
                 ProfileState.open-editor(EditKind.skill, "");
             }
         }
     }
     if ProfileState.bulk-result != "": ConfirmationStrip { text: ProfileState.bulk-result; closed => { ProfileState.bulk-result = ""; } }
-    if ProfileState.skills.length > 0: SearchField {
-        label: @tr("Buscar competência");
-        placeholder: @tr("Buscar competência ou outro nome");
-        helper: ProfileState.skill-helper;
-        text <=> ProfileState.skill-query;
-        edited => { ProfileState.skill-search(); }
-    }
-    if root.two-cols: VerticalLayout {
-        spacing: 12px;
-        for i in Math.ceil(root.n / 2): HorizontalLayout {
-            spacing: 12px;
-            SkillCard { item: ProfileState.skills-found[i * 2]; width: (parent.width - 12px) / 2; }
-            if i * 2 + 1 < root.n: SkillCard { item: ProfileState.skills-found[i * 2 + 1]; width: (parent.width - 12px) / 2; }
-            if i * 2 + 1 >= root.n: Rectangle { width: (parent.width - 12px) / 2; }
+    if ProfileState.skills.length > 0: HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        SearchField {
+            width: root.stacked ? 260px : 340px;
+            label: @tr("Buscar competência");
+            placeholder: @tr("Buscar competência ou outro nome");
+            helper: ProfileState.skill-helper;
+            text <=> ProfileState.skill-query;
+            edited => { ProfileState.skill-search(); }
+        }
+        PillTabs {
+            width: 300px;
+            height: 40px;
+            label: @tr("Filtrar competências");
+            items: [
+                { text: @tr("Todas"), count: ProfileState.skills.length },
+                { text: @tr("Sem evidência"), count: ProfileState.skills-none },
+            ];
+            current-index <=> ProfileState.skill-filter;
+            selected => { ProfileState.skill-search(); }
         }
     }
-    if !root.two-cols: VerticalLayout {
-        spacing: 12px;
-        for x in ProfileState.skills-found: SkillCard { item: x; }
+    if ProfileState.skills.length == 0: EmptyCard { text: @tr("Nenhuma competência cadastrada."); }
+    if ProfileState.skills.length > 0 && ProfileState.skills-found.length == 0: EmptyCard { text: @tr("Nenhuma competência encontrada para este filtro."); }
+    if ProfileState.skills-found.length > 0: ListCard {
+        for x[i] in ProfileState.skills-found: SkillListRow { item: x; first: i == 0; stacked: root.stacked; }
     }
-    if ProfileState.skills.length == 0: EmptyLine { text: @tr("Nenhuma competência cadastrada."); }
 }
 
 // ------------------------------------------------------------------ Links e publicações
 
-export component LinksTab inherits Panel {
+export component LinksTab inherits VerticalLayout {
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Links e publicações");
-    PanelHeader {
-        title: @tr("Links e publicações");
-        subtitle: @tr("Perfis, repositórios, portfólio, artigos, currículo acadêmico ou qualquer endereço que mostre o seu trabalho.");
-        AddItemButton { text: @tr("Adicionar link"); clicked => { ProfileState.open-editor(EditKind.link, ""); } }
+    Toolbar {
+        summary: @tr("Perfis, repositórios, portfólio, artigos, currículo acadêmico ou qualquer endereço que mostre o seu trabalho.");
+        AddMain { text: @tr("Adicionar link"); clicked => { ProfileState.open-editor(EditKind.link, ""); } }
     }
-    VerticalLayout {
-        spacing: 10px;
-        for x in ProfileState.links: Rectangle {
-            background: Theme.surface2;
-            border-width: 1px;
-            border-color: Theme.border;
-            border-radius: 10px;
+    if ProfileState.links.length == 0: EmptyCard { text: @tr("Nenhum link cadastrado."); }
+    if ProfileState.links.length > 0: ListCard {
+        for x[i] in ProfileState.links: Rectangle {
             accessible-role: list-item;
             accessible-label: x.title;
+            if i > 0: Rectangle { y: 0; height: 1px; background: Theme.border; }
             HorizontalLayout {
-                padding-top: 14px;
-                padding-bottom: 14px;
-                padding-left: 16px;
+                padding-left: 24px;
                 padding-right: 16px;
-                spacing: 14px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 16px;
                 VerticalLayout {
                     alignment: center;
                     IconBox { icon: Icons.link; size: 40px; }
@@ -407,7 +504,7 @@ export component LinksTab inherits Panel {
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
-                        Text { text: x.title; font-size: 14.5px; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                        Text { text: x.title; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; }
                         VerticalLayout {
                             alignment: center;
                             Badge { text: x.type-label; tone: BadgeTone.neutral; }
@@ -421,96 +518,85 @@ export component LinksTab inherits Panel {
                 }
                 VerticalLayout {
                     alignment: center;
-                    EditLink {
-                        label: @tr("Editar link {}", x.title);
-                        clicked => { ProfileState.open-editor(EditKind.link, x.id); }
-                    }
+                    EditButton { label: @tr("Editar link {}", x.title); clicked => { ProfileState.open-editor(EditKind.link, x.id); } }
                 }
             }
         }
-        if ProfileState.links.length == 0: EmptyLine { text: @tr("Nenhum link cadastrado."); }
     }
 }
 
 // ------------------------------------------------------------------ Complementares
 
-// One of the three small cards (Idiomas, Certificações, Trabalho voluntário).
-component MiniListCard inherits Rectangle {
+// One group of the "Complementares" card (Idiomas, Certificações, Trabalho voluntário).
+component MiniGroup inherits VerticalLayout {
     in property <string> title;
     in property <string> add-label;
+    in property <string> add-text;
     in property <string> edit-prefix;   // accessible "Editar idioma"
     in property <string> empty-text;
     in property <[MiniRow]> rows;
-    in property <bool> inline-meta;     // languages: level on the same line, to the right
+    in property <bool> inline-meta;     // languages: the level reads as plain text at the right
+    in property <bool> first;
     callback add();
     callback edit(string);
-    background: Theme.surface2;
-    border-width: 1px;
-    border-color: Theme.border;
-    border-radius: 10px;
     accessible-role: groupbox;
     accessible-label: title;
-    VerticalLayout {
+    if !root.first: Rectangle { height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 16px;
         padding-top: 16px;
-        padding-bottom: 16px;
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-bottom: 8px;
         spacing: 12px;
-        alignment: start;
         HorizontalLayout {
+            horizontal-stretch: 1;
             spacing: 8px;
-            Text { text: root.title; font-size: 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
-            LinkButton { text: @tr("Adicionar"); pad: 4px; accessible-label: root.add-label; clicked => { root.add(); } }
+            alignment: start;
+            Text { text: root.title; font-size: 16px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+            Text { text: root.rows.length; font-size: 12.5px; font-weight: 600; color: Theme.muted; vertical-alignment: center; }
         }
-        if root.rows.length == 0: Text { text: root.empty-text; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        AddSecondary { text: root.add-text; accessible-label: root.add-label; clicked => { root.add(); } }
+    }
+    if root.rows.length == 0: HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        Text { text: root.empty-text; font-size: 13.5px; font-italic: true; color: Theme.muted; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    for r in root.rows: HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 16px;
+        min-height: 48px;
+        spacing: 12px;
         VerticalLayout {
-            for r[i] in root.rows: Rectangle {
-                min-height: 40px;
-                if i > 0: Rectangle { y: 0; height: 1px; background: Theme.border; }
-                HorizontalLayout {
-                    spacing: 12px;
-                    padding-top: 4px;
-                    padding-bottom: 4px;
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        spacing: 2px;
-                        Text { text: r.title; font-size: 14px; color: Theme.text; wrap: word-wrap; }
-                        if !root.inline-meta && r.meta != "": Text { text: r.meta; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
-                    }
-                    if root.inline-meta: Text {
-                        text: r.meta != "" ? r.meta : L10n.not-informed();
-                        font-size: 14px;
-                        font-italic: r.meta == "";
-                        color: Theme.muted;
-                        vertical-alignment: center;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        EditLink {
-                            label: root.edit-prefix + " " + r.title;
-                            button-height: 32px;
-                            clicked => { root.edit(r.id); }
-                        }
-                    }
-                }
-            }
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: r.title; font-size: 14.5px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+        }
+        Text {
+            text: r.meta != "" ? r.meta : (root.inline-meta ? L10n.not-informed() : "");
+            font-size: 13px;
+            font-italic: r.meta == "";
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            EditButton { label: root.edit-prefix + " " + r.title; clicked => { root.edit(r.id); } }
         }
     }
+    Rectangle { height: 10px; }
 }
 
-export component ComplementaryTab inherits Panel {
-    in property <length> avail;
-    property <bool> three-cols: avail > 900px;
-    property <length> card-w: (avail - 48px - 24px) / 3;
+export component ComplementaryTab inherits VerticalLayout {
+    spacing: 16px;
     accessible-role: tab-panel;
     accessible-label: @tr("Complementares");
-    PanelHeader { title: @tr("Informações complementares"); }
-    HorizontalLayout {
-        spacing: 12px;
-        MiniListCard {
-            width: root.three-cols ? root.card-w : root.avail - 48px;
+    MutedText { text: @tr("Idiomas, certificações e trabalho voluntário que podem entrar nos currículos."); }
+    ListCard {
+        MiniGroup {
+            first: true;
             title: @tr("Idiomas");
+            add-text: @tr("Adicionar idioma");
             add-label: @tr("Adicionar idioma");
             edit-prefix: @tr("Editar idioma");
             empty-text: @tr("Nenhum idioma cadastrado.");
@@ -519,9 +605,9 @@ export component ComplementaryTab inherits Panel {
             add => { ProfileState.open-editor(EditKind.language, ""); }
             edit(id) => { ProfileState.open-editor(EditKind.language, id); }
         }
-        if root.three-cols: MiniListCard {
-            width: root.card-w;
+        MiniGroup {
             title: @tr("Certificações");
+            add-text: @tr("Adicionar certificação");
             add-label: @tr("Adicionar certificação");
             edit-prefix: @tr("Editar certificação");
             empty-text: @tr("Nenhuma certificação cadastrada.");
@@ -529,9 +615,9 @@ export component ComplementaryTab inherits Panel {
             add => { ProfileState.open-editor(EditKind.certification, ""); }
             edit(id) => { ProfileState.open-editor(EditKind.certification, id); }
         }
-        if root.three-cols: MiniListCard {
-            width: root.card-w;
+        MiniGroup {
             title: @tr("Trabalho voluntário");
+            add-text: @tr("Adicionar trabalho voluntário");
             add-label: @tr("Adicionar trabalho voluntário");
             edit-prefix: @tr("Editar");
             empty-text: @tr("Nenhum trabalho voluntário cadastrado.");
@@ -539,23 +625,5 @@ export component ComplementaryTab inherits Panel {
             add => { ProfileState.open-editor(EditKind.volunteer, ""); }
             edit(id) => { ProfileState.open-editor(EditKind.volunteer, id); }
         }
-    }
-    if !root.three-cols: MiniListCard {
-        title: @tr("Certificações");
-        add-label: @tr("Adicionar certificação");
-        edit-prefix: @tr("Editar certificação");
-        empty-text: @tr("Nenhuma certificação cadastrada.");
-        rows: ProfileState.certifications;
-        add => { ProfileState.open-editor(EditKind.certification, ""); }
-        edit(id) => { ProfileState.open-editor(EditKind.certification, id); }
-    }
-    if !root.three-cols: MiniListCard {
-        title: @tr("Trabalho voluntário");
-        add-label: @tr("Adicionar trabalho voluntário");
-        edit-prefix: @tr("Editar");
-        empty-text: @tr("Nenhum trabalho voluntário cadastrado.");
-        rows: ProfileState.volunteer;
-        add => { ProfileState.open-editor(EditKind.volunteer, ""); }
-        edit(id) => { ProfileState.open-editor(EditKind.volunteer, id); }
     }
 }

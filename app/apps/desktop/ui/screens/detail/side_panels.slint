@@ -3,7 +3,7 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Nav, Page } from "../../nav.slint";
 import {
-    Icon, Panel, PanelHeader, SecondaryButton, PrimaryButton, DangerButton, LinkButton, Badge,
+    Icon, Panel, PanelHeader, SecondaryButton, PrimaryButton, DangerButton, LinkButton, IconButton, Badge,
     BadgeTone, MutedText, TextArea, Divider
 } from "../../components/lib.slint";
 import { DetailState, DetailVersion, DetailSubmission, DetailFact } from "state.slint";
@@ -54,54 +54,57 @@ component SmallButton inherits SecondaryButton {
     button-height: 36px;
 }
 
-component VersionCard inherits Rectangle {
+// One resume version: rows separated by a hairline (never a card inside the panel). The latest
+// version is larger and carries the generation status; the others stay compact.
+component VersionRow inherits VerticalLayout {
     in property <DetailVersion> v;
-    border-radius: 10px;
-    border-width: 1px;
-    border-color: v.main ? Theme.border-strong : Theme.border;
-    background: Theme.surface2;
+    in property <bool> first;
+    spacing: 6px;
     accessible-role: groupbox;
     accessible-label: v.title + ", " + v.badge;
-    VerticalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 14px;
-        padding-bottom: 14px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 8px;
-            Text { text: root.v.title; font-size: root.v.main ? 15px : 14px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
-            if root.v.badge != "": Badge { text: root.v.badge; tone: root.v.badge-tone; }
-        }
-        if root.v.meta != "": Text { text: root.v.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-        if root.v.file-name != "": HorizontalLayout {
-            spacing: 8px;
-            Icon { source: Icons.file; width: 16px; height: 16px; tint: Theme.muted; y: (parent.height - self.height) / 2; }
-            Text { text: root.v.file-name; font-size: 13px; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
-        }
-        if root.v.analysis != "": Text { text: root.v.analysis; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
-        if root.v.main && DetailState.gen-state != 0: GenStatus { }
-        if root.v.main && DetailState.gen-state != 0: HorizontalLayout {
-            alignment: start;
-            padding-top: 4px;
-            if DetailState.gen-state == 1: DangerButton { text: @tr("Cancelar geração"); button-height: 36px; clicked => { DetailState.cancel-generation(); } }
-            if DetailState.gen-state == 2: SmallButton { text: @tr("Gerar o PDF de novo"); icon: Icons.refresh; clicked => { DetailState.restart-generation(); } }
-        }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 8px;
-            padding-top: 4px;
-            if root.v.generation-id != "": SmallButton {
-                text: @tr("Ver análise");
-                clicked => {
-                    Nav.navigate(Page.analysis, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: root.v.generation-id, focus: 0, tab: 0, from-archived: false });
-                }
+    if !root.first: Rectangle { height: 1px; background: Theme.border; }
+    Rectangle { height: root.first ? 0px : 10px; }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.v.title; font-size: root.v.main ? 16px : 14.5px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.v.badge != "": Badge { text: root.v.badge; tone: root.v.badge-tone; }
+    }
+    if root.v.meta != "": Text { text: root.v.meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    if root.v.file-name != "": HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; Icon { source: Icons.file; width: 16px; height: 16px; tint: Theme.muted; } }
+        Text { text: root.v.file-name; font-size: 13px; color: Theme.text; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+    }
+    if root.v.analysis != "": Text { text: root.v.analysis; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    if root.v.main && DetailState.gen-state != 0: GenStatus { }
+    if root.v.main && DetailState.gen-state != 0: HorizontalLayout {
+        alignment: start;
+        padding-top: 4px;
+        if DetailState.gen-state == 1: DangerButton { text: @tr("Cancelar geração"); button-height: 36px; clicked => { DetailState.cancel-generation(); } }
+        if DetailState.gen-state == 2: SmallButton { text: @tr("Gerar o PDF de novo"); icon: Icons.refresh; clicked => { DetailState.restart-generation(); } }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        padding-top: 2px;
+        if root.v.main: SmallButton {
+            text: root.v.review-text;
+            clicked => {
+                Nav.navigate(Page.review, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
             }
-            SmallButton {
-                text: root.v.review-text;
-                clicked => {
-                    Nav.navigate(Page.review, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
-                }
+        }
+        if root.v.generation-id != "": LinkButton {
+            pad: 0px;
+            text: @tr("Ver análise");
+            clicked => {
+                Nav.navigate(Page.analysis, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: root.v.generation-id, focus: 0, tab: 0, from-archived: false });
+            }
+        }
+        if !root.v.main: LinkButton {
+            pad: 0px;
+            text: root.v.review-text;
+            clicked => {
+                Nav.navigate(Page.review, { application-id: DetailState.app-id, revision-id: root.v.revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
             }
         }
     }
@@ -113,16 +116,36 @@ export component ResumePanel inherits Panel {
     function open-builder() {
         Nav.navigate(Page.builder, { application-id: DetailState.app-id, revision-id: "", generation-id: "", focus: 0, tab: 0, from-archived: false });
     }
-    PanelHeader { title: @tr("Currículo para esta vaga"); }
-    for v in DetailState.versions: VersionCard { v: v; }
-    if DetailState.versions.length == 0: VerticalLayout {
+    PanelHeader {
+        title: @tr("Currículo para esta vaga");
+        if DetailState.versions.length > 0 || DetailState.versions-old.length > 0: VerticalLayout {
+            alignment: start;
+            SmallButton { text: @tr("Nova versão"); icon: Icons.plus; clicked => { root.open-builder(); } }
+        }
+    }
+    if DetailState.versions.length == 0 && DetailState.versions-old.length == 0: VerticalLayout {
         spacing: 14px;
         MutedText { text: @tr("Nenhum currículo montado para esta vaga ainda. Escolha no seu perfil o que mostrar e revise antes de gerar o PDF."); }
         HorizontalLayout { alignment: start; PrimaryButton { text: @tr("Criar currículo para esta vaga"); icon: Icons.plus; clicked => { root.open-builder(); } } }
     }
-    if DetailState.versions.length > 0: HorizontalLayout {
+    VerticalLayout {
+        spacing: 6px;
+        for v[i] in DetailState.versions: VersionRow { v: v; first: i == 0; }
+        if DetailState.versions-old.length > 0 && DetailState.versions-old-open: VerticalLayout {
+            spacing: 6px;
+            for v in DetailState.versions-old: VersionRow { v: v; first: false; }
+        }
+    }
+    if DetailState.versions-old.length > 0: HorizontalLayout {
         alignment: start;
-        SecondaryButton { text: @tr("Criar nova versão"); icon: Icons.plus; clicked => { root.open-builder(); } }
+        LinkButton {
+            pad: 4px;
+            fg: Theme.muted;
+            text: @tr("Versões anteriores ({})", DetailState.versions-old.length);
+            icon: DetailState.versions-old-open ? Icons.chevron-up : Icons.chevron-down;
+            accessible-expanded: DetailState.versions-old-open;
+            clicked => { DetailState.versions-old-open = !DetailState.versions-old-open; }
+        }
     }
 }
 
@@ -179,7 +202,7 @@ export component SubmissionsPanel inherits Panel {
     accessible-label: @tr("Envios");
     PanelHeader {
         title: @tr("Envios");
-        LinkButton { pad: 0px; text: @tr("Registrar envio"); clicked => { DetailState.open-submission(0, ""); } }
+        SmallButton { text: @tr("Registrar envio"); clicked => { DetailState.open-submission(0, ""); } }
     }
     if DetailState.submissions.length == 0: MutedText { text: @tr("Nenhum envio registrado."); }
     VerticalLayout {
@@ -224,10 +247,24 @@ export component DetailsPanel inherits Panel {
     accessible-label: @tr("Detalhes da vaga");
     PanelHeader {
         title: @tr("Detalhes da vaga");
-        LinkButton { pad: 0px; text: @tr("Editar"); clicked => { DetailState.open-details(); } }
+        IconButton { icon: Icons.edit; label: @tr("Editar detalhes da vaga"); outlined: false; clicked => { DetailState.open-details(); } }
     }
     VerticalLayout {
         spacing: 10px;
         for f in DetailState.facts: FactLine { f: f; }
+    }
+    Divider { }
+    VerticalLayout {
+        spacing: 8px;
+        accessible-role: groupbox;
+        accessible-label: @tr("Benefícios");
+        Text { text: @tr("Benefícios"); font-size: 14px; font-weight: 600; color: Theme.text; }
+        if DetailState.benefits.length == 0: Text { text: @tr("Nenhum benefício informado."); font-size: 13.5px; font-italic: true; color: Theme.muted; wrap: word-wrap; }
+        for b in DetailState.benefits: HorizontalLayout {
+            spacing: 8px;
+            padding-left: 2px;
+            Text { text: "•"; font-size: 14px; color: Theme.muted; width: 10px; vertical-alignment: top; }
+            Text { text: b; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+        }
     }
 }

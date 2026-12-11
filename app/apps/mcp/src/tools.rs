@@ -71,6 +71,12 @@ pub struct CreateApplicationParams {
     pub contract_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub salary: Option<String>,
+    /// Benefits the posting lists (e.g. "Vale-refeição", "Plano de saúde"), one short text each. Only what the posting states.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub benefits: Vec<String>,
+    /// Stages of the selection process the posting describes, in order (e.g. "Triagem do currículo", "Entrevista com RH", "Teste técnico", "Entrevista final"). Short titles; put details in description. Only what the posting states.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<NewStepParams>,
     /// Current status: saved, preparing, sent, in_process, offer (with already_sent: sent, in_process or offer).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
@@ -137,6 +143,9 @@ pub struct DetailsParams {
     pub contract_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub salary: Option<String>,
+    /// Replaces the whole list of benefits listed in the posting; send the complete list (an empty list clears it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benefits: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -160,7 +169,7 @@ pub struct StepsParams {
     /// Unmark this step. Only the last completed step can be unmarked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncomplete_step_id: Option<String>,
-    /// Steps appended after the existing ones.
+    /// Steps appended after the existing ones. A title that already exists (ignoring case) is skipped, so it is safe to send the full list of stages from the posting.
     #[serde(default)]
     pub add: Vec<NewStepParams>,
 }

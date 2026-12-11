@@ -489,6 +489,7 @@ fn open_details(app: &AppWindow, _ctx: &Rc<AppCtx>) {
     s.set_det_mode_index(a.work_mode.and_then(|m| MODES.iter().position(|x| *x == m)).map(|i| i as i32 + 1).unwrap_or(0));
     s.set_det_contract(a.contract_type.unwrap_or_default().into());
     s.set_det_salary(a.salary.unwrap_or_default().into());
+    s.set_det_benefits(a.benefits.join("\n").into());
     s.set_det_title_error("".into());
     s.set_det_company_error("".into());
     s.set_det_open(true);
@@ -516,6 +517,7 @@ fn save_details(app: &AppWindow, ctx: &Rc<AppCtx>) {
         work_mode: Some((mode > 0).then(|| MODES[(mode as usize - 1).min(2)])),
         contract_type: Some(opt(s.get_det_contract())),
         salary: Some(opt(s.get_det_salary())),
+        benefits: Some(s.get_det_benefits().lines().map(str::to_owned).collect()),
     };
     s.set_det_open(false);
     match ctx.store.update_application(&app_id(), version(), patch, &Origin::Ui) {

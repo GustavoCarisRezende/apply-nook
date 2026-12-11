@@ -48,6 +48,15 @@ pub fn duration_text(d: ExperienceDuration, lang: Lang) -> String {
     }
 }
 
+/// "mar 2022 – atual".
+pub fn experience_range(start: YearMonth, end: Option<YearMonth>, current: bool, lang: Lang) -> String {
+    let end = match (current, end) {
+        (false, Some(e)) => month_label(e, lang),
+        _ => lang.pick("atual", "present").to_owned(),
+    };
+    format!("{} – {end}", month_label(start, lang))
+}
+
 /// "mar 2022 – atual · 3 anos e 10 meses".
 pub fn experience_period(
     start: YearMonth,
@@ -56,12 +65,8 @@ pub fn experience_period(
     duration: ExperienceDuration,
     lang: Lang,
 ) -> String {
-    let end = match (current, end) {
-        (false, Some(e)) => month_label(e, lang),
-        _ => lang.pick("atual", "present").to_owned(),
-    };
+    let mut out = experience_range(start, end, current, lang);
     let dur = duration_text(duration, lang);
-    let mut out = format!("{} – {end}", month_label(start, lang));
     if !dur.is_empty() {
         out.push_str(" · ");
         out.push_str(&dur);
@@ -69,15 +74,19 @@ pub fn experience_period(
     out
 }
 
-/// "2015 – 2019 · Concluído"; parts that are missing are left out.
-pub fn education_period(start: Option<i32>, end: Option<i32>, status: Option<EducationStatus>, lang: Lang) -> String {
-    let years = match (start, end) {
+/// "2015 – 2019", "2015" or "" (years only, without the status).
+pub fn education_years(start: Option<i32>, end: Option<i32>) -> String {
+    match (start, end) {
         (Some(s), Some(e)) => format!("{s} – {e}"),
         (Some(s), None) => s.to_string(),
         (None, Some(e)) => e.to_string(),
         (None, None) => String::new(),
-    };
-    join_dot([years, status.map(|s| education_status(s, lang).to_owned()).unwrap_or_default()])
+    }
+}
+
+/// "2015 – 2019 · Concluído"; parts that are missing are left out.
+pub fn education_period(start: Option<i32>, end: Option<i32>, status: Option<EducationStatus>, lang: Lang) -> String {
+    join_dot([education_years(start, end), status.map(|s| education_status(s, lang).to_owned()).unwrap_or_default()])
 }
 
 /// Joins the non-empty parts with " · ".

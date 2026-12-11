@@ -61,7 +61,9 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.set_experiences(model(experience_rows(&profile, ctx.today(), lang)));
     st.set_education(model(education_rows(&profile, lang)));
     st.set_projects(model(project_rows(&profile, lang)));
-    st.set_skills(model(skill_rows(&profile, lang, "")));
+    st.set_skills(model(skill_rows(&profile, lang, "", false)));
+    st.set_skills_none(profile.skills.iter().filter(|s| s.experience_ids.is_empty() && s.project_ids.is_empty()).count() as i32);
+    set_summaries(&st, &profile, lang);
     search_skills(app, &profile, lang);
     st.set_links(model(link_rows(&profile, lang)));
     st.set_languages(model(
@@ -86,6 +88,45 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
             .collect(),
     ));
     setup::refresh(app);
+}
+
+/// One-line summaries shown at the left of each tab's toolbar.
+fn set_summaries(st: &ProfileState<'_>, profile: &Profile, lang: Lang) {
+    let n = |len: usize| len as i64;
+    let exp = format!(
+        "{} {}",
+        profile.experiences.len(),
+        lang.pick(crate::i18n::plural(n(profile.experiences.len()), "experiência", "experiências"), crate::i18n::plural(n(profile.experiences.len()), "experience", "experiences"))
+    );
+    st.set_exp_summary(format!("{exp}{}", lang.pick(", da mais recente para a mais antiga.", ", newest first.")).into());
+    let edu = format!(
+        "{} {}.",
+        profile.education.len(),
+        lang.pick(crate::i18n::plural(n(profile.education.len()), "formação", "formações"), crate::i18n::plural(n(profile.education.len()), "education entry", "education entries"))
+    );
+    st.set_edu_summary(edu.into());
+    let proj = format!(
+        "{} {}.",
+        profile.projects.len(),
+        lang.pick(crate::i18n::plural(n(profile.projects.len()), "projeto", "projetos"), crate::i18n::plural(n(profile.projects.len()), "project", "projects"))
+    );
+    st.set_proj_summary(proj.into());
+    let without = profile.skills.iter().filter(|s| s.experience_ids.is_empty() && s.project_ids.is_empty()).count();
+    let total = format!(
+        "{} {}",
+        profile.skills.len(),
+        lang.pick(crate::i18n::plural(n(profile.skills.len()), "competência", "competências"), crate::i18n::plural(n(profile.skills.len()), "skill", "skills"))
+    );
+    let status = if without > 0 {
+        format!(" · {without} {}", lang.pick("sem evidência.", "without evidence."))
+    } else if profile.skills.is_empty() {
+        ".".to_owned()
+    } else {
+        lang.pick(". Todas com evidência.", ". All with evidence.").to_owned()
+    };
+    st.set_skill_summary(
+        format!("{total}{status} {}", lang.pick("Os currículos usam as evidências de cada uma.", "Resumes use the evidence of each one.")).into(),
+    );
 }
 
 /// Screenshot helper (`--screenshot profile-<variant>`): opens a tab or a drawer on demo data.
@@ -151,7 +192,10 @@ fn experience_rows(profile: &Profile, today: chrono::NaiveDate, lang: Lang) -> V
             role: e.role.clone().into(),
             org_line: format::join_dot([e.org.clone(), e.location.clone().unwrap_or_default()]).into(),
             period: format::experience_period(e.start, e.end, e.current, experience_duration(e, today), lang).into(),
+            range: format::experience_range(e.start, e.end, e.current, lang).into(),
+            duration: format::duration_text(experience_duration(e, today), lang).into(),
             bullets: strings(e.bullets.iter().cloned()),
+            bullets_short: strings(e.bullets.iter().take(3).cloned()),
             skills: skill_names(profile, &e.skill_ids),
         })
         .collect()
@@ -171,6 +215,13 @@ fn education_rows(profile: &Profile, lang: Lang) -> Vec<EduRow> {
                 format::education_period(e.start_year, e.end_year, e.status, lang),
             ])
             .into(),
+            range: format::education_years(e.start_year, e.end_year).into(),
+            status: format::join_dot([
+                education_level_text(e.level, e.level_other.as_deref(), lang.code().parse().unwrap_or(apply_nook_core::Lang::PtBr))
+                    .unwrap_or_default(),
+                e.status.map(|s| format::education_status(s, lang).to_owned()).unwrap_or_default(),
+            ])
+            .into(),
         })
         .collect()
 }
@@ -185,6 +236,8 @@ fn project_rows(profile: &Profile, _lang: Lang) -> Vec<ProjRow> {
                 id: p.id.clone().into(),
                 name: p.name.clone().into(),
                 meta: format::join_dot([p.context.clone().unwrap_or_default(), p.period.clone().unwrap_or_default()]).into(),
+                context: p.context.clone().unwrap_or_default().into(),
+                year: p.period.clone().unwrap_or_default().into(),
                 description: p.description.clone().unwrap_or_default().into(),
                 url_label: format::display_url(&url).into(),
                 url: url.into(),
@@ -198,7 +251,7 @@ fn project_rows(profile: &Profile, _lang: Lang) -> Vec<ProjRow> {
 fn search_skills(app: &AppWindow, profile: &Profile, lang: Lang) {
     let st = app.global::<ProfileState>();
     let query = st.get_skill_query().trim().to_owned();
-    let found = skill_rows(profile, lang, &query);
+    let found = skill_rows(profile, lang, &query, st.get_skill_filter() == 1);
     st.set_skill_helper(search_text(found.len(), profile.skills.len(), &query, lang).into());
     st.set_skills_found(model(found));
 }
@@ -214,15 +267,31 @@ fn search_text(found: usize, total: usize, query: &str, lang: Lang) -> String {
     }
 }
 
+/// Names of the experiences (organisation) and projects where a skill was shown, without repeats.
+fn evidence_names(profile: &Profile, s: &apply_nook_core::profile::Skill) -> ModelRc<SharedString> {
+    let mut names: Vec<String> = Vec::new();
+    let from_experiences = s.experience_ids.iter().filter_map(|id| profile.experience(id)).map(|e| e.org.clone());
+    let from_projects = s.project_ids.iter().filter_map(|id| profile.project(id)).map(|p| p.name.clone());
+    for n in from_experiences.chain(from_projects) {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
+    strings(names)
+}
+
 /// Skills whose name or other names match `query` (ignoring case and accents; "" = all).
-fn skill_rows(profile: &Profile, lang: Lang, query: &str) -> Vec<SkillRow> {
+/// `only_without` keeps just the skills with no evidence.
+fn skill_rows(profile: &Profile, lang: Lang, query: &str, only_without: bool) -> Vec<SkillRow> {
     profile
         .skills
         .iter()
         .filter(|s| crate::screens::builder::text::skill_matches(&s.name, &s.aliases, query))
+        .filter(|s| !only_without || (s.experience_ids.is_empty() && s.project_ids.is_empty()))
         .map(|s| {
             let (evidence, place, has) = format::evidence_texts(s.experience_ids.len(), s.project_ids.len(), lang);
             SkillRow {
+                where_names: evidence_names(profile, s),
                 id: s.id.clone().into(),
                 name: s.name.clone().into(),
                 aliases: format::aliases_text(&s.aliases, lang).into(),

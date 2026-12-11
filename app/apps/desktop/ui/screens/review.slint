@@ -261,6 +261,9 @@ component SideColumn inherits VerticalLayout {
 
 component MainColumn inherits VerticalLayout {
     spacing: 16px;
+    // Without this, a taller side column (many gaps) stretches the draft panel and the extra
+    // height is spread as blank space between every line of the draft.
+    alignment: start;
     if ReviewState.has-previous: ChangesPanel { }
     DraftPanel { }
 }

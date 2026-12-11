@@ -175,12 +175,13 @@ export component TextArea inherits VerticalLayout {
     in property <bool> read-only;
     in property <bool> autofocus;
     in property <int> min-lines: 4;
+    in property <bool> hide-label;   // the group title already names it: keep only the accessible name
     in-out property <string> text <=> input.text;
     callback edited(string);
     forward-focus: input;
     spacing: 6px;
     alignment: start;
-    if root.label != "": FieldLabel { text: root.label; required: root.required; }
+    if root.label != "" && !root.hide-label: FieldLabel { text: root.label; required: root.required; }
     box := Rectangle {
         height: max(root.min-lines * 21px + 22px, input.preferred-height + 22px);
         border-radius: 8px;

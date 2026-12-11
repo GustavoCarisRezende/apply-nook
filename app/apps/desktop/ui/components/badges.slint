@@ -6,7 +6,7 @@ import { L10n } from "../l10n.slint";
 import { AppStatus } from "../types.slint";
 import { Icon, ButtonBase, DashedBorder } from "base.slint";
 
-export enum TagTone { neutral, strong, muted, danger }
+export enum TagTone { neutral, strong, muted, danger, soft }
 
 // Skill tag: 26px pill, --border-strong outline, 12.5px, no fill.
 export component Tag inherits Rectangle {
@@ -19,8 +19,10 @@ export component Tag inherits Rectangle {
     width: lay.preferred-width;
     border-radius: 13px;
     border-width: dashed ? 0px : 1px;
-    border-color: tone == TagTone.strong ? Theme.link : tone == TagTone.danger ? Theme.danger : Theme.border-strong;
-    property <color> fg: tone == TagTone.strong ? Theme.link : tone == TagTone.muted ? Theme.muted : tone == TagTone.danger ? Theme.danger : Theme.text;
+    border-color: tone == TagTone.strong ? Theme.link : tone == TagTone.danger ? Theme.danger : tone == TagTone.soft ? Theme.border : Theme.border-strong;
+    // `soft`: quiet tag of list rows (surface fill, hairline border, muted text).
+    background: tone == TagTone.soft ? Theme.surface2 : transparent;
+    property <color> fg: tone == TagTone.strong ? Theme.link : tone == TagTone.muted || tone == TagTone.soft ? Theme.muted : tone == TagTone.danger ? Theme.danger : Theme.text;
     if root.dashed: DashedBorder { dash-color: Theme.border-strong; radius: parent.border-radius; dash: 4px; gap: 3px; }
     lay := HorizontalLayout {
         padding-left: 10px;
@@ -189,5 +191,52 @@ export component StatusCell inherits HorizontalLayout {
         y: (parent.height - self.height) / 2;
         accessible-role: image;
         accessible-label: @tr("Processo finalizado");
+    }
+}
+
+// Status of an application in the list: name (14/600) and, below, a 4px progress bar with X/Y.
+// Offer with every step done swaps the bar for the money icon (--ok); Closed for the check icon.
+export component StatusProgress inherits VerticalLayout {
+    in property <AppStatus> status;
+    in property <int> done;
+    in property <int> total;
+    property <bool> offer-done: status == AppStatus.offer && total > 0 && done >= total;
+    spacing: 7px;
+    alignment: center;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: L10n.status(root.status);
+            font-size: 14px;
+            font-weight: 600;
+            color: root.status == AppStatus.offer ? Theme.ok : root.status == AppStatus.closed ? Theme.muted : Theme.text;
+            vertical-alignment: center;
+        }
+        if root.offer-done: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.money; width: 20px; height: 20px; tint: Theme.ok; accessible-role: image; accessible-label: @tr("Todas as etapas concluídas, oferta recebida"); }
+        }
+        if root.status == AppStatus.closed: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.check-circle; width: 16px; height: 16px; tint: Theme.muted; accessible-role: image; accessible-label: @tr("Processo finalizado"); }
+        }
+    }
+    if root.status != AppStatus.closed && !root.offer-done && root.total > 0: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        accessible-role: text;
+        accessible-label: @tr("{} de {} etapas concluídas", root.done, root.total);
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 64px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.bar-empty;
+                Rectangle { x: 0; width: parent.width * Math.min(root.done / root.total, 1); height: 4px; border-radius: 2px; background: Theme.bar; }
+            }
+        }
+        Text { text: root.done + "/" + root.total; font-size: 12px; font-weight: 600; color: Theme.muted; vertical-alignment: center; }
     }
 }

@@ -71,6 +71,11 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     forms::bind(app, ctx);
     steps::bind(app, ctx);
     on!(app, ctx, on_notes_edited, |a, c| notes_edited(a, c));
+    on!(app, ctx, on_hist_changed, |a, c| local(|l| {
+        if let Some(d) = &l.detail {
+            fill::history(a, c, d);
+        }
+    }));
 }
 
 /// Fill `DetailState` from the data (on navigation, language change and every data change).
@@ -106,6 +111,8 @@ fn reset_transient(app: &AppWindow) {
         DetailState::set_status_open,
         DetailState::set_next_open,
         DetailState::set_delete_open,
+        DetailState::set_hist_open,
+        DetailState::set_versions_old_open,
     ] {
         close(&st, false);
     }

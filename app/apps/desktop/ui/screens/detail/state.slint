@@ -37,6 +37,7 @@ export struct DetailEvent {
     date: string,
     title: string,
     meta: string,
+    minor: bool,           // routine event (draft saved, steps edited, PDF generated): quieter
 }
 
 // A resume version of "Currículo para esta vaga".
@@ -47,6 +48,7 @@ export struct DetailVersion {
     badge: string,
     badge-tone: BadgeTone,
     main: bool,            // latest version, highlighted
+    keep: bool,            // visible by default: the latest version or the one that was sent
     meta: string,
     file-name: string,
     analysis: string,
@@ -119,6 +121,11 @@ export global DetailState {
 
     // ---- history
     in property <[DetailEvent]> events;
+    in-out property <int> hist-filter: 0;   // 0 only the important events, 1 everything
+    in-out property <bool> hist-open;       // all of them instead of the first five
+    in property <bool> hist-has-more;
+    in property <int> hist-more;            // events hidden while collapsed
+    callback hist-changed();
     in-out property <bool> fb-open;
     in-out property <string> fb-date;
     in-out property <string> fb-channel;
@@ -138,7 +145,9 @@ export global DetailState {
     in property <string> desc-edit-error;
 
     // ---- resume
-    in property <[DetailVersion]> versions;
+    in property <[DetailVersion]> versions;      // the latest version and the one that was sent
+    in property <[DetailVersion]> versions-old;  // superseded versions (collapsed by default)
+    in-out property <bool> versions-old-open;
     in property <int> gen-state;            // 0 none, 1 pending/running, 2 cancelled
     in property <string> gen-title;
     in property <string> gen-detail;
@@ -162,6 +171,8 @@ export global DetailState {
 
     // ---- job details
     in property <[DetailFact]> facts;
+    in property <[string]> benefits;        // benefits listed in the job, one per item
+    in-out property <string> det-benefits;  // the same, one per line, while the drawer is open
     in-out property <bool> det-open;
     in-out property <string> det-title;
     in-out property <string> det-company;
