@@ -82,6 +82,19 @@ Regras:
 
 A especificação diz que uma associação sugerida pelo agente fica pendente até a pessoa confirmar. As sugestões não aparecem mais no Perfil: cada uma vira uma notificação em [Notificações](05-notificacoes.md), com **Confirmar** e **Recusar**. Ao confirmar, a competência ou a nova evidência entra no perfil.
 
+## Hierarquia
+
+Aplica as regras de [Hierarquia](02-padroes-de-design.md#hierarquia) ao perfil:
+
+- **Identificação** vira uma faixa compacta (avatar, nome em 22 px, título e, em uma linha, e-mail, telefone e localização com ícone, mais **Editar**). Sem título de bloco. Valores vazios aparecem em itálico ("Telefone não informado"). Em janelas estreitas os contatos descem para uma coluna.
+- **Abas** não ficam mais dentro de um painel: cada uma tem uma linha de **resumo** à esquerda ("3 experiências, da mais recente para a mais antiga.") e a **única ação primária preenchida** à direita ("Adicionar experiência").
+- **Experiências, Formação e Projetos** usam o mesmo item de linha do tempo, num só cartão com divisores: período e duração à esquerda (168 px), título em 16 px/600 e linha secundária em 14,5 px/500 no meio, botão de ícone **Editar** à direita. Os marcadores mostram 3 itens e **Ver mais N** expande. As etiquetas de competência usam o estilo discreto. Abaixo de 800 px o período vai para cima do título.
+- **Competências**: lista de uma linha por competência, com o nome, os outros nomes e as etiquetas de onde foi demonstrada (organização ou projeto). Há busca e o filtro **Todas / Sem evidência**. Uma competência sem evidência mostra a etiqueta tracejada **Sem evidência · ligar a uma experiência ou projeto**, que abre a edição. O resumo diz quantas estão sem evidência.
+- **Links e publicações** seguem o mesmo cartão de linhas, com ícone, título, selo do tipo, endereço e observação.
+- **Complementares**: três grupos (Idiomas, Certificações, Trabalho voluntário) dentro de um único cartão, cada um com título, contagem e **Adicionar …** em contorno; as linhas não têm cartão próprio.
+- **Painel de edição em grupos** com divisor e rótulo em maiúsculas de 12 px, e campos curtos lado a lado (início e fim; ano e contexto; e-mail e telefone). A experiência tem os grupos **Cargo e empresa**, **Período**, **Atividades e realizações** e **Competências demonstradas**. Na seleção de etiquetas, as **marcadas** vêm primeiro e as demais ficam sob "Outras competências do perfil"; a busca com retorno ao campo continua valendo.
+- Atividades e realizações são **um único campo**, uma por linha.
+
 ## Pontos em aberto
 
 - Como tratar períodos de experiência sobrepostos.
