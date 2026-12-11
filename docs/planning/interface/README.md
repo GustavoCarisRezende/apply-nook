@@ -30,6 +30,8 @@ As telas estão no canvas de design **Apply Nook — Telas**, com uma página po
 - O tema escuro é o padrão, com azul-marinho como cor predominante nos dois temas. O tema se escolhe só em Configurações.
 - O **Início** é a tela de entrada e concentra o cadastro rápido.
 - Todo pedido de agente que depende de uma decisão da pessoa, e o resultado das gerações de PDF pedidas por agentes, aparece em **Notificações**, e não no meio das outras telas.
+- O rascunho e as sugestões ao perfil de uma mesma candidatura chegam em **um só cartão** em Notificações, o pacote da candidatura (11 de dezembro de 2026).
+- Uma conexão de agente nova vem com as cinco permissões marcadas, e a pessoa desmarca as que não quiser (11 de dezembro de 2026). O aviso de circulação de dados aparece antes de conectar.
 - Cada candidatura tem a sua própria quantidade de etapas, mostradas como X/Y.
 - A competência não tem categoria.
 - Backup e restauração é uma aba de **Configurações**, e não um item do menu.

@@ -14,7 +14,7 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 
 | Capacidade | Entrada principal | Resultado para o agente |
 | --- | --- | --- |
-| Consultar candidaturas | Filtros ou identificador | Registros permitidos, situação, descrição usada e referências de versão |
+| Consultar candidaturas | Filtros ou identificador | Registros permitidos, situação, descrição usada, referências de versão e o bloco de [fluxo por etapas](#fluxo-por-etapas) |
 | Criar candidatura | Cargo, empresa e chave da solicitação. Descrição, URL, situação, envio anterior, **etapas do processo** e **benefícios** são opcionais. | Candidatura criada ou identificador da solicitação aguardando confirmação |
 | Consultar solicitação de cadastro | Identificador de uma solicitação da conexão | Estado atual e resultado conforme as permissões de leitura |
 | Propor resolução de cadastro | Identificador da solicitação, ação sugerida, referência da revisão apresentada e chave da proposta | Proposta registrada para confirmação no desktop |
@@ -25,6 +25,7 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 | Consultar revisão atual | Identificador da candidatura | Identificador da revisão, versão esperada e estado da aprovação quando disponíveis |
 | Solicitar geração e análise do PDF | Identificador da revisão com aprovação válida, versão esperada e chave da solicitação | Identificador do pedido e estado inicial de processamento em segundo plano |
 | Consultar geração | Identificador do pedido | Estado do pedido, inclusive cancelamento, e resultado da análise em segundo plano quando disponível |
+| Aguardar o lote | Identificador da candidatura e tempo máximo de espera (até 50 s) | Estado do lote (resolvido, aberto ou nenhum) e o que a pessoa decidiu em cada item |
 | Consultar análise | Identificador da geração e versão da descrição | Resultado da verificação de legibilidade e apontamentos por requisito, com classificação, ação sugerida e evidências permitidas |
 
 O agente pode consultar, cadastrar e atualizar candidaturas conforme as permissões. **Candidatura completa a partir do anúncio:** sempre que tiver o texto da vaga, o agente registra o que ele afirma, sem inventar nada. Isso inclui as etapas do processo seletivo na ordem do anúncio (títulos curtos, detalhes na descrição da etapa, data só quando o anúncio a informa), os benefícios (um texto curto cada) e, quando constarem, local, modalidade, vínculo e faixa salarial. Em uma candidatura existente, o agente lê as etapas antes, envia as que faltam (uma etapa com o mesmo título é ignorada, então repetir a lista não duplica o processo) e envia a lista completa de benefícios, que substitui a anterior. A escrita autorizada inclui movimentações, retornos e envios anteriores informados pela pessoa. Arquivamento, recuperação, exclusão e alteração de fatos do perfil ocorrem na interface. A primeira geração apta de uma revisão atual segue as [regras de envio presumido](02-candidaturas-e-perfil.md#documentar-o-envio). O MCP pode sugerir correções ao perfil para a pessoa aplicar.
@@ -32,6 +33,56 @@ O agente pode consultar, cadastrar e atualizar candidaturas conforme as permiss�
 Rascunhos criados pela interface ou pelo agente seguem as mesmas regras de versão e aprovação. A pessoa aprova a revisão, pode cancelar o pedido e escolhe o destino do download pela interface. O serviço pode concluir o trabalho com o desktop fechado. O agente consulta o resultado disponível, e o desktop avalia o PDF recriado antes de oferecer o download.
 
 A comparação de conteúdo exige que vaga e currículo estejam no mesmo idioma. O MCP informa divergências e preserva o idioma original dos trechos permitidos. O idioma de apresentação do relatório é independente.
+
+## Fluxo por etapas
+
+Decisão de 11 de dezembro de 2026. Cada candidatura tem uma **etapa do fluxo do agente**, calculada a cada chamada a partir dos dados salvos. Ela não é gravada, então não pode divergir do que a interface mostra. As respostas de candidatura, rascunho e geração trazem o bloco `workflow`, e o agente decide o próximo passo por ele, e não escolhendo entre todas as capacidades.
+
+| Etapa | Código | Como é identificada | Quem age | Capacidades da etapa | Passa para a próxima quando |
+| --- | --- | --- | --- | --- | --- |
+| 1. Registrar a vaga | `register` | Não há candidatura para a vaga, ou a solicitação de cadastro está pendente | Agente. A pessoa decide só se houver possível duplicata ou a conexão não puder ler. | Consultar candidaturas, criar candidatura, consultar e propor resolução de cadastro, atualizar candidatura | A candidatura existe |
+| 2. Preparar o currículo | `prepare` | A candidatura existe e não tem versão de currículo | Agente | Consultar candidaturas, consultar fatos do perfil, sugerir ao perfil, criar rascunho | O rascunho foi salvo |
+| 3. Aprovar | `approval` | A versão mais recente é um rascunho, ou uma edição retirou a aprovação | Pessoa | Consultar revisão atual. Revisar o rascunho só a pedido da pessoa. | A pessoa aprova no desktop |
+| 4. Gerar e analisar | `pdf` | A revisão atual está aprovada e sua geração não existe, está pendente ou em execução, ou falhou | Agente e serviço | Solicitar geração, consultar geração, consultar análise | A análise da revisão está disponível |
+| 5. Ajustar | `adjust` | A análise da revisão atual reprovou a legibilidade ou aponta requisitos com ação sugerida | Agente propõe, pessoa decide | Consultar análise e fatos do perfil, criar ou revisar rascunho | Uma nova versão é salva (volta à etapa 3) ou a pessoa decide seguir com o PDF atual |
+| Concluída | `done` | A análise da revisão atual está disponível, sem reprovação e sem ação sugerida | Pessoa (salvar o PDF e documentar o envio) | Consultar | Uma edição cria nova versão (volta à etapa 3) |
+
+A etapa só usa dados que o serviço já guarda: a solicitação de cadastro, a candidatura, o estado da versão mais recente e da atual, o pedido de geração e a análise. Por isso **alinhar o perfil não é uma etapa**: não há como saber se o agente consultou o perfil. As sugestões ao perfil acontecem durante a etapa 2 e não bloqueiam nada. Elas ficam pendentes para a pessoa e chegam junto com o rascunho (ver [Notificações](interface/05-notificacoes.md#pacote-da-candidatura)).
+
+Campos do bloco `workflow`:
+
+| Campo | Conteúdo |
+| --- | --- |
+| `stage` | Código e número da etapa |
+| `waiting_on` | `agent`, `person` ou `service`. Com `person` ou `service`, o agente não repete o pedido e só informa. |
+| `next_step` | A capacidade recomendada e o motivo, ou a ação que depende da pessoa, em texto curto |
+| `registration_gaps` | Etapas 1 e 2: o que falta no registro (descrição, etapas do processo, benefícios, local, modalidade, vínculo, faixa salarial). É uma dica. O agente só preenche o que o anúncio afirma. |
+| `pending_for_person` | Quantidade do que espera a pessoa nesta candidatura: cadastro, sugestões ao perfil, rascunho e avisos de PDF. Serve para o agente dizer numa frase o que fazer no desktop. |
+
+Regras:
+
+- **Não bloqueia.** Consultas funcionam em qualquer etapa. As escritas mantêm os portões que já existem: permissão, versão esperada e aprovação. Uma capacidade fora da etapa funciona, e a resposta traz o bloco atualizado e a orientação `out_of_stage`. Chamar a geração na etapa 2, por exemplo, continua falhando por falta de aprovação.
+- **Atualizar candidatura segue direto.** Movimentações, etapas do processo, retornos e envios informados são gravados na hora e aparecem no histórico com o nome do agente. Vale em qualquer etapa e não gera a orientação `out_of_stage`. A etapa do fluxo não muda por isso. Só criar ou revisar rascunho fora das etapas 2, 3 e 5 devolve essa orientação.
+- **Sem Ler candidaturas**, o bloco traz só o que a própria operação da conexão já revelaria: o estado da solicitação de cadastro, a etapa e `waiting_on`. Não inclui `registration_gaps`, e `pending_for_person` traz só o total.
+- **Em cada etapa**, as regras de conteúdo continuam as mesmas: registrar só o que o anúncio afirma, referenciar a origem de cada fato, manter as lacunas visíveis e nunca declarar uma competência sem confirmação no perfil.
+
+Em aberto:
+
+- Se mudanças de situação e de etapas do processo feitas pelo agente devem pedir confirmação no desktop, em vez de seguir direto como hoje.
+- Se, com a experiência de uso, as capacidades fora da etapa devem passar a ser recusadas em vez de só orientadas.
+
+## Lote de pedidos
+
+Decisão de 11 de dezembro de 2026. O rascunho e as sugestões ao perfil que um agente envia para uma candidatura formam um **lote**. O agente não precisa informar identificador: o serviço atribui o lote ao primeiro pedido e junta nele os seguintes, desde que o lote ainda tenha algum pedido pendente. Quando todos os pedidos do lote estão respondidos (confirmados, recusados, aprovados ou descartados), o lote fica **resolvido**. Responder um item isolado não dispara nada, então o agente não revisa a candidatura a cada aprovação.
+
+O MCP não deixa o serviço iniciar uma conversa: quem pergunta é o agente. Por isso o aviso tem dois caminhos, que funcionam em qualquer cliente:
+
+- **No bloco `workflow`** (sinal passivo): `batch` traz o estado, os itens e o que a pessoa decidiu em cada um, enquanto o lote está aberto ou resolvido e ainda não visto. Com o lote resolvido, `next_step` manda revisar a candidatura (consultar o perfil de novo, revisar o rascunho se os fatos confirmados fecham lacunas) e `waiting_on` passa a ser o agente. Se o rascunho ainda espera aprovação, o agente continua esperando.
+- **Aguardar o lote** (espera no mesmo turno): a capacidade espera até a pessoa responder tudo e devolve o resultado na hora. Cada chamada espera no máximo 50 s, porque os clientes cortam chamadas longas, e o agente pode chamar de novo no máximo três vezes antes de avisar a pessoa e parar. Devolver **resolvido** marca o resultado como visto.
+
+O resultado também é marcado como visto quando o agente salva um novo rascunho, que é a revisão. Um pedido novo depois disso abre outro lote. Pedidos de cadastro e avisos de PDF não entram em lotes. O agente só vê os lotes da própria conexão, e só com **Ler candidaturas**.
+
+Ponto em aberto: se o lote deve fechar só depois de alguns minutos sem novos pedidos, para o caso de a pessoa responder antes de o agente terminar de enviar.
 
 ## Cadastro e repetição de operações
 
@@ -50,7 +101,7 @@ A comparação de conteúdo exige que vaga e currículo estejam no mesmo idioma.
 
 ## Acesso e registro
 
-A pessoa autoriza cada conexão para um perfil local no desktop e seleciona os escopos. Uma conexão nova começa sem escopos concedidos. O adaptador usa uma credencial revogável vinculada à conexão. Os escopos se aplicam aos registros do perfil vinculado. Rascunhos, revisões, gerações e relatórios seguem o vínculo com a candidatura e o perfil de origem, inclusive quando consultados por identificadores opacos. O nome declarado pelo cliente serve para apresentação. Conferir o vínculo e os escopos vigentes a cada chamada.
+A pessoa autoriza cada conexão para um perfil local ao escolher **Conectar** no desktop. **Uma conexão nova nasce com as cinco permissões concedidas** (decisão de 11 de dezembro de 2026, que substitui "começa sem escopos"), e a pessoa pode desmarcar qualquer uma, na hora ou depois. A concessão é sempre feita pelo desktop: o agente nunca concede nem amplia as próprias permissões. O aviso de que o que o agente lê pode ser processado fora do dispositivo aparece no painel de **Conectar**, antes de a conexão existir, e é o momento de consentimento. Conexões já existentes mantêm os escopos que têm. Reconectar depois de revogar ou de restaurar uma cópia cria a conexão com as cinco permissões. O adaptador usa uma credencial revogável vinculada à conexão. Os escopos se aplicam aos registros do perfil vinculado. Rascunhos, revisões, gerações e relatórios seguem o vínculo com a candidatura e o perfil de origem, inclusive quando consultados por identificadores opacos. O nome declarado pelo cliente serve para apresentação. Conferir o vínculo e os escopos vigentes a cada chamada.
 
 | Operação | Permissão |
 | --- | --- |
@@ -79,11 +130,13 @@ Anúncios, anexos e retornos externos são fontes de dados da candidatura. As au
 
 ## Instruções para o agente
 
-1. Consultar a candidatura existente quando houver acesso, ou solicitar o cadastro com os dados recebidos. Quando houver confirmação pendente, apresentar a solicitação e encaminhar a pessoa ao desktop. Após resolver com acesso só de edição, indicar a continuação na interface ou a autorização de leitura para seguir pelo agente. Se a pessoa indicar que já enviou um currículo, incluir os detalhes informados.
-2. Ler os requisitos e buscar somente os fatos profissionais relevantes. Trazer também as tecnologias dependentes pertinentes que tenham confirmação no perfil. Por exemplo, sugerir Java quando a vaga pedir Spring Boot e houver base para incluir Java.
-3. Referenciar a origem de cada fato selecionado. Pedir confirmação quando faltar evidência e manter as lacunas visíveis no rascunho.
-4. Salvar o rascunho, apresentar as mudanças e aguardar a aprovação da pessoa. Obter a revisão aprovada pela consulta ou pela referência que a pessoa copiou no desktop. Solicitar a geração em segundo plano e consultar o estado. Apresentar o resultado da análise disponível e indicar onde abrir a revisão. O PDF recriado passa por verificação antes do download. Se a legibilidade tiver sido reprovada, orientar a correção.
-5. Recomendar ajustes apoiados no relatório. Uma mudança gera outra versão e a aprovação anterior vale apenas para o conteúdo aprovado.
+Ler o bloco `workflow` de cada resposta e seguir a etapa indicada ([fluxo por etapas](#fluxo-por-etapas)). Quando `waiting_on` for a pessoa ou o serviço, informar numa frase o que falta (usando `pending_for_person`) e parar, sem repetir o pedido.
+
+1. **Registrar a vaga.** Consultar a candidatura existente quando houver acesso, ou solicitar o cadastro com os dados recebidos. Quando houver confirmação pendente, apresentar a solicitação e encaminhar a pessoa ao desktop. Após resolver com acesso só de edição, indicar a continuação na interface ou a autorização de leitura para seguir pelo agente. Se a pessoa indicar que já enviou um currículo, incluir os detalhes informados. Com o texto da vaga, registrar também as etapas, os benefícios e os demais dados que ele afirma (ver `registration_gaps`).
+2. **Preparar o currículo.** Ler os requisitos e buscar somente os fatos profissionais relevantes. Trazer também as tecnologias dependentes pertinentes que tenham confirmação no perfil. Por exemplo, sugerir Java quando a vaga pedir Spring Boot e houver base para incluir Java. Referenciar a origem de cada fato selecionado, pedir confirmação quando faltar evidência e manter as lacunas visíveis no rascunho. Reunir as sugestões ao perfil numa só rodada, com outros nomes de várias competências numa única chamada. Salvar o rascunho e informar que ele espera a aprovação.
+3. **Aprovar.** Aguardar. Obter a revisão aprovada pela consulta ou pela referência que a pessoa copiou no desktop.
+4. **Gerar e analisar.** Solicitar a geração em segundo plano e consultar o estado. Apresentar o resultado da análise disponível e indicar onde abrir a revisão. O PDF recriado passa por verificação antes do download.
+5. **Ajustar.** Se a legibilidade tiver sido reprovada ou houver requisitos com ação sugerida, recomendar ajustes apoiados no relatório. Uma mudança gera outra versão e a aprovação anterior vale apenas para o conteúdo aprovado.
 
 ## Respostas que permitem retomar o fluxo
 
