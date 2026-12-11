@@ -174,6 +174,10 @@ pub struct SuggestSkillInput {
     /// Experiences/projects that evidence it.
     #[serde(default)]
     pub evidence: Vec<SourceRef>,
+    /// Application being prepared: groups the suggestion with its draft in one card.
+    /// Needs `read_applications`.
+    #[serde(default)]
+    pub application_id: Option<String>,
 }
 
 /// "Sugerir evidência" for an existing skill.
@@ -181,6 +185,9 @@ pub struct SuggestSkillInput {
 pub struct SuggestEvidenceInput {
     pub skill_id: String,
     pub source: SourceRef,
+    /// Application being prepared (optional; needs `read_applications`).
+    #[serde(default)]
+    pub application_id: Option<String>,
 }
 
 /// "Sugerir outros nomes" for one skill.
@@ -194,6 +201,17 @@ pub struct SkillAliasesInput {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SuggestAliasesInput {
     pub skills: Vec<SkillAliasesInput>,
+    /// Application being prepared (optional; needs `read_applications`).
+    #[serde(default)]
+    pub application_id: Option<String>,
+}
+
+/// `read_profile`, plus `read_applications` when the suggestion is tied to an application.
+fn suggest_scopes(application_id: &Option<String>) -> Vec<Scope> {
+    match application_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(_) => vec![Scope::ReadProfile, Scope::ReadApplications],
+        None => vec![Scope::ReadProfile],
+    }
 }
 
 /// A suggestion waiting for the person.
@@ -472,7 +490,8 @@ impl AgentSession<'_> {
     /// Suggests a new skill for the profile (`read_profile`). It stays pending in
     /// Notificações until the person confirms; the profile is not changed.
     pub fn suggest_profile_skill(&self, input: SuggestSkillInput) -> AgentResult<SuggestionView> {
-        let conn = self.connect(&[Scope::ReadProfile])?;
+        let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        let application_id = input.application_id.clone();
         if input.skill_name.trim().is_empty() {
             return Err(AgentError::missing("skill_name"));
         }
@@ -490,14 +509,15 @@ impl AgentSession<'_> {
         }
         let n = self
             .store
-            .suggest_skill(&conn.origin(), &input.skill_name, input.aliases, input.evidence)
+            .suggest_skill(&conn.origin(), &input.skill_name, input.aliases, input.evidence, application_id.as_deref())
             .agent(&conn)?;
         Ok(suggestion(n.id, n.state))
     }
 
     /// Suggests an experience/project as evidence of an existing skill (`read_profile`).
     pub fn suggest_profile_evidence(&self, input: SuggestEvidenceInput) -> AgentResult<SuggestionView> {
-        let conn = self.connect(&[Scope::ReadProfile])?;
+        let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        let application_id = input.application_id.clone();
         if !matches!(input.source.kind, ProfileItemKind::Experience | ProfileItemKind::Project) {
             return Err(AgentError::new(
                 super::ErrorCode::InvalidInput,
@@ -507,19 +527,20 @@ impl AgentSession<'_> {
         }
         let n = self
             .store
-            .suggest_evidence(&conn.origin(), &input.skill_id, input.source)
+            .suggest_evidence(&conn.origin(), &input.skill_id, input.source, application_id.as_deref())
             .agent(&conn)?;
         Ok(suggestion(n.id, n.state))
     }
 
     /// Suggests other names for existing skills (`read_profile`), all in one card.
     pub fn suggest_profile_aliases(&self, input: SuggestAliasesInput) -> AgentResult<SuggestionView> {
-        let conn = self.connect(&[Scope::ReadProfile])?;
+        let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        let application_id = input.application_id.clone();
         if input.skills.is_empty() {
             return Err(AgentError::missing("skills"));
         }
         let proposals: Vec<_> = input.skills.into_iter().map(|s| (s.skill_id, s.aliases)).collect();
-        match self.store.suggest_aliases(&conn.origin(), &proposals).agent(&conn)? {
+        match self.store.suggest_aliases(&conn.origin(), &proposals, application_id.as_deref()).agent(&conn)? {
             Some(n) => Ok(suggestion(n.id, n.state)),
             None => Err(AgentError::new(
                 super::ErrorCode::InvalidInput,

@@ -227,8 +227,8 @@ fn done_texts(lang: Lang, skipped: bool, connected: Option<&str>) -> (String, St
         );
     }
     let text = match (connected, lang) {
-        (Some(n), Lang::PtBr) => format!("O {n} foi conectado sem permissões. Escolha o que ele pode acessar em Agente e MCP quando quiser usá-lo."),
-        (Some(n), Lang::EnUs) => format!("{n} was connected without permissions. Choose what it can access in Agent and MCP when you want to use it."),
+        (Some(n), Lang::PtBr) => format!("O {n} foi conectado com as cinco permissões. Você pode desmarcar qualquer uma em Agente e MCP."),
+        (Some(n), Lang::EnUs) => format!("{n} was connected with all five permissions. You can uncheck any of them in Agent and MCP."),
         (None, _) => lang
             .pick(
                 "O serviço está ativo. Conecte um agente quando quiser em Agente e MCP.",
@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(done_texts(Lang::PtBr, true, None).0, "Tudo certo, sem agente por enquanto");
         let (t, x) = done_texts(Lang::PtBr, false, Some("Codex"));
         assert_eq!(t, "Serviço MCP pronto");
-        assert!(x.starts_with("O Codex foi conectado sem permissões."));
+        assert!(x.starts_with("O Codex foi conectado com as cinco permissões."));
         assert!(done_texts(Lang::PtBr, false, None).1.starts_with("O serviço está ativo."));
     }
 }

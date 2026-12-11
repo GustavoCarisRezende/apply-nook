@@ -84,9 +84,12 @@ fn tools_follow_the_granted_permissions() {
 
     let tools = c.request("tools/list", json!({}));
     let names = tools["result"]["tools"].as_array().unwrap();
-    assert_eq!(names.len(), 15, "{names:?}");
+    assert_eq!(names.len(), 16, "{names:?}");
 
-    // A new connection has no permissions.
+    // A new connection has every permission; the person can take them away at any time.
+    let allowed = c.call("list_applications", json!({}));
+    assert_ne!(allowed["result"]["isError"], true, "{allowed}");
+    store.set_scopes(&new.connection.id, &[]).unwrap();
     let denied = c.call("list_applications", json!({}));
     assert_eq!(denied["result"]["isError"], true, "{denied}");
 

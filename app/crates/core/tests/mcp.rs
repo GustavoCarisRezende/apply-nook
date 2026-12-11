@@ -11,7 +11,11 @@ use common::*;
 
 fn conn(s: &Store, scopes: &[Scope]) -> Connection {
     let c = s.create_connection(ClientKind::ClaudeCode, "Claude Code").unwrap();
-    assert!(c.connection.scopes.is_empty(), "a new connection has no scopes");
+    let mut granted = c.connection.scopes.clone();
+    granted.sort();
+    let mut all = Scope::ALL.to_vec();
+    all.sort();
+    assert_eq!(granted, all, "a new connection starts with every scope");
     let authed = s.authenticate(&c.token).unwrap();
     assert!(authed.last_seen_at.is_some());
     s.set_scopes(&c.connection.id, scopes).unwrap().connection
@@ -225,7 +229,7 @@ fn profile_suggestions_change_profile_only_when_confirmed() {
     let ids = seed_profile(&s);
     let c = conn(&s, &[Scope::ReadProfile]);
     let n = s
-        .suggest_skill(&c.origin(), "Desempenho web", vec!["Web performance".into()], vec![SourceRef::new(ProfileItemKind::Experience, &ids.vela)])
+        .suggest_skill(&c.origin(), "Desempenho web", vec!["Web performance".into()], vec![SourceRef::new(ProfileItemKind::Experience, &ids.vela)], None)
         .unwrap();
     assert!(s.find_skill_by_name("Desempenho web").unwrap().is_none());
     let NotificationPayload::ProfileSkillSuggestion { evidence_labels, .. } = &n.payload else { panic!() };
@@ -233,7 +237,7 @@ fn profile_suggestions_change_profile_only_when_confirmed() {
     s.confirm_suggestion(&n.id).unwrap();
     let skill = s.find_skill_by_name("web performance").unwrap().unwrap();
     assert_eq!(skill.experience_ids, vec![ids.vela.clone()]);
-    let e = s.suggest_evidence(&c.origin(), &ids.jest, SourceRef::new(ProfileItemKind::Experience, &ids.vela)).unwrap();
+    let e = s.suggest_evidence(&c.origin(), &ids.jest, SourceRef::new(ProfileItemKind::Experience, &ids.vela), None).unwrap();
     let refused = s.refuse_suggestion(&e.id).unwrap();
     assert_eq!(refused.result, Some(ResolutionResult::Refused));
     assert!(!s.get_profile().unwrap().skill(&ids.jest).unwrap().experience_ids.contains(&ids.vela));

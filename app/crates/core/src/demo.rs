@@ -742,11 +742,14 @@ pub fn seed_demo(store: &Store, clock: &dyn Clock) -> Result<DemoSummary> {
         "Desempenho web",
         vec!["Web performance".into(), "Core Web Vitals".into()],
         vec![SourceRef::new(ProfileItemKind::Experience, &p.vela)],
+        None,
     )?;
     store.suggest_evidence(
         &claude_code.origin(),
         &p.skills["Testes automatizados"],
         SourceRef::new(ProfileItemKind::Project, &p.lib),
+        // Claude Code prepared the Lumi draft: this suggestion travels in the same package.
+        Some(&ids["Lumi Saúde"]),
     )?;
 
     for spec in &specs {

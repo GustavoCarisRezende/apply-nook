@@ -16,7 +16,8 @@ fn demo_data_matches_the_design_canvas() {
     let (s, clock) = store();
     let summary = seed_demo(&s, &*clock).unwrap();
     assert!(summary.seeded);
-    assert_eq!(summary.pending_notifications, 6);
+    // Six requests, but the evidence suggestion travels in the package of the Lumi draft.
+    assert_eq!(summary.pending_notifications, 5);
     let rota = s.application_detail(summary.rota_application_id.as_deref().unwrap()).unwrap();
     assert_eq!(rota.application.title, "Desenvolvedora Front-end Sênior");
     assert_eq!(rota.application.status, ApplicationStatus::InProcess);

@@ -2,7 +2,7 @@
 
 use super::{
     require_key, AgentError, AgentResult, AgentSession, CoreResultExt, ErrorCode, Guidance,
-    GuidanceCode, Redactor,
+    GuidanceCode, Redactor, Workflow,
 };
 use crate::actions::{ActionInput, Focus, NextAction};
 use crate::applications::{AlreadySent, ApplicationPatch, DuplicateMatch, DuplicateMatchKind, NewApplication, NewFeedback};
@@ -195,6 +195,8 @@ pub struct ApplicationView {
     pub open_generation_jobs: Vec<String>,
     /// Number of excerpts hidden by the protected-data filter.
     pub hidden_excerpts: usize,
+    /// Where the application is in the agent flow and what to do next.
+    pub workflow: Workflow,
 }
 
 /// "Já enviei o currículo" details.
@@ -282,6 +284,8 @@ pub struct IntakeView {
     /// Only with `read_applications`, while pending.
     pub duplicates: Vec<DuplicateView>,
     pub guidance: Vec<Guidance>,
+    /// Where the registration is in the agent flow and what to do next.
+    pub workflow: Workflow,
 }
 
 /// "Propor resolução de cadastro".
@@ -413,6 +417,8 @@ pub struct UpdateApplicationView {
     /// Only with `read_applications`.
     pub application: Option<ApplicationView>,
     pub guidance: Vec<Guidance>,
+    /// The application's stage after the changes.
+    pub workflow: Workflow,
 }
 
 // ---------------------------------------------------------------------------
@@ -427,7 +433,17 @@ fn next_view(n: &NextAction, r: &Redactor) -> NextActionView {
     }
 }
 
-fn intake_view(reply: IntakeReply, conn: &Connection) -> IntakeView {
+impl AgentSession<'_> {
+    fn intake_view(&self, reply: IntakeReply, conn: &Connection) -> IntakeView {
+    let read = conn.has(Scope::ReadApplications);
+    let workflow = match (reply.state, reply.application_id.as_deref()) {
+        (IntakeState::Pending, _) => Workflow::intake_pending(read),
+        (IntakeState::Cancelled, _) => Workflow::intake_cancelled(),
+        (IntakeState::Resolved, Some(id)) if read => {
+            self.workflow_of(conn, id).unwrap_or_else(|_| Workflow::intake_resolved_without_read())
+        }
+        (IntakeState::Resolved, _) => Workflow::intake_resolved_without_read(),
+    };
     let mut guidance = Vec::new();
     match reply.state {
         IntakeState::Pending => {
@@ -459,7 +475,9 @@ fn intake_view(reply: IntakeReply, conn: &Connection) -> IntakeView {
         application_id: reply.application_id,
         duplicates: reply.duplicates.into_iter().map(DuplicateView::from).collect(),
         guidance,
+        workflow,
     }
+}
 }
 
 fn clear_or(v: Option<String>) -> Option<Option<String>> {
@@ -622,6 +640,7 @@ impl AgentSession<'_> {
             step_id: n.step_id.clone(),
         });
         let a = &d.application;
+        let workflow = self.workflow_from(conn, &d)?;
         Ok(ApplicationView {
             id: a.id.clone(),
             version: a.version,
@@ -652,6 +671,7 @@ impl AgentSession<'_> {
             latest_revision: d.revisions.first().map(RevisionRef::of),
             open_generation_jobs: d.open_jobs.iter().map(|j| j.id.clone()).collect(),
             hidden_excerpts: hidden,
+            workflow,
         })
     }
 
@@ -693,14 +713,14 @@ impl AgentSession<'_> {
             }),
         };
         let reply = self.store.mcp_create_application(&conn, &key, new).agent(&conn)?;
-        Ok(intake_view(reply, &conn))
+        Ok(self.intake_view(reply, &conn))
     }
 
     /// "Consultar solicitação de cadastro" (own requests, `edit_applications`).
     pub fn get_intake_request(&self, intake_id: &str) -> AgentResult<IntakeView> {
         let conn = self.connect(&[Scope::EditApplications])?;
         let reply = self.store.mcp_get_intake(&conn, intake_id).agent(&conn)?;
-        Ok(intake_view(reply, &conn))
+        Ok(self.intake_view(reply, &conn))
     }
 
     /// "Propor resolução de cadastro" (`edit_applications` + `read_applications`). The
@@ -712,7 +732,7 @@ impl AgentSession<'_> {
             .store
             .mcp_propose_intake_resolution(&conn, &input.intake_id, input.proposal, input.presented_application_ids, &key)
             .agent(&conn)?;
-        Ok(intake_view(reply, &conn))
+        Ok(self.intake_view(reply, &conn))
     }
 
     /// "Atualizar candidatura" (`edit_applications`). Every change is checked before the
@@ -889,12 +909,13 @@ impl AgentSession<'_> {
             self.store.register_submission(&id, details, &origin).map_err(|e| fail(e, &applied))?;
             applied.push("already_sent".into());
         }
-        let (version, application) = if can_read {
+        let (version, application, workflow) = if can_read {
             let v = self.application_view(&conn, &id)?;
-            (Some(v.version), Some(v))
+            let w = v.workflow.clone();
+            (Some(v.version), Some(v), w)
         } else {
-            (None, None)
+            (None, None, self.workflow_of(&conn, &id)?)
         };
-        Ok(UpdateApplicationView { application_id: id, applied, version, application, guidance: Vec::new() })
+        Ok(UpdateApplicationView { application_id: id, applied, version, application, guidance: Vec::new(), workflow })
     }
 }

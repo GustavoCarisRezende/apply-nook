@@ -5,6 +5,7 @@ mod common;
 
 use apply_nook_core::agent::*;
 use apply_nook_core::applications::NewFeedback;
+use apply_nook_core::batches::BatchState;
 use apply_nook_core::generation::JobState;
 use apply_nook_core::mcp::*;
 use apply_nook_core::pdf_engine::{FakeBehavior, FakeEngine};
@@ -559,13 +560,14 @@ fn profile_suggestions_wait_for_the_person() {
             skill_name: "GraphQL".into(),
             aliases: vec![],
             evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+            application_id: None,
         })
         .unwrap();
     assert_eq!(v.state, apply_nook_core::notifications::NotificationState::Pending);
     assert!(s.find_skill_by_name("GraphQL").unwrap().is_none(), "profile unchanged");
     let e = a.suggest_profile_skill(SuggestSkillInput { skill_name: "react".into(), ..Default::default() }).unwrap_err();
     assert_eq!(e.code, ErrorCode::RuleViolation);
-    a.suggest_profile_evidence(SuggestEvidenceInput { skill_id: ids.jest.clone(), source: SourceRef::new(ProfileItemKind::Experience, ids.vela.clone()) })
+    a.suggest_profile_evidence(SuggestEvidenceInput { skill_id: ids.jest.clone(), source: SourceRef::new(ProfileItemKind::Experience, ids.vela.clone()), application_id: None })
         .unwrap();
 }
 
@@ -624,6 +626,7 @@ fn agents_propose_other_names_in_one_card() {
                 .iter()
                 .map(|(id, names)| SkillAliasesInput { skill_id: id.to_string(), aliases: names.iter().map(|n| n.to_string()).collect() })
                 .collect(),
+            application_id: None,
         })
     };
     // "react" is a skill of its own and must not become another name of Vue.
@@ -637,7 +640,7 @@ fn agents_propose_other_names_in_one_card() {
     assert_eq!(ask(&[(&other.id, &["vue 3"])]).unwrap_err().code, ErrorCode::InvalidInput);
     assert!(ask(&[("nope", &["x"])]).is_err());
     let (_, no_scope) = connect(&s, &[Scope::EditApplications]);
-    let input = SuggestAliasesInput { skills: vec![SkillAliasesInput { skill_id: other.id.clone(), aliases: vec!["V".into()] }] };
+    let input = SuggestAliasesInput { skills: vec![SkillAliasesInput { skill_id: other.id.clone(), aliases: vec!["V".into()] }], application_id: None };
     assert!(AgentSession::new(&s, &no_scope).suggest_profile_aliases(input).is_err());
 }
 
@@ -727,4 +730,308 @@ fn agent_completes_an_existing_application_without_duplicating_stages() {
         })
         .unwrap();
     assert!(up.application.unwrap().benefits.is_empty());
+}
+
+#[test]
+fn workflow_follows_the_saved_data_from_registration_to_the_analysis() {
+    // "Fluxo por etapas": the stage is computed on every call, never stored.
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+
+    let v = a.get_application(&app.id).unwrap();
+    assert_eq!((v.workflow.stage, v.workflow.waiting_on), (WorkflowStage::Prepare, WaitingOn::Agent));
+    assert_eq!(v.workflow.stage_number, Some(2));
+    assert!(v.workflow.registration_gaps.contains(&"description".to_owned()), "{:?}", v.workflow.registration_gaps);
+    assert_eq!(v.workflow.pending_for_person.total, 0);
+
+    // A saved draft waits for the person: one notification, grouped under the application.
+    let d = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            sections: draft_sections(&ids),
+            idempotency_key: Some("d1".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!((d.workflow.stage, d.workflow.waiting_on), (WorkflowStage::Approval, WaitingOn::Person));
+    assert_eq!(d.workflow.pending_for_person.draft_review, Some(1));
+    assert!(d.guidance.iter().all(|g| g.code != GuidanceCode::OutOfStage), "first draft is in stage");
+    let cur = a.get_current_revision(&app.id).unwrap();
+    assert_eq!(cur.workflow.stage, WorkflowStage::Approval);
+
+    // Approved in the desktop: the agent may generate; then the service works.
+    s.approve_revision(&d.revision_id, Some(d.version), &UI).unwrap();
+    let cur = a.get_current_revision(&app.id).unwrap();
+    assert_eq!((cur.workflow.stage, cur.workflow.waiting_on), (WorkflowStage::Pdf, WaitingOn::Agent));
+    let reference = cur.current.unwrap().reference.unwrap();
+    let job = a
+        .request_pdf_generation(RequestGenerationInput { revision: reference, expected_version: None, idempotency_key: "g".into() })
+        .unwrap();
+    let w = job.workflow.expect("the job's application still exists");
+    assert_eq!((w.stage, w.waiting_on), (WorkflowStage::Pdf, WaitingOn::Service));
+
+    // Analysis available: nothing left to generate.
+    s.process_next_job(&FakeEngine::new(FakeBehavior::Legible)).unwrap().unwrap();
+    let w = a.get_application(&app.id).unwrap().workflow;
+    assert!(matches!(w.stage, WorkflowStage::Done | WorkflowStage::Adjust), "{:?}", w.stage);
+}
+
+#[test]
+fn a_draft_saved_after_approval_is_guided_not_blocked() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    approved(&s, &app.id, &ids);
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let d = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            sections: draft_sections(&ids),
+            idempotency_key: Some("late".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    // The write worked and the answer says where the application was.
+    assert!(d.guidance.iter().any(|g| g.code == GuidanceCode::OutOfStage), "{:?}", d.guidance);
+    assert_eq!(d.workflow.stage, WorkflowStage::Approval);
+}
+
+#[test]
+fn pending_registration_waits_for_the_person_with_or_without_read_access() {
+    let (s, _) = store();
+    new_app(&s, "Dev Rust", "Ferrugem");
+    let (_, full) = connect(&s, ALL);
+    let (_, edit_only) = connect(&s, &[Scope::EditApplications]);
+    for (token, read) in [(&full, true), (&edit_only, false)] {
+        let a = AgentSession::new(&s, token);
+        let i = a.create_application(create_input(&format!("k-{read}"), "Dev Rust", "Ferrugem")).unwrap();
+        assert!(i.awaiting_desktop);
+        assert_eq!((i.workflow.stage, i.workflow.waiting_on), (WorkflowStage::Register, WaitingOn::Person));
+        // Without read access only the total is revealed.
+        assert_eq!(i.workflow.pending_for_person.total, 1);
+        assert_eq!(i.workflow.pending_for_person.registration.is_some(), read);
+        assert!(i.workflow.registration_gaps.is_empty());
+    }
+}
+
+#[test]
+fn suggestions_tied_to_an_application_are_counted_for_the_person() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let v = a
+        .suggest_profile_skill(SuggestSkillInput {
+            skill_name: "GraphQL".into(),
+            evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+            application_id: Some(app.id.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(s.get_notification(&v.notification_id).unwrap().application_id.as_deref(), Some(app.id.as_str()));
+    assert_eq!(s.pending_for_application(&app.id).unwrap().profile_suggestions, 1);
+    assert_eq!(a.get_application(&app.id).unwrap().workflow.pending_for_person.profile_suggestions, Some(1));
+    // Tying a suggestion to an application needs read_applications; an unknown id is refused.
+    let (_, profile_only) = connect(&s, &[Scope::ReadProfile]);
+    let tied = SuggestSkillInput { skill_name: "Go".into(), application_id: Some(app.id.clone()), ..Default::default() };
+    assert_eq!(AgentSession::new(&s, &profile_only).suggest_profile_skill(tied).unwrap_err().code, ErrorCode::PermissionRequired);
+    let ghost = SuggestSkillInput { skill_name: "Go".into(), application_id: Some("nope".into()), ..Default::default() };
+    assert!(a.suggest_profile_skill(ghost).is_err());
+}
+
+#[test]
+fn a_draft_and_the_suggestions_of_its_application_form_one_package() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, ALL);
+    let (_, other_token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let suggest = |a: &AgentSession<'_>, name: &str, application_id: Option<&str>| {
+        a.suggest_profile_skill(SuggestSkillInput {
+            skill_name: name.into(),
+            evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+            application_id: application_id.map(str::to_owned),
+            ..Default::default()
+        })
+        .unwrap()
+    };
+    suggest(&a, "GraphQL", Some(&app.id));
+    suggest(&a, "Rust", Some(&app.id));
+    suggest(&a, "Go", None); // not tied to an application: stays on its own
+    suggest(&AgentSession::new(&s, &other_token), "Elixir", Some(&app.id)); // another agent: its own card
+    assert!(s.notification_packages().unwrap().is_empty(), "no draft yet");
+    assert_eq!(s.pending_notification_count().unwrap(), 4);
+
+    a.save_resume_draft(SaveDraftInput {
+        application_id: app.id.clone(),
+        sections: draft_sections(&ids),
+        idempotency_key: Some("d".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    let packages = s.notification_packages().unwrap();
+    assert_eq!(packages.len(), 1);
+    assert_eq!(packages[0].suggestions.len(), 2);
+    // Draft + 2 grouped suggestions = 1 request; Go and Elixir stay separate: 3 in the menu.
+    assert_eq!(s.pending_notification_count().unwrap(), 3);
+    let counts = s.notification_counts().unwrap();
+    assert_eq!(counts.pending_by_group.get(&apply_nook_core::notifications::NotificationGroup::Profile), Some(&2));
+
+    // Each suggestion is decided on its own; the package keeps what is still open.
+    s.confirm_suggestion(&packages[0].suggestions[0].id).unwrap();
+    assert_eq!(s.notification_packages().unwrap()[0].suggestions.len(), 1);
+    // Once the draft is approved, the remaining suggestion goes back to being a card of its own.
+    let rev = packages[0].draft.clone();
+    let apply_nook_core::notifications::NotificationPayload::DraftCreated { revision_id, .. } = rev.payload else { panic!() };
+    s.approve_revision(&revision_id, None, &UI).unwrap();
+    assert!(s.notification_packages().unwrap().is_empty());
+    assert_eq!(s.pending_notification_count().unwrap(), 3, "Rust, Go and Elixir");
+}
+
+#[test]
+fn the_agent_is_told_once_when_the_person_answered_the_whole_batch() {
+    // "Lote de pedidos": no signal per answer, one review when everything is answered.
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (conn_id, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let suggest = |name: &str| {
+        a.suggest_profile_skill(SuggestSkillInput {
+            skill_name: name.into(),
+            evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+            application_id: Some(app.id.clone()),
+            ..Default::default()
+        })
+        .unwrap()
+    };
+    let (s1, s2) = (suggest("GraphQL"), suggest("Rust"));
+    let d = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            sections: draft_sections(&ids),
+            idempotency_key: Some("d".into()),
+            ..Default::default()
+        })
+        .unwrap();
+
+    // One batch with the two suggestions and the draft, still open.
+    let batch = s.pending_batch(&conn_id, &app.id).unwrap().unwrap();
+    assert_eq!((batch.state, batch.total, batch.pending), (BatchState::Open, 3, 3));
+    let w = a.get_application(&app.id).unwrap().workflow;
+    assert_eq!(w.batch.as_ref().map(|b| b.id.as_str()), Some(batch.id.as_str()));
+    let look = a.wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(0) }).unwrap();
+    assert_eq!(look.state, BatchWait::Open);
+    assert_eq!(look.guidance[0].code, GuidanceCode::BatchOpen);
+
+    // Answers one by one: still open, nothing to review yet.
+    s.confirm_suggestion(&s1.notification_id).unwrap();
+    s.refuse_suggestion(&s2.notification_id).unwrap();
+    assert_eq!(s.pending_batch(&conn_id, &app.id).unwrap().unwrap().state, BatchState::Open);
+    s.approve_revision(&d.revision_id, Some(d.version), &UI).unwrap();
+
+    // Everything answered: the workflow tells the agent to review, once.
+    let w = a.get_application(&app.id).unwrap().workflow;
+    let b = w.batch.expect("resolved batch is shown until the agent sees it");
+    assert_eq!((b.state, b.pending), (BatchState::Resolved, 0));
+    assert_eq!(w.waiting_on, WaitingOn::Agent);
+    assert!(w.next_step.text.contains("Review the application now"), "{}", w.next_step.text);
+    assert!(w.next_step.text.contains("1 confirmed, 1 refused, draft approved"), "{}", w.next_step.text);
+
+    // wait_for_batch returns at once with the outcomes and marks the result as seen.
+    let got = a.wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(5) }).unwrap();
+    assert_eq!(got.state, BatchWait::Resolved);
+    assert!(got.waited_seconds < 2);
+    assert!(got.batch.unwrap().items.iter().all(|i| i.outcome.is_some()));
+    let again = a.wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(0) }).unwrap();
+    assert_eq!(again.state, BatchWait::None);
+    assert!(a.get_application(&app.id).unwrap().workflow.batch.is_none());
+}
+
+#[test]
+fn saving_a_draft_counts_as_the_review_and_a_new_round_starts_a_new_batch() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (conn_id, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let save = |key: &str| {
+        a.save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            sections: draft_sections(&ids),
+            idempotency_key: Some(key.into()),
+            ..Default::default()
+        })
+        .unwrap()
+    };
+    let first = save("d1");
+    let first_batch = s.pending_batch(&conn_id, &app.id).unwrap().unwrap();
+    s.approve_revision(&first.revision_id, Some(first.version), &UI).unwrap();
+    assert_eq!(s.pending_batch(&conn_id, &app.id).unwrap().unwrap().state, BatchState::Resolved);
+
+    // The agent revises: a new draft is a new request, in a new batch; the old result is seen.
+    save("d2");
+    let second_batch = s.pending_batch(&conn_id, &app.id).unwrap().unwrap();
+    assert_eq!(second_batch.state, BatchState::Open);
+    assert_ne!(second_batch.id, first_batch.id);
+
+    // Another agent's batch is not visible to this one, and PDF notices are never batched.
+    let (_, other_token) = connect(&s, ALL);
+    let other = AgentSession::new(&s, &other_token);
+    let none = other.wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(0) }).unwrap();
+    assert_eq!(none.state, BatchWait::None);
+    let tied = s.list_notifications(apply_nook_core::notifications::NotificationState::Pending, None).unwrap();
+    assert!(tied.iter().all(|n| n.batch_id.is_some() == matches!(n.kind, apply_nook_core::notifications::NotificationKind::DraftCreated)));
+}
+
+#[test]
+fn waiting_for_a_batch_needs_read_access_and_a_known_application() {
+    let (s, _) = store();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, no_read) = connect(&s, &[Scope::PrepareResumes]);
+    let e = AgentSession::new(&s, &no_read)
+        .wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(0) })
+        .unwrap_err();
+    assert_eq!(e.code, ErrorCode::PermissionRequired);
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    assert!(a.wait_for_batch(WaitForBatchInput { application_id: "nope".into(), timeout_seconds: Some(0) }).is_err());
+    assert_eq!(a.wait_for_batch(WaitForBatchInput::default()).unwrap_err().code, ErrorCode::MissingData);
+}
+
+#[test]
+fn waiting_returns_as_soon_as_another_process_answers_the_batch() {
+    // The desktop is another process writing to the same database file.
+    let dir = tempfile::tempdir().unwrap();
+    let (s, _) = file_store(dir.path());
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let v = a
+        .suggest_profile_skill(SuggestSkillInput {
+            skill_name: "GraphQL".into(),
+            evidence: vec![SourceRef::new(ProfileItemKind::Experience, ids.vela.clone())],
+            application_id: Some(app.id.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    let path = dir.path().join("apply-nook.db");
+    let id = v.notification_id.clone();
+    let desktop = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let (d, _) = (Store::open_no_migrate(&path).unwrap(), ());
+        d.confirm_suggestion(&id).unwrap();
+    });
+    let started = std::time::Instant::now();
+    let got = a.wait_for_batch(WaitForBatchInput { application_id: app.id.clone(), timeout_seconds: Some(20) }).unwrap();
+    desktop.join().unwrap();
+    assert_eq!(got.state, BatchWait::Resolved);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "returned long before the timeout");
 }

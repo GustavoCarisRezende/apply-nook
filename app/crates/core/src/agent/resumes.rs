@@ -2,7 +2,7 @@
 
 use super::{
     applications::RevisionRef, require_key, AgentError, AgentResult, AgentSession, CoreResultExt,
-    Guidance, GuidanceCode,
+    Guidance, GuidanceCode, Workflow, WorkflowStage,
 };
 use crate::mcp::{IdempotencyLookup, Scope};
 use crate::model::Lang;
@@ -33,7 +33,7 @@ pub struct DraftSectionInput {
 
 /// "Criar ou revisar rascunho". Contact data are chosen by the person in the desktop
 /// and are kept from the previous version.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SaveDraftInput {
     pub application_id: String,
     /// Revise this revision (else a new version is created).
@@ -97,6 +97,8 @@ pub struct DraftView {
     /// Saved content; only with `read_applications` + `read_profile`.
     pub content: Option<Vec<DraftSectionView>>,
     pub guidance: Vec<Guidance>,
+    /// The application's stage after saving (normally `approval`, waiting for the person).
+    pub workflow: Workflow,
 }
 
 /// "Consultar revisão atual".
@@ -106,6 +108,7 @@ pub struct CurrentRevisionView {
     pub current: Option<RevisionRef>,
     pub latest: Option<RevisionRef>,
     pub guidance: Vec<Guidance>,
+    pub workflow: Workflow,
 }
 
 fn to_content(sections: Vec<DraftSectionInput>, contact: crate::resumes::ContactSelection) -> DraftContent {
@@ -141,6 +144,8 @@ impl AgentSession<'_> {
             return Err(AgentError::missing("sections"));
         }
         let origin = conn.origin();
+        // Stage before the write, to tell the agent when it saved a draft out of order.
+        let before = self.workflow_of(&conn, &app_id).ok();
         let (rev, changed, withdrawn) = match input.revision_id.as_deref().filter(|s| !s.trim().is_empty()) {
             Some(rid) => {
                 let expected = input.expected_version.ok_or_else(|| AgentError::missing("expected_version"))?;
@@ -178,7 +183,15 @@ impl AgentSession<'_> {
                 (rev, true, false)
             }
         };
-        self.draft_view(&conn, rev, changed, withdrawn)
+        // Saving a draft is the review of a resolved batch: the agent has seen its result.
+        self.store.acknowledge_batches(&conn.id, &app_id).agent(&conn)?;
+        let mut view = self.draft_view(&conn, rev, changed, withdrawn)?;
+        if let Some(g) = before.as_ref().and_then(|b| {
+            AgentSession::out_of_stage(b, "save_resume_draft", &[WorkflowStage::Prepare, WorkflowStage::Approval, WorkflowStage::Adjust])
+        }) {
+            view.guidance.push(g);
+        }
+        Ok(view)
     }
 
     fn draft_view(&self, conn: &crate::mcp::Connection, rev: Revision, changed: bool, withdrawn: bool) -> AgentResult<DraftView> {
@@ -261,6 +274,7 @@ impl AgentSession<'_> {
             gaps: gaps_view,
             content,
             guidance,
+            workflow: self.workflow_of(conn, &rev.application_id)?,
         })
     }
 
@@ -268,6 +282,7 @@ impl AgentSession<'_> {
     pub fn get_current_revision(&self, application_id: &str) -> AgentResult<CurrentRevisionView> {
         let conn = self.connect(&[Scope::ReadApplications])?;
         self.store.get_application(application_id).agent(&conn)?;
+        let workflow = self.workflow_of(&conn, application_id)?;
         let revisions = self.store.list_revisions(application_id).agent(&conn)?;
         let current = revisions.iter().find(|r| r.is_current()).map(RevisionRef::of);
         let latest = revisions.first().map(RevisionRef::of);
@@ -283,6 +298,6 @@ impl AgentSession<'_> {
             )),
             _ => {}
         }
-        Ok(CurrentRevisionView { application_id: application_id.to_owned(), current, latest, guidance })
+        Ok(CurrentRevisionView { application_id: application_id.to_owned(), current, latest, guidance, workflow })
     }
 }

@@ -173,7 +173,7 @@ cause, status is still `Sent`, no later transition and no documented submission)
 Resolved ones carry `result: ResolutionResult` and `link: LinkTarget`.
 
 ### `mcp`
-`create_connection(ClientKind, name) -> NewConnection{connection, token}` (no scopes; token shown once),
+`create_connection(ClientKind, name) -> NewConnection{connection, token}` (all five scopes, see `Scope::ALL`; token shown once),
 `list_connections`, `get_connection`, `authenticate(token) -> Connection` (every request; updates `last_seen_at`),
 `set_scopes(conn, &[Scope]) -> ScopeChangeOutcome{cancelled_jobs, cancelled_intakes}`, `revoke_connection`, `revoke_all_connections`.
 `Connection::{has, require(&[Scope]), origin()}`. Scopes: `ReadApplications`, `EditApplications`, `ReadProfile`, `PrepareResumes`, `GeneratePdf`.

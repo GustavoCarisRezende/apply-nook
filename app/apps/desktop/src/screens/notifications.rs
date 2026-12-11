@@ -9,16 +9,17 @@ use apply_nook_core::applications::{DuplicateMatch, DuplicateMatchKind};
 use apply_nook_core::generation::{CancelReason, Verdict};
 use apply_nook_core::mcp::{ClientKind, IntakeDecision, IntakeResolveOutcome, ProposedAction};
 use apply_nook_core::notifications::{
-    LinkTarget, Notification, NotificationGroup, NotificationPayload, NotificationState, ResolutionResult,
+    LinkTarget, Notification, NotificationGroup, NotificationPackage, NotificationPayload, NotificationState,
+    ResolutionResult,
 };
 use apply_nook_core::profile::{ProfileItemKind, SourceRef};
 use apply_nook_core::{ApplicationStatus, Code, CoreError};
 use chrono::{DateTime, Utc};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::ctx::AppCtx;
 use crate::i18n::{self, Lang};
-use crate::{AppWindow, Nav, NavParams, NotifAction, NotifCard, NotificationsState, Page};
+use crate::{AppWindow, Nav, NavParams, NotifAction, NotifCard, NotifRow, NotificationsState, Page};
 
 thread_local! {
     /// Intake notification whose similar records changed when the person decided
@@ -94,9 +95,19 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
         .collect();
     st.set_type_counts(ModelRc::new(VecModel::from(type_counts)));
 
+    // The draft of an application and the suggestions its agent made for it travel in one card.
+    let packages = if state == NotificationState::Pending { ctx.store.notification_packages().unwrap_or_default() } else { Vec::new() };
+    let grouped: Vec<&str> = packages.iter().flat_map(|p| p.suggestions.iter().map(|s| s.id.as_str())).collect();
     let list = ctx.store.list_notifications(state, group_of_filter(st.get_type_filter())).unwrap_or_default();
     let changed = CHANGED.with(|c| c.borrow().clone());
-    let cards: Vec<NotifCard> = list.iter().map(|n| card(ctx, n, changed.as_deref() == Some(n.id.as_str()))).collect();
+    let cards: Vec<NotifCard> = list
+        .iter()
+        .filter(|n| !grouped.contains(&n.id.as_str()))
+        .map(|n| match packages.iter().find(|p| p.draft.id == n.id) {
+            Some(p) => package_card(ctx, p),
+            None => card(ctx, n, changed.as_deref() == Some(n.id.as_str())),
+        })
+        .collect();
     st.set_empty_text(
         match (state, total) {
             (NotificationState::Pending, 0) => {
@@ -370,7 +381,7 @@ fn card(ctx: &AppCtx, n: &Notification, changed: bool) -> NotifCard {
             }
             .into();
         }
-        NotificationPayload::ProfileAliasSuggestion { items } => {
+        NotificationPayload::ProfileAliasSuggestion { items, .. } => {
             c.title = match (items.as_slice(), lang) {
                 ([one], Lang::PtBr) => format!("Outros nomes para {}", one.skill_name),
                 ([one], Lang::EnUs) => format!("Other names for {}", one.skill_name),
@@ -493,6 +504,42 @@ fn card(ctx: &AppCtx, n: &Notification, changed: bool) -> NotifCard {
     c
 }
 
+/// The card of a pending draft with the suggestions of its application (05-notificacoes.md,
+/// "Pacote da candidatura"). The draft's actions stay on the card; each suggestion has its own.
+fn package_card(ctx: &AppCtx, p: &NotificationPackage) -> NotifCard {
+    let lang = ctx.lang();
+    let mut c = card(ctx, &p.draft, false);
+    c.kind_label = lang.pick("Pacote da candidatura", "Application package").to_uppercase().into();
+    let n = p.suggestions.len() as i64;
+    c.text = match lang {
+        Lang::PtBr => format!(
+            "{} O agente também enviou {n} {} para o perfil, abaixo. Cada uma só entra no perfil se você confirmar.",
+            c.text,
+            i18n::plural(n, "sugestão", "sugestões")
+        ),
+        Lang::EnUs => format!(
+            "{} The agent also sent {n} {} for the profile, below. Each one only enters the profile if you confirm.",
+            c.text,
+            i18n::plural(n, "suggestion", "suggestions")
+        ),
+    }
+    .into();
+    let rows: Vec<NotifRow> = p
+        .suggestions
+        .iter()
+        .map(|s| {
+            let sc = card(ctx, s, false);
+            NotifRow { id: s.id.clone().into(), title: sc.title, text: sc.text, actions: sc.actions }
+        })
+        .collect();
+    c.rows = ModelRc::new(VecModel::from(rows));
+    let mut actions: Vec<NotifAction> = c.actions.iter().collect();
+    actions.push(action("confirm_all", lang.pick("Confirmar todas as sugestões", "Confirm all suggestions"), None, 1));
+    actions.push(action("refuse_all", lang.pick("Recusar todas as sugestões", "Refuse all suggestions"), None, 2));
+    c.actions = ModelRc::new(VecModel::from(actions));
+    c
+}
+
 /// The similar record shown in the comparison: the one the agent proposed, else the first.
 fn shown_duplicate<'a>(duplicates: &'a [DuplicateMatch], proposal: Option<&ProposedAction>) -> Option<&'a DuplicateMatch> {
     let proposed = match proposal {
@@ -574,6 +621,22 @@ fn act(app: &AppWindow, ctx: &Rc<AppCtx>, id: &str, code: &str) {
                 }
                 Err(e) => Err(e),
             }
+        }
+        ("confirm_all" | "refuse_all", NotificationPayload::DraftCreated { .. }) => {
+            // Every suggestion in the package of this draft; the first failure is shown.
+            let suggestions = store
+                .notification_packages()
+                .map(|all| all.into_iter().find(|p| p.draft.id == id).map(|p| p.suggestions).unwrap_or_default());
+            suggestions.and_then(|list| {
+                let mut first_error = None;
+                for s in &list {
+                    let r = if code == "confirm_all" { store.confirm_suggestion(&s.id) } else { store.refuse_suggestion(&s.id) };
+                    if let Err(e) = r {
+                        first_error.get_or_insert(e);
+                    }
+                }
+                first_error.map_or(Ok(()), Err)
+            })
         }
         ("confirm", _) => store.confirm_suggestion(id).map(drop),
         ("refuse", _) => store.refuse_suggestion(id).map(drop),

@@ -110,6 +110,9 @@ pub enum NotificationPayload {
         aliases: Vec<String>,
         evidence: Vec<SourceRef>,
         evidence_labels: Vec<String>,
+        /// Application the agent was preparing when it suggested this (groups the package).
+        #[serde(default)]
+        application_id: Option<String>,
     },
     /// New evidence for an existing skill.
     ProfileEvidenceSuggestion {
@@ -117,9 +120,15 @@ pub enum NotificationPayload {
         skill_name: String,
         source: SourceRef,
         source_label: String,
+        #[serde(default)]
+        application_id: Option<String>,
     },
     /// Other names for existing skills, all in one card.
-    ProfileAliasSuggestion { items: Vec<AliasSuggestion> },
+    ProfileAliasSuggestion {
+        items: Vec<AliasSuggestion>,
+        #[serde(default)]
+        application_id: Option<String>,
+    },
     /// Draft created by an agent.
     DraftCreated {
         application_id: String,
@@ -198,6 +207,9 @@ pub struct Notification {
     /// Agent name.
     pub client_name: Option<String>,
     pub application_id: Option<String>,
+    /// Batch of agent requests this one belongs to (draft and suggestions of one application).
+    #[serde(default)]
+    pub batch_id: Option<String>,
     pub payload: NotificationPayload,
     pub result: Option<ResolutionResult>,
     pub link: Option<LinkTarget>,
@@ -214,7 +226,7 @@ pub struct NotificationCounts {
     pub resolved_by_group: BTreeMap<NotificationGroup, usize>,
 }
 
-fn map_notification(row: &rusqlite::Row<'_>) -> Result<Notification> {
+pub(crate) fn map_notification(row: &rusqlite::Row<'_>) -> Result<Notification> {
     Ok(Notification {
         id: row.get("id")?,
         kind: row.get("kind")?,
@@ -223,6 +235,7 @@ fn map_notification(row: &rusqlite::Row<'_>) -> Result<Notification> {
         client_kind: row.get("client_kind")?,
         client_name: row.get("client_name")?,
         application_id: row.get("application_id")?,
+        batch_id: row.get("batch_id")?,
         payload: row.json("payload")?,
         result: row.get("result")?,
         link: row.json_opt("link")?,
@@ -239,11 +252,37 @@ pub(crate) fn get(ctx: &Ctx<'_>, id: &str) -> Result<Notification> {
 fn payload_application(p: &NotificationPayload) -> Option<String> {
     match p {
         NotificationPayload::DraftCreated { application_id, .. } => Some(application_id.clone()),
+        NotificationPayload::ProfileSkillSuggestion { application_id, .. }
+        | NotificationPayload::ProfileEvidenceSuggestion { application_id, .. }
+        | NotificationPayload::ProfileAliasSuggestion { application_id, .. } => application_id.clone(),
         NotificationPayload::PdfReady { application_id, .. }
         | NotificationPayload::PdfFailed { application_id, .. }
         | NotificationPayload::PdfCancelled { application_id, .. } => application_id.clone(),
         _ => None,
     }
+}
+
+/// Batch of a new request: the draft and the profile suggestions of one agent for one
+/// application join the batch that still has a pending request, or start a new one.
+fn batch_for(
+    ctx: &Ctx<'_>,
+    kind: NotificationKind,
+    connection_id: Option<&str>,
+    application_id: Option<&str>,
+) -> Result<Option<String>> {
+    let (Some(conn), Some(app)) = (connection_id, application_id) else { return Ok(None) };
+    if !matches!(kind.group(), NotificationGroup::Resume | NotificationGroup::Profile) {
+        return Ok(None);
+    }
+    let open: Option<String> = query_opt(
+        ctx,
+        "SELECT batch_id FROM notifications
+         WHERE connection_id = ?1 AND application_id = ?2 AND batch_id IS NOT NULL AND state = 'pending'
+         ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        params![conn, app],
+        |r| Ok(r.get::<_, String>(0)?),
+    )?;
+    Ok(Some(open.unwrap_or_else(new_id)))
 }
 
 /// Inserts a notification (resolved immediately when `resolved` is given).
@@ -270,10 +309,16 @@ pub(crate) fn insert(
         Some((r, l)) => (NotificationState::Resolved, Some(r), l, Some(now.clone())),
         None => (NotificationState::Pending, None, None, None),
     };
+    let application_id = payload_application(payload);
+    let batch_id = if state == NotificationState::Pending {
+        batch_for(ctx, payload.kind(), connection_id.as_deref(), application_id.as_deref())?
+    } else {
+        None
+    };
     ctx.execute(
         "INSERT INTO notifications (id, kind, state, connection_id, client_kind, client_name,
-             application_id, payload, result, link, created_at, resolved_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             application_id, payload, result, link, created_at, resolved_at, batch_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             id,
             payload.kind(),
@@ -281,12 +326,13 @@ pub(crate) fn insert(
             connection_id,
             client_kind,
             client_name,
-            payload_application(payload),
+            application_id,
             to_json(payload)?,
             result,
             link.map(|l| to_json(&l)).transpose()?,
             now,
-            resolved_at
+            resolved_at,
+            batch_id
         ],
     )?;
     Ok(id)
@@ -388,6 +434,59 @@ fn list_in(
         .collect())
 }
 
+/// An application id given with a suggestion must exist (the card groups under it).
+fn checked_application(ctx: &Ctx<'_>, application_id: Option<&str>) -> Result<Option<String>> {
+    match application_id.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(id) => Ok(Some(crate::applications::get(ctx, id)?.id)),
+        None => Ok(None),
+    }
+}
+
+/// A pending draft with the profile suggestions that the same agent made for the same
+/// application ("pacote da candidatura", 05-notificacoes.md): one card, each suggestion
+/// decided on its own. The menu counts it as one request.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NotificationPackage {
+    pub draft: Notification,
+    pub suggestions: Vec<Notification>,
+}
+
+fn packages_in(ctx: &Ctx<'_>) -> Result<Vec<NotificationPackage>> {
+    let pending = list_in(ctx, Some(NotificationState::Pending), None)?;
+    let mut taken: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for d in pending.iter().filter(|n| n.kind == NotificationKind::DraftCreated) {
+        let Some(app) = d.application_id.as_deref() else { continue };
+        let suggestions: Vec<Notification> = pending
+            .iter()
+            .filter(|n| n.kind.group() == NotificationGroup::Profile)
+            .filter(|n| n.application_id.as_deref() == Some(app) && n.connection_id == d.connection_id)
+            .filter(|n| !taken.contains(&n.id))
+            .cloned()
+            .collect();
+        if suggestions.is_empty() {
+            continue;
+        }
+        taken.extend(suggestions.iter().map(|s| s.id.clone()));
+        out.push(NotificationPackage { draft: d.clone(), suggestions });
+    }
+    Ok(out)
+}
+
+/// What waits for the person on one application (flow stage `pending_for_person`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingForApplication {
+    pub draft_review: usize,
+    pub profile_suggestions: usize,
+    pub pdf_notices: usize,
+}
+
+impl PendingForApplication {
+    pub fn total(&self) -> usize {
+        self.draft_review + self.profile_suggestions + self.pdf_notices
+    }
+}
+
 fn source_label(p: &profile::Profile, s: &SourceRef) -> String {
     match s.kind {
         profile::ProfileItemKind::Experience => p.experience(&s.id).map(|e| e.org.clone()),
@@ -413,11 +512,22 @@ impl Store {
         self.read(|ctx| get(ctx, id))
     }
 
-    /// Tab and filter counts.
+    /// Pending packages: a draft and the suggestions that travel with it.
+    pub fn notification_packages(&self) -> Result<Vec<NotificationPackage>> {
+        self.read(packages_in)
+    }
+
+    /// Tab and filter counts. A package counts as one request (its draft); the suggestions
+    /// inside it are not counted again under Perfil.
     pub fn notification_counts(&self) -> Result<NotificationCounts> {
         self.read(|ctx| {
+            let grouped: Vec<String> =
+                packages_in(ctx)?.into_iter().flat_map(|p| p.suggestions.into_iter().map(|s| s.id)).collect();
             let mut c = NotificationCounts::default();
             for n in list_in(ctx, None, None)? {
+                if grouped.contains(&n.id) {
+                    continue;
+                }
                 let g = n.kind.group();
                 match n.state {
                     NotificationState::Pending => {
@@ -434,15 +544,28 @@ impl Store {
         })
     }
 
+    /// Pending notifications tied to one application, by kind of request.
+    pub fn pending_for_application(&self, application_id: &str) -> Result<PendingForApplication> {
+        self.read(|ctx| {
+            let mut c = PendingForApplication::default();
+            for n in list_in(ctx, Some(NotificationState::Pending), None)? {
+                if n.application_id.as_deref() != Some(application_id) {
+                    continue;
+                }
+                match n.kind.group() {
+                    NotificationGroup::Resume => c.draft_review += 1,
+                    NotificationGroup::Profile => c.profile_suggestions += 1,
+                    NotificationGroup::Pdf => c.pdf_notices += 1,
+                    NotificationGroup::Intake => {}
+                }
+            }
+            Ok(c)
+        })
+    }
+
     /// Pending count for the menu badge (PDF results count until marked as seen).
     pub fn pending_notification_count(&self) -> Result<usize> {
-        self.read(|ctx| {
-            Ok(ctx.query_row(
-                "SELECT COUNT(*) FROM notifications WHERE state = 'pending'",
-                [],
-                |r| r.get::<_, i64>(0),
-            )? as usize)
-        })
+        Ok(self.notification_counts()?.pending)
     }
 
     /// Agent proposes a new skill (pending until the person confirms).
@@ -452,9 +575,11 @@ impl Store {
         skill_name: &str,
         aliases: Vec<String>,
         evidence: Vec<SourceRef>,
+        application_id: Option<&str>,
     ) -> Result<Notification> {
         let skill_name = crate::util::required(skill_name, "skill_name")?;
         self.write(|ctx| {
+            let application_id = checked_application(ctx, application_id)?;
             let p = profile::load(ctx)?;
             let labels = evidence.iter().map(|s| source_label(&p, s)).collect();
             let id = insert(
@@ -466,6 +591,7 @@ impl Store {
                     aliases,
                     evidence,
                     evidence_labels: labels,
+                    application_id,
                 },
             )?;
             get(ctx, &id)
@@ -473,8 +599,15 @@ impl Store {
     }
 
     /// Agent proposes `source` as evidence of an existing skill.
-    pub fn suggest_evidence(&self, origin: &Origin, skill_id: &str, source: SourceRef) -> Result<Notification> {
+    pub fn suggest_evidence(
+        &self,
+        origin: &Origin,
+        skill_id: &str,
+        source: SourceRef,
+        application_id: Option<&str>,
+    ) -> Result<Notification> {
         self.write(|ctx| {
+            let application_id = checked_application(ctx, application_id)?;
             let p = profile::load(ctx)?;
             let skill = p.skill(skill_id).ok_or_else(|| CoreError::not_found("skill", skill_id))?;
             let id = insert(
@@ -486,6 +619,7 @@ impl Store {
                     skill_name: skill.name.clone(),
                     source_label: source_label(&p, &source),
                     source,
+                    application_id,
                 },
             )?;
             get(ctx, &id)
@@ -494,8 +628,14 @@ impl Store {
 
     /// Agent proposes other names for existing skills (`(skill id, names)`), in one card. Names
     /// the profile already uses are left out; `None` when nothing new remains.
-    pub fn suggest_aliases(&self, origin: &Origin, proposals: &[(String, Vec<String>)]) -> Result<Option<Notification>> {
+    pub fn suggest_aliases(
+        &self,
+        origin: &Origin,
+        proposals: &[(String, Vec<String>)],
+        application_id: Option<&str>,
+    ) -> Result<Option<Notification>> {
         self.write(|ctx| {
+            let application_id = checked_application(ctx, application_id)?;
             let p = profile::load(ctx)?;
             let mut items: Vec<AliasSuggestion> = Vec::new();
             for (skill_id, names) in proposals {
@@ -518,7 +658,7 @@ impl Store {
             if items.is_empty() {
                 return Ok(None);
             }
-            let id = insert(ctx, origin, None, &NotificationPayload::ProfileAliasSuggestion { items })?;
+            let id = insert(ctx, origin, None, &NotificationPayload::ProfileAliasSuggestion { items, application_id })?;
             get(ctx, &id).map(Some)
         })
     }
@@ -586,7 +726,7 @@ impl Store {
                 NotificationPayload::ProfileEvidenceSuggestion { skill_id, source, .. } => {
                     profile::link_evidence_in(ctx, skill_id, source)?;
                 }
-                NotificationPayload::ProfileAliasSuggestion { items } => {
+                NotificationPayload::ProfileAliasSuggestion { items, .. } => {
                     // Skills deleted meanwhile are skipped; the rest still applies.
                     let p = profile::load(ctx)?;
                     for i in items.iter().filter(|i| p.skill(&i.skill_id).is_some()) {

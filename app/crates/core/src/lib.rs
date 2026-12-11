@@ -17,6 +17,7 @@ pub mod actions;
 pub mod agent;
 pub mod applications;
 pub mod backup;
+pub mod batches;
 pub mod dashboard;
 pub mod descriptions;
 pub mod downloads;
