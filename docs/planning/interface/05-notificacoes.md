@@ -39,6 +39,20 @@ As sugestões por regra local da Montagem de currículo **não** são notificaç
 | Geração de PDF: falha | Falha ao gerar a versão 2 da Atlas Varejo | Motivo da falha e que a versão continua aprovada | **Tentar gerar de novo**, que manda um novo pedido para a fila, e **Marcar como vista** |
 | Geração de PDF: cancelada | Geração da Northwind Labs cancelada porque a permissão Gerar PDF foi retirada | Motivo do cancelamento | Aparece já em Resolvidas, com **Ver a fila** |
 
+## Pacote da candidatura
+
+Decisão de 11 de dezembro de 2026. Quando o agente prepara um currículo, o rascunho e as sugestões ao perfil feitas durante o preparo chegam num **só cartão**, e não em vários. Assim a pessoa vai ao desktop uma vez por candidatura, e não uma vez por sugestão.
+
+- O cartão leva o nome da candidatura e do agente, por exemplo "Lumi Saúde · Claude Code".
+- Primeiro, o rascunho (versão, quantos itens o agente usou, quantas lacunas) com **Revisar o rascunho**, que abre a Revisão, e **Descartar rascunho**. A aprovação continua só na Revisão.
+- Depois, a lista de sugestões ao perfil (competências, evidências e outros nomes). Cada sugestão tem **Confirmar** e **Recusar**, e o cartão tem **Confirmar todas as sugestões** e **Recusar todas as sugestões**. Confirmar uma sugestão não depende de aprovar o rascunho.
+- O pacote junta só o que o mesmo agente enviou para a mesma candidatura, e só enquanto o rascunho está pendente. O cartão conta como **um** pedido no menu lateral e no filtro **Currículos**.
+- Quando o rascunho é aprovado ou descartado antes de todas as sugestões serem decididas, as que restam voltam a ser cartões próprios em **Perfil**.
+- Sugestões feitas fora de um preparo, sem candidatura associada, ou por outro agente, continuam como cartões próprios, como na tabela acima. O cadastro de vaga também continua à parte, porque vem antes do rascunho.
+- O pacote é o que o agente enxerga como **lote** ([Lote de pedidos](../04-integracao-mcp.md#lote-de-pedidos)): quando a pessoa responde tudo, o agente revisa a candidatura uma vez. A tela não muda por isso.
+- As abas **Resolvidas** não agrupam: cada decisão aparece como cartão próprio.
+- Para o agente, o que espera a pessoa nesta candidatura vem em `pending_for_person` ([fluxo por etapas](../04-integracao-mcp.md#fluxo-por-etapas)).
+
 ## Depois de decidir
 
 - A notificação sai de Pendentes e vai para o topo de Resolvidas, com o resultado ("Você usou o registro existente.", "Recusada. O perfil não mudou.") e, quando faz sentido, um link: **Abrir a candidatura**, **Ver em Candidaturas** ou **Ver no perfil**.
@@ -51,3 +65,6 @@ As sugestões por regra local da Montagem de currículo **não** são notificaç
 - Por quanto tempo as resolvidas ficam na lista.
 - Se a pessoa pode desfazer uma decisão a partir de Resolvidas.
 - Se há aviso do sistema operacional quando chega um pedido com o app em segundo plano.
+- Se as sugestões do pacote também podem ser decididas dentro da Revisão, ao lado das lacunas, sem ir às Notificações. Isso mudaria a decisão de 4 de dezembro de 2026 de que tudo fica só aqui.
+- Se o agente não informar a candidatura ao sugerir, a sugestão fica fora do pacote. As ferramentas de sugestão aceitam a candidatura de origem como campo opcional, que exige **Ler candidaturas**.
+- A atualização automática da Revisão quando o agente grava um rascunho é outra mudança, ainda não desenhada.

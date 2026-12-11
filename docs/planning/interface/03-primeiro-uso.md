@@ -9,11 +9,11 @@ Tela da primeira abertura do app, descrita em [Jornadas e telas](../06-jornadas-
 | 1. Boas-vindas | O que o app faz, em três pontos: candidaturas num lugar só, currículos fiéis ao perfil e PDF conferido. Lembra que tudo fica no computador. | **Começar** e **Importar meus dados** |
 | 2. Agente de IA | O que o serviço MCP permite e como os dados circulam (o que passa e o que nunca passa pelo MCP) | **Instalar serviço MCP** e **Agora não**. A nota diz que a instalação não usa terminal e pode ser feita depois em Agente e MCP. |
 | 2a. Instalação | As cinco etapas da instalação, uma por vez | Em caso de falha: **Tentar de novo** e **Continuar sem o agente** |
-| 2b. Conectar um agente | Escolha entre Claude Desktop, Claude Code e Codex, com os ícones. Depois, os passos do cliente escolhido (instalador da extensão ou comando com **Copiar**). | **Continuar** (liberado quando a conexão chega) e **Conectar depois** |
-| 3. Pronto | Resultado: serviço pronto (e o agente conectado sem permissões) ou "sem agente por enquanto". Indica o perfil como próximo passo. | **Preencher o perfil** e **Ir para o Início** |
+| 2b. Conectar um agente | Escolha entre Claude Desktop, Claude Code e Codex, com os ícones. Depois, o aviso de que o que o agente ler pode ser processado fora do computador e de que ele receberá as cinco permissões (a pessoa pode desmarcá-las depois em Agente e MCP), e os passos do cliente escolhido (instalador da extensão ou comando com **Copiar**). | **Continuar** (liberado quando a conexão chega) e **Conectar depois** |
+| 3. Pronto | Resultado: serviço pronto (e o agente conectado com as cinco permissões) ou "sem agente por enquanto". Indica o perfil como próximo passo. | **Preencher o perfil** e **Ir para o Início** |
 
 - **Agora não** e **Continuar sem o agente** levam direto ao passo 3, na versão sem agente.
-- A conexão criada no primeiro uso começa sem permissões, como na tela Agente e MCP.
+- A conexão criada no primeiro uso vem com as cinco permissões, como na tela Agente e MCP (decisão de 11 de dezembro de 2026).
 - O protótipo tem a caixa **Simular falha na instalação** ("só no protótipo"): a primeira tentativa falha na etapa de teste e a segunda funciona.
 
 ## Importar meus dados

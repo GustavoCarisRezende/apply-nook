@@ -6,7 +6,7 @@ O agente é o ponto de entrada principal para preparar um currículo. A interfac
 
 1. Abrir o aplicativo e preencher o perfil com as experiências e competências disponíveis.
 2. Conhecer o MCP e escolher **Instalar serviço MCP** para instalar e iniciar o componente local com um clique, ou **Agora não** para seguir pela interface.
-3. Se instalar o serviço, escolher Claude Desktop, Claude Code ou Codex, seguir os passos de conexão e conferir as permissões.
+3. Se instalar o serviço, escolher Claude Desktop, Claude Code ou Codex e seguir os passos de conexão. O agente chega com as cinco permissões marcadas, e a pessoa desmarca as que não quiser.
 4. Colar a descrição e o link da vaga na interface ou no agente. A conexão com leitura pode consultar registros e receber o identificador da candidatura. Com acesso só de edição, acompanhar o pedido pelo agente e abrir no desktop a candidatura associada após a confirmação.
 5. Começar a montar o currículo com os dados disponíveis. A pessoa pode atualizar o perfil antes de concluir a revisão.
 
@@ -20,6 +20,8 @@ O agente é o ponto de entrada principal para preparar um currículo. A interfac
 | Gerar e analisar | Solicitar ao agente o PDF da versão aprovada | O serviço processa a revisão aceita mesmo com o desktop fechado. Indica se o resultado ficou no histórico e aplica o envio presumido quando cabível. |
 | Corrigir ou baixar | Pedir ajustes quando necessário ou escolher onde salvar o PDF | Apresentar a análise da geração que está disponível para baixar. Se houver perda relevante de texto comprovada, oferecer a correção. |
 | Documentar o envio | Informar como e quando o currículo foi enviado | Completar o registro vinculado à versão gerada |
+
+O agente segue o [fluxo por etapas](04-integracao-mcp.md#fluxo-por-etapas): registrar a vaga, preparar o currículo, aprovar, gerar e analisar, e ajustar. A pessoa decide em dois momentos: no cadastro, se houver duplicata, e uma vez por candidatura no [pacote em Notificações](interface/05-notificacoes.md#pacote-da-candidatura), com o rascunho e as sugestões ao perfil.
 
 ## Preparar um currículo sem agente
 
