@@ -181,6 +181,38 @@ pub(crate) fn complete_in(ctx: &Ctx<'_>, step_id: &str, origin: &Origin) -> Resu
     get(ctx, step_id)
 }
 
+/// Inserts the stages declared at creation (listed in the job posting), in order, without a
+/// history event of their own: the creation event already tells where they came from.
+pub(crate) fn insert_declared(ctx: &Ctx<'_>, application_id: &str, steps: &[NewStep]) -> Result<()> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut position = 0u32;
+    for s in steps {
+        let title = s.title.trim().to_owned();
+        if title.is_empty() || seen.contains(&title.to_lowercase()) {
+            continue;
+        }
+        seen.push(title.to_lowercase());
+        position += 1;
+        let now = ts(ctx.now());
+        ctx.execute(
+            "INSERT INTO steps (id, application_id, position, title, description, planned_date,
+                 planned_time, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+            params![
+                new_id(),
+                application_id,
+                position,
+                title,
+                opt_text(s.description.clone()),
+                s.planned_date.map(date_str),
+                s.planned_time.map(time_str),
+                now
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 impl Store {
     /// Steps of an application in order.
     pub fn list_steps(&self, application_id: &str) -> Result<Vec<Step>> {

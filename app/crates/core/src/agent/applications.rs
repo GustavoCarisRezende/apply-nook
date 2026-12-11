@@ -172,6 +172,8 @@ pub struct ApplicationView {
     pub work_mode: Option<WorkMode>,
     pub contract_type: Option<String>,
     pub salary: Option<String>,
+    /// Benefits of the job, one short text each.
+    pub benefits: Vec<String>,
     pub status: ApplicationStatus,
     pub close_reason: Option<CloseReason>,
     pub archived: bool,
@@ -230,6 +232,12 @@ pub struct CreateApplicationInput {
     pub contract_type: Option<String>,
     #[serde(default)]
     pub salary: Option<String>,
+    /// Benefits listed in the posting (one short text each).
+    #[serde(default)]
+    pub benefits: Vec<String>,
+    /// Stages of the selection process listed in the posting, in order.
+    #[serde(default)]
+    pub steps: Vec<NewStepInput>,
     /// Current status (with `already_sent`: sent, in_process or offer).
     #[serde(default)]
     pub status: Option<ApplicationStatus>,
@@ -316,6 +324,9 @@ pub struct DetailsInput {
     pub contract_type: Option<String>,
     #[serde(default)]
     pub salary: Option<String>,
+    /// Replaces the whole list of benefits (an empty list clears it).
+    #[serde(default)]
+    pub benefits: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -622,6 +633,7 @@ impl AgentSession<'_> {
             work_mode: a.work_mode,
             contract_type: a.contract_type.clone(),
             salary: a.salary.clone(),
+            benefits: a.benefits.clone(),
             status: a.status,
             close_reason: a.close_reason,
             archived: a.archived_at.is_some(),
@@ -653,6 +665,9 @@ impl AgentSession<'_> {
         if input.company.trim().is_empty() {
             return Err(AgentError::missing("company"));
         }
+        if input.steps.iter().any(|s| s.title.trim().is_empty()) {
+            return Err(AgentError::missing("steps.title"));
+        }
         let new = NewApplication {
             title: input.title,
             company: input.company,
@@ -663,6 +678,12 @@ impl AgentSession<'_> {
             work_mode: input.work_mode,
             contract_type: input.contract_type,
             salary: input.salary,
+            benefits: input.benefits,
+            steps: input
+                .steps
+                .into_iter()
+                .map(|s| NewStep { title: s.title, description: s.description, planned_date: s.planned_date, planned_time: s.planned_time })
+                .collect(),
             status: input.status,
             already_sent: input.already_sent.map(|s| AlreadySent {
                 sent_on: s.sent_on,
@@ -744,6 +765,9 @@ impl AgentSession<'_> {
             }
         }
         if let Some(st) = &c.steps {
+            if st.add.iter().any(|s| s.title.trim().is_empty()) {
+                return Err(AgentError::missing("steps.add.title"));
+            }
             let steps = self.store.list_steps(&id).agent(&conn)?;
             if let Some(sid) = &st.complete_step_id {
                 if !steps.iter().any(|s| &s.id == sid) {
@@ -794,6 +818,7 @@ impl AgentSession<'_> {
                 work_mode: d.work_mode.map(Some),
                 contract_type: clear_or(d.contract_type),
                 salary: clear_or(d.salary),
+                benefits: d.benefits,
             };
             self.store.update_application(&id, expected.take(), patch, &origin).map_err(|e| fail(e, &applied))?;
             applied.push("details".into());
@@ -818,7 +843,16 @@ impl AgentSession<'_> {
             if let Some(sid) = st.uncomplete_step_id {
                 self.store.uncomplete_step(&sid, &origin).map_err(|e| fail(e, &applied))?;
             }
+            // Steps that already exist (same title, ignoring case) are skipped, so repeating the
+            // same list never duplicates the process.
+            let mut known: Vec<String> =
+                self.store.list_steps(&id).map_err(|e| fail(e, &applied))?.iter().map(|s| s.title.trim().to_lowercase()).collect();
             for s in st.add {
+                let key = s.title.trim().to_lowercase();
+                if known.contains(&key) {
+                    continue;
+                }
+                known.push(key);
                 self.store
                     .add_step(
                         &id,

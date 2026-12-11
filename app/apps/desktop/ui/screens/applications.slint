@@ -6,8 +6,8 @@ import { L10n } from "../l10n.slint";
 import { AppStatus, WhenTone } from "../types.slint";
 import {
     PageHeader, SearchField, PillTabs, FilterButtons, TabItem, LinkButton, TableBox, TableHeader,
-    HeaderCell, TableRow, TableEmpty, StatusCell, OverlayLayer, PrimaryButton, Dialog, Drawer, Field,
-    TextArea, CheckBox, ConfirmationStrip, Notice, NoticeTone
+    HeaderCell, TableRow, TableEmpty, StatusProgress, OverlayLayer, PrimaryButton, Dialog, Drawer, Field,
+    TextArea, CheckBox, ConfirmationStrip, Notice, NoticeTone, Icon, FormGroup
 } from "../components/lib.slint";
 
 // A possible duplicate found when creating an application (URL or title + company).
@@ -71,6 +71,7 @@ export struct AppRow {
     when-tone: WhenTone,
     cv: string,            // "Versão 2 · enviada"
     cv-note: string,
+    cv-none: bool,        // no resume yet (shown quietly in italics)
     updated: string,       // "Hoje", "Ontem", "20 nov"
 }
 
@@ -109,17 +110,55 @@ export global ApplicationsState {
     in property <string> done-id;
 }
 
-// Column geometry (canvas grid): minmax(260px,2.3fr) 170px minmax(230px,2fr) minmax(190px,1.5fr) 96px,
-// gap 20, padding 20. Computed from `avail`, never from the table's own width.
+// Cells of an application row (shared by the wide table and the stacked blocks).
+component JobCell inherits VerticalLayout {
+    in property <AppRow> r;
+    alignment: center;
+    spacing: 3px;
+    Text { text: r.role; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
+    Text { text: r.company + " · " + r.meta; font-size: 13px; color: Theme.muted; overflow: elide; }
+}
+
+component NextCell inherits VerticalLayout {
+    in property <AppRow> r;
+    alignment: center;
+    spacing: 3px;
+    Text { text: r.next; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+    if r.when != "": Text {
+        text: r.when;
+        font-size: 12.5px;
+        font-weight: r.when-tone == WhenTone.neutral ? 500 : 600;
+        color: r.when-tone == WhenTone.overdue ? Theme.danger : r.when-tone == WhenTone.today ? Theme.link : Theme.muted;
+    }
+}
+
+component CvCell inherits VerticalLayout {
+    in property <AppRow> r;
+    alignment: center;
+    spacing: 2px;
+    Text { text: r.cv; font-size: 13px; font-italic: r.cv-none; color: r.cv-none ? Theme.muted : Theme.text; wrap: word-wrap; }
+    if r.cv-note != "": Text { text: r.cv-note; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+}
+
+component RowChevron inherits VerticalLayout {
+    width: 16px;
+    alignment: center;
+    Icon { source: Icons.chevron-right; width: 16px; height: 16px; tint: Theme.muted; }
+}
+
+// Column geometry: minmax(240px,2.2fr) 150px minmax(210px,2fr) minmax(150px,1.2fr) 84px 16px,
+// gap 20, padding 20. Computed from `avail`, never from the table's own width. Below 980px the
+// header goes away and every row becomes a block.
 export component ApplicationsScreen inherits VerticalLayout {
     in property <length> avail;
     property <length> tw: max(1000px, avail);
-    property <length> fr: (tw - 40px - 80px - 170px - 96px) / 5.8;
-    property <length> c0: max(260px, 2.3 * fr);
-    property <length> c1: 170px;
-    property <length> c2: max(230px, 2 * fr);
-    property <length> c3: max(190px, 1.5 * fr);
-    property <length> c4: 96px;
+    property <length> fr: (tw - 40px - 100px - 150px - 84px - 16px) / 5.4;
+    property <length> c0: max(240px, 2.2 * fr);
+    property <length> c1: 150px;
+    property <length> c2: max(210px, 2 * fr);
+    property <length> c3: max(150px, 1.2 * fr);
+    property <length> c4: 84px;
+    property <bool> stacked: avail < 980px;
     property <bool> filtered: ApplicationsState.tab != 0 || ApplicationsState.focus != 0 || ApplicationsState.query != "";
     property <bool> narrow-header: avail < 760px;
 
@@ -145,14 +184,14 @@ export component ApplicationsScreen inherits VerticalLayout {
             text <=> ApplicationsState.query;
             edited => { ApplicationsState.filters-changed(); }
         }
-        PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; clicked => { ApplicationsState.open-new(); } }
+        PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; button-height: 40px; clicked => { ApplicationsState.open-new(); } }
     }
     if root.narrow-header: VerticalLayout {
         spacing: 16px;
         PageHeader {
             title: @tr("Candidaturas");
             subtitle: @tr("{} ativas · ordenadas pela próxima ação", ApplicationsState.active-count);
-            PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; clicked => { ApplicationsState.open-new(); } }
+            PrimaryButton { text: @tr("Nova candidatura"); icon: Icons.plus; button-height: 40px; clicked => { ApplicationsState.open-new(); } }
         }
         SearchField {
             label: @tr("Buscar por cargo ou empresa");
@@ -170,7 +209,7 @@ export component ApplicationsScreen inherits VerticalLayout {
     }
 
     VerticalLayout {
-        spacing: 14px;
+        spacing: 16px;
         PillTabs {
             label: @tr("Filtrar por situação");
             items: [
@@ -189,7 +228,7 @@ export component ApplicationsScreen inherits VerticalLayout {
             label: @tr("Próxima ação");
             items: [
                 { text: L10n.focus(0), count: ApplicationsState.focus-counts[0] },
-                { text: L10n.focus(1), count: ApplicationsState.focus-counts[1] },
+                { text: L10n.focus(1), count: ApplicationsState.focus-counts[1], hot: true },
                 { text: L10n.focus(2), count: ApplicationsState.focus-counts[2] },
                 { text: L10n.focus(3), count: ApplicationsState.focus-counts[3] },
                 { text: L10n.focus(4), count: ApplicationsState.focus-counts[4] },
@@ -208,47 +247,47 @@ export component ApplicationsScreen inherits VerticalLayout {
         }
 
         TableBox {
-            table-width: root.tw;
+            table-width: root.stacked ? root.avail : root.tw;
             accessible-role: table;
             accessible-label: @tr("Lista de candidaturas");
-            TableHeader {
+            if !root.stacked: TableHeader {
                 HeaderCell { width: root.c0; text: @tr("VAGA"); sorted: ApplicationsState.sort-col == 0; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(0); } }
                 HeaderCell { width: root.c1; text: @tr("SITUAÇÃO"); sorted: ApplicationsState.sort-col == 1; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(1); } }
                 HeaderCell { width: root.c2; text: @tr("PRÓXIMA AÇÃO"); sorted: ApplicationsState.sort-col == 2; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(2); } }
                 HeaderCell { width: root.c3; text: @tr("CURRÍCULO"); sortable: false; enabled: false; disabled-opacity: 1; }
                 HeaderCell { width: root.c4; text: @tr("ATUALIZADA"); align-right: true; sorted: ApplicationsState.sort-col == 4; descending: ApplicationsState.sort-desc; clicked => { root.sort-by(4); } }
+                Rectangle { width: 16px; }
             }
             for r in ApplicationsState.rows: TableRow {
                 label: r.role + ", " + r.company;
+                pad-y: 16px;
                 clicked => { Nav.open-application(r.id, false); }
-                VerticalLayout {
-                    width: root.c0;
-                    spacing: 4px;
-                    alignment: center;
-                    Text { text: r.role; font-size: 14.5px; font-weight: 600; color: Theme.text; overflow: elide; }
-                    Text { text: r.company + " · " + r.meta; font-size: 13px; color: Theme.muted; overflow: elide; }
+                if !root.stacked: HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 20px;
+                    JobCell { width: root.c0; r: r; }
+                    StatusProgress { width: root.c1; status: r.status; done: r.done; total: r.total; }
+                    NextCell { width: root.c2; r: r; }
+                    CvCell { width: root.c3; r: r; }
+                    Text { width: root.c4; text: r.updated; font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; }
+                    RowChevron { }
                 }
-                StatusCell { width: root.c1; status: r.status; done: r.done; total: r.total; }
-                VerticalLayout {
-                    width: root.c2;
-                    spacing: 4px;
-                    alignment: center;
-                    Text { text: r.next; font-size: 14px; color: Theme.text; overflow: elide; }
-                    Text {
-                        text: r.when;
-                        font-size: 12.5px;
-                        font-weight: r.when-tone == WhenTone.neutral ? 500 : 600;
-                        color: r.when-tone == WhenTone.overdue ? Theme.danger : r.when-tone == WhenTone.today ? Theme.link : Theme.muted;
+                if root.stacked: VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 16px;
+                        JobCell { horizontal-stretch: 1; r: r; }
+                        StatusProgress { status: r.status; done: r.done; total: r.total; }
+                        RowChevron { }
+                    }
+                    NextCell { r: r; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        CvCell { horizontal-stretch: 1; r: r; }
+                        Text { text: r.updated; font-size: 13px; color: Theme.muted; vertical-alignment: center; }
                     }
                 }
-                VerticalLayout {
-                    width: root.c3;
-                    spacing: 4px;
-                    alignment: center;
-                    Text { text: r.cv; font-size: 13.5px; font-weight: 500; color: Theme.text; overflow: elide; }
-                    if r.cv-note != "": Text { text: r.cv-note; font-size: 12.5px; color: Theme.muted; overflow: elide; }
-                }
-                Text { width: root.c4; text: r.updated; font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; }
             }
             if ApplicationsState.rows.length == 0: TableEmpty { text: @tr("Nenhuma candidatura corresponde a este filtro."); }
         }
@@ -256,7 +295,7 @@ export component ApplicationsScreen inherits VerticalLayout {
 }
 
 // "Nova candidatura" (open point of 04-inicio.md, implemented as a drawer): the quick-add
-// fields plus the optional link and job description.
+// fields plus the optional link and job description, in three groups.
 export component ApplicationsOverlays inherits OverlayLayer {
     if ApplicationsState.new-open: Drawer {
         title: @tr("Nova candidatura");
@@ -265,36 +304,47 @@ export component ApplicationsOverlays inherits OverlayLayer {
         closed => { ApplicationsState.new-open = false; }
         primary => { ApplicationsState.create(false); }
         if ApplicationsState.na-error != "": Notice { tone: NoticeTone.danger; text: ApplicationsState.na-error; }
-        Field {
-            label: @tr("Cargo");
-            required: true;
-            autofocus: true;
-            placeholder: @tr("Ex.: Desenvolvedor Back-end Pleno");
-            text <=> ApplicationsState.na-role;
-            error: ApplicationsState.na-role-error;
+        FormGroup {
+            first: true;
+            title: @tr("VAGA");
+            Field {
+                label: @tr("Cargo");
+                required: true;
+                autofocus: true;
+                placeholder: @tr("Ex.: Desenvolvedor Back-end Pleno");
+                text <=> ApplicationsState.na-role;
+                error: ApplicationsState.na-role-error;
+            }
+            Field {
+                label: @tr("Empresa");
+                required: true;
+                placeholder: @tr("Ex.: Quintal Tech");
+                text <=> ApplicationsState.na-company;
+                error: ApplicationsState.na-company-error;
+            }
+            Field {
+                label: @tr("Link da vaga");
+                placeholder: "https://";
+                input-type: InputType.text;
+                text <=> ApplicationsState.na-url;
+                hint: @tr("Opcional. Ajuda a encontrar registros repetidos.");
+            }
         }
-        Field {
-            label: @tr("Empresa");
-            required: true;
-            placeholder: @tr("Ex.: Quintal Tech");
-            text <=> ApplicationsState.na-company;
-            error: ApplicationsState.na-company-error;
+        FormGroup {
+            title: @tr("DESCRIÇÃO DA VAGA");
+            TextArea {
+                label: @tr("Descrição da vaga");
+                hide-label: true;
+                placeholder: @tr("Cole aqui o texto do anúncio");
+                min-lines: 6;
+                text <=> ApplicationsState.na-description;
+                hint: @tr("Opcional. Fica guardada como versão 1 e permite comparar o currículo com a vaga.");
+            }
         }
-        Field {
-            label: @tr("Link da vaga");
-            placeholder: "https://";
-            input-type: InputType.text;
-            text <=> ApplicationsState.na-url;
-            hint: @tr("Opcional. Ajuda a encontrar registros repetidos.");
+        FormGroup {
+            title: @tr("ENVIO");
+            CheckBox { text: @tr("Já enviei o currículo"); description: @tr("Registra um envio informado por você. Data e canal podem ser completados depois."); checked <=> ApplicationsState.na-sent; }
         }
-        TextArea {
-            label: @tr("Descrição da vaga");
-            placeholder: @tr("Cole aqui o texto do anúncio");
-            min-lines: 6;
-            text <=> ApplicationsState.na-description;
-            hint: @tr("Opcional. Fica guardada como versão 1 e permite comparar o currículo com a vaga.");
-        }
-        CheckBox { text: @tr("Já enviei o currículo"); description: @tr("Registra um envio informado por você. Data e canal podem ser completados depois."); checked <=> ApplicationsState.na-sent; }
     }
     if ApplicationsState.dup-open: DuplicateDialog {
         items: ApplicationsState.dup-items;

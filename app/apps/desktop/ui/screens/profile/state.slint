@@ -9,16 +9,28 @@ export struct ExpRow {
     role: string,
     org-line: string,      // "Vela Pagamentos · São Paulo · Híbrido"
     period: string,        // "mar 2022 – atual · 3 anos e 10 meses"
+    range: string,         // "mar 2022 – atual"
+    duration: string,      // "3 anos e 10 meses"
     bullets: [string],     // activities and achievements, one per line
+    bullets-short: [string], // the first three, shown while the row is collapsed
     skills: [string],
 }
 
-export struct EduRow { id: string, course: string, institution: string, period: string }
+export struct EduRow {
+    id: string,
+    course: string,
+    institution: string,
+    period: string,        // "Ensino superior · 2014 – 2018 · Concluído"
+    range: string,         // "2014 – 2018" ("" when unknown)
+    status: string,        // "Ensino superior · Concluído"
+}
 
 export struct ProjRow {
     id: string,
     name: string,
     meta: string,          // "Projeto open source · 2024"
+    context: string,       // "Projeto open source"
+    year: string,          // "2024" ("" when unknown)
     description: string,
     url: string,           // opened in the browser
     url-label: string,     // shown without the scheme
@@ -32,6 +44,7 @@ export struct SkillRow {
     evidence: string,      // "2 evidências" or "Sem evidência"
     place: string,         // "1 experiência · 1 projeto" or "Ligue a uma experiência ou projeto"
     has-evidence: bool,
+    where-names: [string], // organisations and projects where it was shown
 }
 
 export struct LinkRow { id: string, title: string, type-label: string, url: string, url-label: string, note: string }
@@ -62,7 +75,14 @@ export global ProfileState {
     in-out property <string> skill-query;
     in property <[SkillRow]> skills-found;
     in property <string> skill-helper;
+    in-out property <int> skill-filter: 0;     // 0 all, 1 only skills without evidence
+    in property <int> skills-none;             // how many skills have no evidence
     callback skill-search();
+    // One-line summary at the left of each tab's toolbar (text built in Rust, with plurals).
+    in property <string> exp-summary;
+    in property <string> edu-summary;
+    in property <string> proj-summary;
+    in property <string> skill-summary;
     in property <[LinkRow]> links;
     in property <[MiniRow]> languages;
     in property <[MiniRow]> certifications;
@@ -97,9 +117,11 @@ export global ProfileState {
     callback ed-dates-edited();
 
     // ---- tag multi-select with ping-pong search (skills or evidence)
-    in property <[PickItem]> picks;           // options matching `pick-query`
+    in property <[PickItem]> picks-on;        // marked options matching `pick-query`
+    in property <[PickItem]> picks-off;       // unmarked options matching `pick-query`
     in-out property <string> pick-query;
     in property <string> pick-helper;
+    in property <int> pick-on-count;          // how many options are marked (all of them, not only the visible)
     callback pick-filter();                   // query changed
     callback pick-toggle(id: string);
     callback pick-enter();                    // Enter: marks the first unmarked result

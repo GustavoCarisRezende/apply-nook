@@ -2,9 +2,10 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Nav, Page } from "../../nav.slint";
-import { WhenTone } from "../../types.slint";
+import { WhenTone, AppStatus } from "../../types.slint";
+import { L10n } from "../../l10n.slint";
 import {
-    Icon, PrimaryButton, SecondaryButton, DangerButton, LinkButton, StatusCell, Notice, NoticeTone,
+    Icon, ButtonBase, PrimaryButton, SecondaryButton, LinkButton, Notice, NoticeTone,
     ConfirmationStrip, Card
 } from "../../components/lib.slint";
 import { DetailState } from "state.slint";
@@ -43,16 +44,113 @@ component OpenAdLink inherits LinkButton {
     clicked => { DetailState.open-url(); }
 }
 
+// Menu item of the "⋯" menu.
+component MenuItem inherits ButtonBase {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> danger;
+    height: 40px;
+    border-radius: 6px;
+    background: root.hovered ? (root.danger ? Theme.danger-bg : Theme.hover) : transparent;
+    accessible-label: text;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Icon { source: root.icon; width: 16px; height: 16px; tint: root.danger ? Theme.danger : Theme.text; } }
+        Text { text: root.text; font-size: 14px; font-weight: 500; color: root.danger ? Theme.danger : Theme.text; vertical-alignment: center; }
+    }
+}
+
+// "⋯" button with the rarely used actions: Arquivar and Excluir (the destructive one is last,
+// separated and in --danger).
+component MoreMenu inherits ButtonBase {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    background: root.hovered ? Theme.hover : transparent;
+    accessible-label: @tr("Mais ações");
+    accessible-expandable: true;
+    clicked => { pop.show(); }
+    Icon { source: Icons.more; width: 18px; height: 18px; tint: Theme.text; }
+    pop := PopupWindow {
+        x: root.width - 224px;
+        y: root.height + 6px;
+        width: 224px;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            drop-shadow-blur: 24px;
+            drop-shadow-offset-y: 8px;
+            drop-shadow-color: #00000050;
+            VerticalLayout {
+                padding: 6px;
+                spacing: 0px;
+                if !DetailState.archived: MenuItem {
+                    text: @tr("Arquivar");
+                    icon: Icons.archive;
+                    clicked => { pop.close(); DetailState.archive(); }
+                }
+                if !DetailState.archived: Rectangle { height: 13px; Rectangle { y: 6px; x: 4px; width: parent.width - 8px; height: 1px; background: Theme.border; } }
+                MenuItem {
+                    text: @tr("Excluir candidatura");
+                    icon: Icons.trash;
+                    danger: true;
+                    clicked => { pop.close(); DetailState.delete-open = true; }
+                }
+            }
+        }
+    }
+}
+
 component HeaderActions inherits HorizontalLayout {
     spacing: 8px;
     alignment: start;
     SecondaryButton { text: @tr("Mudar situação"); icon: Icons.swap; clicked => { DetailState.open-status(); } }
-    if !DetailState.archived: SecondaryButton { text: @tr("Arquivar"); icon: Icons.archive; clicked => { DetailState.archive(); } }
     if DetailState.archived: PrimaryButton { text: @tr("Recuperar"); icon: Icons.refresh; button-height: 40px; clicked => { DetailState.restore(); } }
-    DangerButton { text: @tr("Excluir"); icon: Icons.trash; clicked => { DetailState.delete-open = true; } }
+    MoreMenu { }
 }
 
-// Title block with the header actions on the right (below it when narrow).
+// Status chip, progress bar and "3/5 etapas concluídas" (one line, under the title).
+component StatusLine inherits HorizontalLayout {
+    spacing: 12px;
+    alignment: start;
+    Rectangle {
+        height: 28px;
+        width: chip.preferred-width + 24px;
+        border-radius: 14px;
+        background: Theme.info-bg;
+        chip := Text {
+            text: L10n.status(DetailState.status);
+            font-size: 13.5px;
+            font-weight: 600;
+            color: DetailState.status == AppStatus.offer ? Theme.ok : Theme.link;
+        }
+    }
+    if DetailState.total > 0: HorizontalLayout {
+        spacing: 10px;
+        accessible-role: text;
+        accessible-label: @tr("{} de {} etapas concluídas", DetailState.done, DetailState.total);
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 72px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.bar-empty;
+                Rectangle { x: 0; width: parent.width * Math.min(DetailState.done / DetailState.total, 1); height: 4px; border-radius: 2px; background: Theme.bar; }
+            }
+        }
+        Text { text: @tr("{}/{} etapas concluídas", DetailState.done, DetailState.total); font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+    }
+}
+
+// The company comes first (20px/600), then the title: the company is what the person
+// recognises at a glance, and the header gets one line shorter.
 export component DetailHeader inherits VerticalLayout {
     in property <bool> wide;
     spacing: 16px;
@@ -60,7 +158,24 @@ export component DetailHeader inherits VerticalLayout {
         spacing: 20px;
         VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 10px;
+            spacing: 6px;
+            if root.wide: HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                MetaLine { text: DetailState.company; font-family: Theme.display-font; font-size: 20px; font-weight: 600; color: Theme.text; }
+                if DetailState.mode != "": MetaLine { text: DetailState.mode; }
+                if DetailState.has-url: OpenAdLink { }
+            }
+            if !root.wide: VerticalLayout {
+                spacing: 2px;
+                MetaLine { text: DetailState.company; font-family: Theme.display-font; font-size: 20px; font-weight: 600; color: Theme.text; }
+                HorizontalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    if DetailState.mode != "": MetaLine { text: DetailState.mode; }
+                    if DetailState.has-url: OpenAdLink { }
+                }
+            }
             Text {
                 text: DetailState.title;
                 font-family: Theme.display-font;
@@ -74,28 +189,15 @@ export component DetailHeader inherits VerticalLayout {
             if root.wide: HorizontalLayout {
                 spacing: 16px;
                 alignment: start;
-                MetaLine { text: DetailState.company; font-weight: 600; color: Theme.text; }
-                if DetailState.mode != "": MetaLine { text: DetailState.mode; }
-                MetaLine { text: DetailState.origin-line; overflow: elide; }
-                if DetailState.has-url: OpenAdLink { }
+                padding-top: 4px;
+                StatusLine { }
+                Text { text: DetailState.origin-line; font-size: 13px; color: Theme.muted; vertical-alignment: center; overflow: elide; }
             }
             if !root.wide: VerticalLayout {
-                spacing: 4px;
-                HorizontalLayout {
-                    spacing: 16px;
-                    alignment: start;
-                    MetaLine { text: DetailState.company; font-weight: 600; color: Theme.text; }
-                    if DetailState.mode != "": MetaLine { text: DetailState.mode; }
-                }
-                MetaLine { text: DetailState.origin-line; wrap: word-wrap; }
-                if DetailState.has-url: HorizontalLayout { alignment: start; OpenAdLink { } }
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: start;
+                spacing: 6px;
                 padding-top: 4px;
-                StatusCell { status: DetailState.status; done: DetailState.done; total: DetailState.total; }
-                if DetailState.total > 0: Text { text: @tr("etapas concluídas"); font-size: 13px; color: Theme.muted; vertical-alignment: center; }
+                StatusLine { }
+                Text { text: DetailState.origin-line; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
             }
         }
         if root.wide: VerticalLayout {

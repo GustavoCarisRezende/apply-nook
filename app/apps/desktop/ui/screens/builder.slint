@@ -390,6 +390,7 @@ component SectionPanel inherits Panel {
 component MainColumn inherits VerticalLayout {
     in property <length> col-width;
     spacing: 20px;
+    alignment: start;
     ContactPanel { two-cols: root.col-width >= 700px; }
     for sec in BuilderState.sections: SectionPanel { sec: sec; }
 }

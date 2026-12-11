@@ -360,6 +360,7 @@ fn to_row(r: &ApplicationRow, ctx: &AppCtx, today: NaiveDate, lang: Lang) -> App
         when_tone,
         cv: cv.into(),
         cv_note: cv_note.into(),
+        cv_none: matches!(r.resume.state, ResumeSummaryState::None),
         updated: i18n::relative_day(ctx.store.clock().local_date(r.updated_at), today, lang).into(),
     }
 }

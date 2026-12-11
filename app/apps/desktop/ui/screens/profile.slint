@@ -1,5 +1,5 @@
 // Screen: Perfil profissional — docs/planning/interface/09-perfil-profissional.md
-// Fixed identity block, section tabs (Experiências, Formação, Projetos, Competências,
+// Compact identity strip, section tabs (Experiências, Formação, Projetos, Competências,
 // Links e publicações, Complementares) and edit drawers. Filled by src/screens/profile/.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
@@ -15,19 +15,21 @@ export { ExpRow, EduRow, ProjRow, SkillRow, LinkRow, MiniRow, PickItem } from "p
 
 export component ProfileScreen inherits VerticalLayout {
     in property <length> avail;
+    // Narrow windows: the period goes above each item and the skill evidence below its name.
+    property <bool> stacked: avail < 800px;
     spacing: Theme.gap-blocks;
     PageHeader {
         title: @tr("Perfil profissional");
-        subtitle: @tr("É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas: rascunhos afetados pedem uma nova revisão.");
+        subtitle: @tr("É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas.");
     }
     if ProfileState.counts[0] == 0 && ProfileState.counts[2] == 0: Notice {
         title: @tr("Preencha o perfil passo a passo");
         text: @tr("Responda uma seção por vez. O que você já cadastrou continua aqui.");
         LinkButton { text: @tr("Começar"); clicked => { ProfileState.setup-start(); } }
     }
+    IdentityPanel { avail: root.avail; }
     VerticalLayout {
         spacing: 20px;
-        IdentityPanel { avail: root.avail; }
         SectionTabs {
             label: @tr("Seções do perfil");
             items: [
@@ -40,12 +42,12 @@ export component ProfileScreen inherits VerticalLayout {
             ];
             current-index <=> ProfileState.tab;
         }
-        if ProfileState.tab == 0: ExperiencesTab { }
-        if ProfileState.tab == 1: EducationTab { }
-        if ProfileState.tab == 2: ProjectsTab { avail: root.avail; }
-        if ProfileState.tab == 3: SkillsTab { avail: root.avail; }
+        if ProfileState.tab == 0: ExperiencesTab { stacked: root.stacked; }
+        if ProfileState.tab == 1: EducationTab { stacked: root.stacked; }
+        if ProfileState.tab == 2: ProjectsTab { stacked: root.stacked; }
+        if ProfileState.tab == 3: SkillsTab { stacked: root.stacked; }
         if ProfileState.tab == 4: LinksTab { }
-        if ProfileState.tab == 5: ComplementaryTab { avail: root.avail; }
+        if ProfileState.tab == 5: ComplementaryTab { }
     }
 }
 

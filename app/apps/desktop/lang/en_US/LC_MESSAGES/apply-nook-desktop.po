@@ -1717,8 +1717,6 @@ msgid "Notificações resolvidas"
 msgstr "Resolved notifications"
 
 #: ui/screens/profile.slint
-msgid "É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas: rascunhos afetados pedem uma nova revisão."
-msgstr "Your resumes take their data from here. Editing the profile doesn't change approved versions: affected drafts need a new review."
 
 #: ui/screens/profile.slint
 msgid "Seções do perfil"
@@ -2703,3 +2701,151 @@ msgstr "Version {}. Open source, under the Apache 2.0 license."
 #: ui/screens/settings.slint
 msgid "Feito com Slint, usado sob a Slint Royalty-free License 2.0. Fontes Inter e Space Grotesk, sob a SIL Open Font License."
 msgstr "Made with Slint, used under the Slint Royalty-free License 2.0. Inter and Space Grotesk fonts, under the SIL Open Font License."
+
+msgid "CARGO E EMPRESA"
+msgstr "ROLE AND COMPANY"
+
+msgid "COMPETÊNCIAS DEMONSTRADAS"
+msgstr "SKILLS SHOWN"
+
+msgid "CONTATO"
+msgstr "CONTACT"
+
+msgid "Conclusão ou previsão"
+msgstr "Completion or expected"
+
+msgid "DESCRIÇÃO"
+msgstr "DESCRIPTION"
+
+msgid "E-mail não informado"
+msgstr "No e-mail provided"
+
+msgid "Ex.: Projeto pessoal, Freelance"
+msgstr "E.g.: Personal project, Freelance"
+
+msgid "FORMAÇÃO"
+msgstr "EDUCATION"
+
+msgid "Filtrar competências"
+msgstr "Filter skills"
+
+msgid "IDENTIFICAÇÃO"
+msgstr "IDENTITY"
+
+msgid "Idiomas, certificações e trabalho voluntário que podem entrar nos currículos."
+msgstr "Languages, certifications and volunteer work that can go into your resumes."
+
+msgid "Ligar {} a uma experiência ou projeto"
+msgstr "Link {} to an experience or project"
+
+msgid "Localização não informada"
+msgstr "No location provided"
+
+msgid "Nenhuma competência encontrada para este filtro."
+msgstr "No skill matches this filter."
+
+msgid "Nenhuma competência marcada."
+msgstr "No skill marked."
+
+msgid "Nenhuma experiência ou projeto marcado."
+msgstr "No experience or project marked."
+
+msgid "ONDE FOI DEMONSTRADA"
+msgstr "WHERE IT WAS SHOWN"
+
+msgid "Outras competências do perfil"
+msgstr "Other skills in your profile"
+
+msgid "Outras experiências e projetos"
+msgstr "Other experiences and projects"
+
+msgid "PERÍODO"
+msgstr "PERIOD"
+
+msgid "PERÍODO E SITUAÇÃO"
+msgstr "PERIOD AND STATUS"
+
+msgid "PROJETO"
+msgstr "PROJECT"
+
+msgid "Sem evidência"
+msgstr "No evidence"
+
+msgid "Sem evidência · ligar a uma experiência ou projeto"
+msgstr "No evidence · link to an experience or project"
+
+msgid "Sem período"
+msgstr "No period"
+
+msgid "Telefone não informado"
+msgstr "No phone provided"
+
+msgid "Todas"
+msgstr "All"
+
+msgid "Ver mais {}"
+msgstr "Show {} more"
+
+msgid "É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas."
+msgstr "This is where your resume data comes from. Editing the profile does not change approved versions."
+
+msgid "DESCRIÇÃO DA VAGA"
+msgstr "JOB DESCRIPTION"
+
+msgid "ENVIO"
+msgstr "SUBMISSION"
+
+msgid "Editar descrição da vaga"
+msgstr "Edit job description"
+
+msgid "Excluir candidatura"
+msgstr "Delete application"
+
+msgid "Filtrar histórico"
+msgstr "Filter history"
+
+msgid "Importantes"
+msgstr "Important"
+
+msgid "LOCAL E VÍNCULO"
+msgstr "LOCATION AND CONTRACT"
+
+msgid "Mais ações"
+msgstr "More actions"
+
+msgid "Nova versão"
+msgstr "New version"
+
+msgid "ORIGEM"
+msgstr "ORIGIN"
+
+msgid "TEXTO DO ANÚNCIO"
+msgstr "AD TEXT"
+
+msgid "Tudo"
+msgstr "Everything"
+
+msgid "Versões anteriores ({})"
+msgstr "Earlier versions ({})"
+
+msgid "{}/{} etapas concluídas"
+msgstr "{}/{} steps completed"
+
+msgctxt "início do período"
+msgid "Início"
+msgstr "Start"
+
+msgid "BENEFÍCIOS"
+msgstr "BENEFITS"
+
+msgid "Benefícios"
+msgstr "Benefits"
+
+msgid "Ex.: Vale-refeição\nPlano de saúde\nAuxílio home office"
+msgstr "E.g.: Meal allowance\nHealth insurance\nHome office stipend"
+
+msgid "Nenhum benefício informado."
+msgstr "No benefits listed."
+
+msgid "Um por linha. O agente de IA preenche a partir da descrição da vaga, e você pode ajustar."
+msgstr "One per line. The AI agent fills them in from the job description, and you can adjust them."

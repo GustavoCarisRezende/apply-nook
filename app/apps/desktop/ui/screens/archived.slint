@@ -6,7 +6,7 @@ import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
 import { AppStatus } from "../types.slint";
 import {
-    PageHeader, SearchField, TableBox, TableHeader, HeaderCell, TableRow, TableEmpty, StatusCell,
+    PageHeader, SearchField, TableBox, TableHeader, HeaderCell, TableRow, TableEmpty, StatusProgress,
     OverlayLayer, Dialog, ConfirmationStrip, SecondaryButton, IconButton, Icon, Card
 } from "../components/lib.slint";
 
@@ -130,20 +130,21 @@ export component ArchivedScreen inherits VerticalLayout {
             }
             for r in ArchivedState.rows: TableRow {
                 label: r.label;
+                pad-y: 16px;
                 clicked => { Nav.open-application(r.id, true); }
                 VerticalLayout {
                     width: root.c0;
-                    spacing: 4px;
+                    spacing: 3px;
                     alignment: center;
-                    Text { text: r.role; font-size: 14.5px; font-weight: 600; color: Theme.text; overflow: elide; }
+                    Text { text: r.role; font-size: 15px; font-weight: 600; color: Theme.text; overflow: elide; }
                     Text { text: r.company; font-size: 13px; color: Theme.muted; overflow: elide; }
                 }
-                StatusCell { width: root.c1; status: r.status; done: r.done; total: r.total; }
+                StatusProgress { width: root.c1; status: r.status; done: r.done; total: r.total; }
                 VerticalLayout {
                     width: root.c2;
                     spacing: 4px;
                     alignment: center;
-                    Text { text: r.cv; font-size: 13.5px; font-weight: 500; color: Theme.text; overflow: elide; }
+                    Text { text: r.cv; font-size: 13px; color: Theme.text; wrap: word-wrap; }
                     if r.cv-note != "": Text {
                         text: r.cv-note;
                         font-size: 12.5px;
@@ -161,6 +162,7 @@ export component ArchivedScreen inherits VerticalLayout {
                         SecondaryButton {
                             text: @tr("Recuperar");
                             icon: Icons.refresh;
+                            button-height: 36px;
                             accessible-label: @tr("Recuperar") + " " + r.label;
                             clicked => { ArchivedState.restore(r.id); }
                         }
@@ -170,7 +172,7 @@ export component ArchivedScreen inherits VerticalLayout {
                         IconButton {
                             icon: Icons.trash;
                             danger: true;
-                            size: 40px;
+                            size: 36px;
                             label: @tr("Excluir") + " " + r.label;
                             clicked => { ArchivedState.ask-delete(r.id); }
                         }

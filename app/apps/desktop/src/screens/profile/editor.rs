@@ -457,7 +457,10 @@ fn show_picks(app: &AppWindow, lang: Lang, ed: &Editor) {
     let skills = ed.kind != Some(EditKind::Skill);
     let first = visible.iter().find(|o| !ed.selected.contains(&o.id));
     st.set_pick_helper(helper(lang, skills, query.trim(), visible.len(), first.map(|o| o.label.as_str())).into());
-    st.set_picks(ModelRc::new(VecModel::from(items)));
+    st.set_pick_on_count(ed.selected.len() as i32);
+    let (on, off): (Vec<PickItem>, Vec<PickItem>) = items.into_iter().partition(|i| i.on);
+    st.set_picks_on(ModelRc::new(VecModel::from(on)));
+    st.set_picks_off(ModelRc::new(VecModel::from(off)));
 }
 
 /// Helper line of the ping-pong search.

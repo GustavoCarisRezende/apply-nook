@@ -129,14 +129,33 @@ fn next_action(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
     }
 }
 
-fn history(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
+/// Events that tell the story of the process; the rest is routine bookkeeping (drafts, edits).
+fn is_key_event(e: &EventData) -> bool {
+    !matches!(
+        e,
+        EventData::DetailsEdited { .. }
+            | EventData::StepsEdited { .. }
+            | EventData::ResumeDraftSaved { .. }
+            | EventData::ResumeGenerated { .. }
+            | EventData::GenerationCancelled { .. }
+            | EventData::SubmissionSuperseded { .. }
+    )
+}
+
+/// Events shown while the history is collapsed.
+const HISTORY_SHOWN: usize = 5;
+
+pub(super) fn history(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
     let (lang, today) = (ctx.lang(), d.today);
+    let st = app.global::<DetailState>();
+    let all_events = st.get_hist_filter() == 1;
     let feedback = |id: &str| {
         d.feedback.iter().find(|f| f.id == id).map(|f| (f.content.clone(), f.channel.clone()))
     };
     let mut events: Vec<(chrono::NaiveDate, DetailEvent)> = d
         .events
         .iter()
+        .filter(|e| all_events || is_key_event(&e.data))
         .map(|e| {
             let (title, meta) = fmt::event_texts(&e.data, &e.origin, lang, feedback);
             let day = match &e.data {
@@ -147,14 +166,19 @@ fn history(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
                 date: i18n::short_date(day, today, lang).into(),
                 title: title.into(),
                 meta: meta.into(),
+                minor: !is_key_event(&e.data),
             };
             (day, event)
         })
         .collect();
     // A reply can be registered days after it arrived: order by the date the person sees.
     events.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
-    let events = events.into_iter().map(|(_, e)| e).collect::<Vec<_>>();
-    app.global::<DetailState>().set_events(model(events));
+    let total = events.len();
+    let shown = if st.get_hist_open() { total } else { total.min(HISTORY_SHOWN) };
+    let events = events.into_iter().take(shown).map(|(_, e)| e).collect::<Vec<_>>();
+    st.set_hist_has_more(total > HISTORY_SHOWN);
+    st.set_hist_more((total - shown) as i32);
+    st.set_events(model(events));
 }
 
 fn lang_code(l: Option<CoreLang>) -> Option<&'static str> {
@@ -227,6 +251,7 @@ fn versions(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
                 badge: badge.into(),
                 badge_tone: tone,
                 main,
+                keep: main || sub.is_some(),
                 meta: version_meta(ctx, rev, gen, sub.is_some(), main, today, lang).into(),
                 file_name: file_name.into(),
                 analysis: gen.map(|g| fmt::analysis_summary(g, lang)).unwrap_or_default().into(),
@@ -234,7 +259,10 @@ fn versions(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
             }
         })
         .collect();
-    st.set_versions(model(rows));
+    // The latest version and the one that was sent stay visible; superseded ones are collapsed.
+    let (kept, old): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r.keep);
+    st.set_versions(model(kept));
+    st.set_versions_old(model(old));
     generation_state(app, ctx, d);
 }
 
@@ -393,14 +421,15 @@ fn facts(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
         None => String::new(),
     });
     let rows = vec![
-        fact(lang.pick("Modalidade", "Work mode"), a.work_mode.map(|m| fmt::mode_label(m, lang).to_string()), not_informed),
         fact(lang.pick("Local", "Location"), a.location.clone(), not_informed),
         fact(lang.pick("Vínculo", "Contract"), a.contract_type.clone(), not_informed),
         fact(lang.pick("Faixa salarial", "Salary range"), a.salary.clone(), lang.pick("Não informada", "Not informed")),
         fact(lang.pick("Fonte", "Source"), a.source.clone(), lang.pick("Não informada", "Not informed")),
         fact(lang.pick("Idioma da vaga", "Job language"), job_lang, lang.pick("Não identificado", "Not identified")),
     ];
-    app.global::<DetailState>().set_facts(model(rows));
+    let st = app.global::<DetailState>();
+    st.set_facts(model(rows));
+    st.set_benefits(strings(a.benefits.clone()));
 }
 
 pub(super) fn strings(v: Vec<String>) -> ModelRc<SharedString> {

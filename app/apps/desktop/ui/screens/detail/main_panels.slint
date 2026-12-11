@@ -2,8 +2,8 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import {
-    Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, PrimaryButton, LinkButton, StepCircle,
-    StepState, TimelineItem, MutedText, Notice
+    Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, PrimaryButton, LinkButton, IconButton, StepCircle,
+    StepState, TimelineItem, MutedText, Notice, PillTabs
 } from "../../components/lib.slint";
 import { DetailState, DetailStep } from "state.slint";
 
@@ -34,8 +34,8 @@ component StepRow inherits Rectangle {
             spacing: 3px;
             Text {
                 text: root.step.name;
-                font-size: 14.5px;
-                font-weight: root.step.done ? 500 : 600;
+                font-size: root.step.current ? 15px : 14.5px;
+                font-weight: root.step.current ? 600 : 500;
                 color: root.step.done ? Theme.muted : Theme.text;
                 wrap: word-wrap;
             }
@@ -99,12 +99,14 @@ component StepRow inherits Rectangle {
 export component StepsPanel inherits Panel {
     accessible-role: groupbox;
     accessible-label: @tr("Etapas do processo");
+    // The order rule is not repeated on screen: it is the accessible description of the
+    // checkboxes and the hint of the locked ones.
+    accessible-description: @tr("As etapas são concluídas em ordem. Para desmarcar uma etapa, desmarque antes as seguintes.");
     PanelHeader {
         title: @tr("Etapas do processo");
-        subtitle: DetailState.steps.length > 1 ? @tr("As etapas são concluídas em ordem. Para desmarcar uma etapa, desmarque antes as seguintes.") : "";
         VerticalLayout {
             alignment: start;
-            SecondaryButton { text: @tr("Gerenciar etapas"); icon: Icons.sliders; clicked => { DetailState.open-steps(); } }
+            SecondaryButton { text: @tr("Gerenciar etapas"); icon: Icons.sliders; button-height: 36px; clicked => { DetailState.open-steps(); } }
         }
     }
     if DetailState.steps.length == 0: MutedText {
@@ -125,7 +127,21 @@ export component HistoryPanel inherits Panel {
         title: @tr("Histórico");
         VerticalLayout {
             alignment: start;
-            SecondaryButton { text: @tr("Registrar retorno"); icon: Icons.mail; clicked => { DetailState.open-feedback(); } }
+            SecondaryButton { text: @tr("Registrar retorno"); icon: Icons.mail; button-height: 36px; clicked => { DetailState.open-feedback(); } }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        PillTabs {
+            width: 230px;
+            height: 40px;
+            label: @tr("Filtrar histórico");
+            items: [
+                { text: @tr("Importantes"), count: 0, hide-count: true },
+                { text: @tr("Tudo"), count: 0, hide-count: true },
+            ];
+            current-index <=> DetailState.hist-filter;
+            selected => { DetailState.hist-open = false; DetailState.hist-changed(); }
         }
     }
     if DetailState.events.length == 0: MutedText { text: @tr("Nada registrado ainda."); }
@@ -135,7 +151,17 @@ export component HistoryPanel inherits Panel {
             date: e.date;
             title: e.title;
             meta: e.meta;
+            minor: e.minor;
             last: i == DetailState.events.length - 1;
+        }
+    }
+    if DetailState.hist-has-more: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            pad: 4px;
+            text: DetailState.hist-open ? @tr("Mostrar menos") : @tr("Ver mais {}", DetailState.hist-more);
+            accessible-expanded: DetailState.hist-open;
+            clicked => { DetailState.hist-open = !DetailState.hist-open; DetailState.hist-changed(); }
         }
     }
 }
@@ -149,7 +175,7 @@ export component DescriptionPanel inherits Panel {
         subtitle: DetailState.desc-meta;
         if DetailState.has-description: VerticalLayout {
             alignment: start;
-            SecondaryButton { text: @tr("Editar"); icon: Icons.edit; clicked => { DetailState.open-desc-editor(); } }
+            IconButton { icon: Icons.edit; label: @tr("Editar descrição da vaga"); outlined: false; clicked => { DetailState.open-desc-editor(); } }
         }
     }
     if DetailState.has-description && DetailState.desc-lang-unknown: Notice {

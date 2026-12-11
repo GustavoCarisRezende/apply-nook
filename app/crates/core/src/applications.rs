@@ -5,7 +5,7 @@ use crate::error::{Code, CoreError, Result};
 use crate::events::{self, EventData, StatusReason};
 use crate::model::{ApplicationStatus, CloseReason, Origin, WorkMode};
 use crate::util::{
-    clean_opt, new_id, normalize, normalize_url, query_opt, query_vec, required, to_json, ts,
+    clean_list, clean_opt, new_id, normalize, normalize_url, query_opt, query_vec, required, to_json, ts,
     RowExt,
 };
 use chrono::{DateTime, NaiveDate, Utc};
@@ -24,6 +24,8 @@ pub struct Application {
     pub work_mode: Option<WorkMode>,
     pub contract_type: Option<String>,
     pub salary: Option<String>,
+    /// Benefits listed in the job (one short text each), in the order of the posting.
+    pub benefits: Vec<String>,
     pub status: ApplicationStatus,
     pub close_reason: Option<CloseReason>,
     /// Private notes (never exposed through MCP).
@@ -68,6 +70,13 @@ pub struct NewApplication {
     pub work_mode: Option<WorkMode>,
     pub contract_type: Option<String>,
     pub salary: Option<String>,
+    /// Benefits listed in the posting.
+    #[serde(default)]
+    pub benefits: Vec<String>,
+    /// Stages of the selection process listed in the posting, in order (pending, without dates
+    /// unless the posting gives them).
+    #[serde(default)]
+    pub steps: Vec<crate::steps::NewStep>,
     /// Initial status. Defaults to `Saved`, or `Sent` when `already_sent` is given.
     /// With `already_sent`, only `Sent`, `InProcess` or `Offer` are accepted.
     pub status: Option<ApplicationStatus>,
@@ -86,6 +95,8 @@ pub struct ApplicationPatch {
     pub work_mode: Option<Option<WorkMode>>,
     pub contract_type: Option<Option<String>>,
     pub salary: Option<Option<String>>,
+    /// Replaces the whole list (an empty list clears it).
+    pub benefits: Option<Vec<String>>,
 }
 
 /// How a possible duplicate matched.
@@ -159,6 +170,7 @@ pub(crate) fn map_application(row: &rusqlite::Row<'_>) -> Result<Application> {
         work_mode: row.get("work_mode")?,
         contract_type: row.get("contract_type")?,
         salary: row.get("salary")?,
+        benefits: row.json("benefits")?,
         status: row.get("status")?,
         close_reason: row.get("close_reason")?,
         notes: row.get("notes")?,
@@ -287,8 +299,8 @@ pub(crate) fn insert(ctx: &Ctx<'_>, input: NewApplication, origin: &Origin) -> R
     let now = ts(ctx.now());
     ctx.execute(
         "INSERT INTO applications (id, title, company, url, source, location, work_mode,
-             contract_type, salary, status, created_at, updated_at, origin)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12)",
+             contract_type, salary, benefits, status, created_at, updated_at, origin)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13)",
         params![
             id,
             title,
@@ -299,11 +311,13 @@ pub(crate) fn insert(ctx: &Ctx<'_>, input: NewApplication, origin: &Origin) -> R
             input.work_mode,
             clean_opt(input.contract_type.clone()),
             clean_opt(input.salary.clone()),
+            to_json(&clean_list(input.benefits.clone()))?,
             status,
             now,
             to_json(origin)?,
         ],
     )?;
+    crate::steps::insert_declared(ctx, &id, &input.steps)?;
     events::record(
         ctx,
         &id,
@@ -357,6 +371,9 @@ fn apply_patch(app: &mut Application, patch: ApplicationPatch) -> Result<Vec<Str
     }
     if let Some(v) = patch.salary {
         set!(salary, clean_opt(v));
+    }
+    if let Some(v) = patch.benefits {
+        set!(benefits, clean_list(v));
     }
     Ok(changed)
 }
@@ -453,7 +470,7 @@ impl Store {
             }
             ctx.execute(
                 "UPDATE applications SET title = ?2, company = ?3, url = ?4, source = ?5,
-                     location = ?6, work_mode = ?7, contract_type = ?8, salary = ?9
+                     location = ?6, work_mode = ?7, contract_type = ?8, salary = ?9, benefits = ?10
                  WHERE id = ?1",
                 params![
                     id,
@@ -464,7 +481,8 @@ impl Store {
                     app.location,
                     app.work_mode,
                     app.contract_type,
-                    app.salary
+                    app.salary,
+                    to_json(&app.benefits)?
                 ],
             )?;
             touch(ctx, id)?;
