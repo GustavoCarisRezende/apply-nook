@@ -9,8 +9,9 @@ Uma candidatura acompanha a relação da pessoa com uma oportunidade, desde a tr
 | Cargo, empresa, URL e fonte | Identificar a oportunidade e voltar à origem |
 | Descrição original e data de captura | Consultar o anúncio mesmo quando o link expirar |
 | Localidade, modalidade, tipo de vínculo e faixa salarial | Registrar condições quando constarem do anúncio ou forem confirmadas |
+| Benefícios | Lista de textos curtos (vale-refeição, plano de saúde…) que o anúncio oferece. O agente preenche a partir da descrição e a pessoa pode ajustar nos detalhes da vaga. |
 | Situação atual e histórico de movimentações | Acompanhar etapa, data e origem da mudança |
-| Etapas do processo seletivo | Lista própria de cada candidatura, com quantidade variável, ordem, data prevista, comentário e conclusão. As etapas são concluídas em ordem. Detalhes em [Etapas dinâmicas](interface/07-etapas-dinamicas.md). |
+| Etapas do processo seletivo | Lista própria de cada candidatura, com quantidade variável, ordem, data prevista, comentário e conclusão. As etapas são concluídas em ordem. Quando o anúncio descreve o processo, o agente cadastra as etapas na ordem em que aparecem, sem datas inventadas. Detalhes em [Etapas dinâmicas](interface/07-etapas-dinamicas.md). |
 | Retornos e contatos do processo | Registrar data, canal e conteúdo relevante informado pela pessoa |
 | Próximas ações e entrevistas | Registrar ação, data opcional, status de conclusão e contexto |
 | Notas privadas | Guardar preparação para entrevistas e observações pessoais |

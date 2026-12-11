@@ -6,12 +6,27 @@ A lista ficou dedicada a encontrar e filtrar candidaturas. O aviso de pedido do 
 
 | Bloco | Conteúdo |
 | --- | --- |
-| Cabeçalho | Título, quantidade de candidaturas ativas e busca por cargo ou empresa |
+| Cabeçalho | Título, quantidade de candidaturas ativas, busca por cargo ou empresa e **Nova candidatura** (única ação primária da tela) |
 | Filtro por situação | Abas **Ativas**, **Salva**, **Em preparação**, **Enviada**, **Em processo**, **Oferta** e **Encerradas**, cada uma com sua quantidade |
 | Filtro por próxima ação | **Qualquer**, **Vencidas**, **Hoje**, **Próximos 7 dias** e **Envios a documentar**, cada um com sua quantidade |
 | Tabela | Colunas Vaga, Situação, Próxima ação, Currículo e Atualizada |
 
 A tabela é ordenada pela próxima ação, com as vencidas primeiro.
+
+## Hierarquia
+
+Aplica as regras de [Hierarquia](02-padroes-de-design.md#hierarquia) à lista:
+
+- **Dois níveis de filtro com pesos diferentes.** As abas de situação (pílulas) são a navegação principal. O filtro por próxima ação é secundário: botões com contorno, e o selecionado usa `--info-bg` e `--link`, nunca o preenchimento `--primary`, que fica reservado à ação **Nova candidatura**. O contador de **Vencidas** fica em `--danger` quando maior que zero e o filtro não está selecionado.
+- **Cada linha é um link inteiro** (área de clique e foco), com hover em `--hover` e uma seta à direita que escurece no hover. O nome acessível resume cargo, empresa, situação e próxima ação.
+- **Vaga e Próxima ação são as colunas de leitura.** O cargo usa 15 px/600; a ação usa 14 px/500 e quebra em até duas linhas em vez de cortar com reticências. **Currículo** e **Atualizada** ficam em 13 px, sem destaque. "Sem currículo" aparece em itálico e só ganha a segunda linha quando há o que dizer.
+- **Situação com progresso visível:** nome em 600 e, abaixo, uma barra de 4 px com o X/Y. **Oferta** com todas as etapas concluídas troca a barra pelo ícone de dinheiro; **Encerrada** troca pelo ícone de concluído.
+- **Abaixo de 980 px de largura da lista** o cabeçalho da tabela some e cada linha vira um bloco: vaga e situação em cima, próxima ação no meio, currículo e data embaixo.
+- Sem resultados, a tabela mostra a mensagem e **Limpar filtros**.
+
+## Nova candidatura
+
+Painel lateral aberto por **Nova candidatura**, com os campos em três grupos: **Vaga** (cargo*, empresa*, link), **Descrição da vaga** (opcional) e **Envio** ("Já enviei o currículo"). Campos obrigatórios vazios mostram "Preencha este campo." Ao salvar, a candidatura entra no topo da lista (situação **Salva**, ou **Enviada** se marcada como já enviada) e uma faixa confirma com o link **Abrir candidatura**. A verificação de duplicadas (mesmo link, ou mesmo cargo e empresa) continua como descrita em [Candidaturas e perfil](../02-candidaturas-e-perfil.md).
 
 ## Filtros
 

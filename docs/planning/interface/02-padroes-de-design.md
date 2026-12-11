@@ -92,7 +92,7 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 | Número de destaque (cards) | Space Grotesk | 48 px, altura de linha 1 | 600 |
 | Números da legenda e de contagem | Space Grotesk | 15–18 px | 600–700 |
 | Nome do produto | Space Grotesk | 18 px | 600 |
-| Título de bloco | Inter | 15 px | 600 |
+| Título de bloco | Inter | 16 px | 600 |
 | Texto padrão, botões, campos | Inter | 14 px | 500–600 |
 | Texto secundário | Inter | 13–13,5 px | 400–500 |
 | Rótulos pequenos, eixos dos gráficos | Inter | 12–12,5 px | 500–600 |
@@ -114,6 +114,42 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 | Raio de botões, campos e itens do menu | 8 px |
 | Raio de quadros de ícone | 10 px (44 px) ou 8–9 px (36 px) |
 | Raio de abas e etiquetas | totalmente arredondado |
+
+## Hierarquia
+
+Regras da refatoração de Perfil, Candidaturas e Detalhe (dez/2026), aprovadas no canvas e implementadas no app. Onde diferem dos valores das seções acima, valem estas.
+
+**Princípio:** no modo escuro `--text`, `--muted` e `--faint` são quase brancos, então a cor não carrega hierarquia. Ela vem de **tamanho, peso e espaço**.
+
+| Nível | Uso | Estilo |
+| --- | --- | --- |
+| 1 | Título da tela | Space Grotesk 30 px, 600 |
+| 2 | Identidade da página (nome do perfil) e título de painel lateral | Space Grotesk 20–22 px, 600 |
+| 3 | Título de item de lista, título de grupo | Inter 16 px, 600 |
+| 4 | Linha secundária do item (empresa, instituição) | Inter 14,5 px, 500 |
+| 5 | Corpo | Inter 14 px, 400, linha 1,55–1,6 |
+| 6 | Apoio (período, duração, "Também: …") | Inter 13 px, `--muted` |
+| 7 | Rótulo de grupo | Inter 12 px, maiúsculas, 600 |
+
+**Contêineres**
+
+- No máximo dois níveis: fundo da tela e um cartão. Item de lista é **linha com divisor** dentro do cartão da lista, nunca cartão dentro de cartão.
+- O título da seção não repete o nome da aba ou do bloco que a contém. Se precisar de contexto, usa uma linha de resumo (`--muted`, 14 px) à esquerda da barra de ferramentas.
+
+**Ações**
+
+- **Primária** (preenchida): uma por área, a ação de criar da seção ("Adicionar experiência").
+- **Secundária** (contorno): ação do bloco que não é a principal ("Adicionar várias", "Editar" da identidade).
+- **Discreta** (botão de ícone sem borda, borda no hover): editar um item de lista. Sempre com `aria-label` com o nome do item.
+- **Destrutiva**: nunca ao lado de ações comuns no cabeçalho. Fica no rodapé do painel lateral, à esquerda e separada, ou num menu "⋯".
+
+**Divulgação progressiva**
+
+- Listas de marcadores mostram 3 itens e **Ver mais N** (`aria-expanded`).
+- Seleção por etiquetas separa **marcadas** (no topo) das **outras** (abaixo), em vez de uma lista única.
+- Formulários longos em painel lateral são divididos em **grupos** com rótulo de 12 px e divisor; campos curtos pares (início e fim, ano e contexto) ficam lado a lado.
+
+**Item de linha do tempo** (Experiências, Formação, Projetos): coluna esquerda de 168 px com o período e a duração, coluna central com título, linha secundária, marcadores e etiquetas, botão de editar à direita. Abaixo de 760 px de largura o período vai para cima do título.
 
 ## Componentes
 
@@ -186,7 +222,7 @@ As cores dos gráficos seguem uma ordem fixa, validada para daltonismo nos dois 
 
 ### Painel (Detalhe da candidatura)
 
-- Card com espaçamento interno de 22–24 px, título de 15 px e ações no canto direito do cabeçalho.
+- Card com espaçamento interno de 22–24 px, título de 16 px e ações no canto direito do cabeçalho.
 - Duas colunas em proporção 5/8 e 3/8, empilhadas abaixo de cerca de 900 px.
 
 ### Lista de etapas

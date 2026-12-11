@@ -15,10 +15,10 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 | Capacidade | Entrada principal | Resultado para o agente |
 | --- | --- | --- |
 | Consultar candidaturas | Filtros ou identificador | Registros permitidos, situação, descrição usada e referências de versão |
-| Criar candidatura | Cargo, empresa e chave da solicitação. Descrição, URL, etapa atual e envio anterior são opcionais. | Candidatura criada ou identificador da solicitação aguardando confirmação |
+| Criar candidatura | Cargo, empresa e chave da solicitação. Descrição, URL, situação, envio anterior, **etapas do processo** e **benefícios** são opcionais. | Candidatura criada ou identificador da solicitação aguardando confirmação |
 | Consultar solicitação de cadastro | Identificador de uma solicitação da conexão | Estado atual e resultado conforme as permissões de leitura |
 | Propor resolução de cadastro | Identificador da solicitação, ação sugerida, referência da revisão apresentada e chave da proposta | Proposta registrada para confirmação no desktop |
-| Atualizar candidatura | Identificador, versão conhecida e mudanças | Registro atualizado, evento no histórico ou conflito |
+| Atualizar candidatura | Identificador, versão conhecida e mudanças (detalhes, inclusive a lista completa de benefícios; situação; descrição; etapas; retorno; próxima ação; envio informado) | Registro atualizado, evento no histórico ou conflito |
 | Consultar fatos do perfil | Termos, filtros e finalidade | Fatos permitidos, identificadores, vínculos e dependências relevantes |
 | Sugerir outros nomes | Competências existentes e os nomes propostos para cada uma | Proposta única em Notificações, aplicada só se a pessoa confirmar |
 | Criar ou revisar rascunho | Candidatura, versão esperada para edição, itens do perfil e redação proposta. A versão da descrição é usada quando disponível. | Rascunho, referências de origem, lacunas e estado de revisão |
@@ -27,7 +27,7 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 | Consultar geração | Identificador do pedido | Estado do pedido, inclusive cancelamento, e resultado da análise em segundo plano quando disponível |
 | Consultar análise | Identificador da geração e versão da descrição | Resultado da verificação de legibilidade e apontamentos por requisito, com classificação, ação sugerida e evidências permitidas |
 
-O agente pode consultar, cadastrar e atualizar candidaturas conforme as permissões. A escrita autorizada inclui movimentações, retornos e envios anteriores informados pela pessoa. Arquivamento, recuperação, exclusão e alteração de fatos do perfil ocorrem na interface. A primeira geração apta de uma revisão atual segue as [regras de envio presumido](02-candidaturas-e-perfil.md#documentar-o-envio). O MCP pode sugerir correções ao perfil para a pessoa aplicar.
+O agente pode consultar, cadastrar e atualizar candidaturas conforme as permissões. **Candidatura completa a partir do anúncio:** sempre que tiver o texto da vaga, o agente registra o que ele afirma, sem inventar nada. Isso inclui as etapas do processo seletivo na ordem do anúncio (títulos curtos, detalhes na descrição da etapa, data só quando o anúncio a informa), os benefícios (um texto curto cada) e, quando constarem, local, modalidade, vínculo e faixa salarial. Em uma candidatura existente, o agente lê as etapas antes, envia as que faltam (uma etapa com o mesmo título é ignorada, então repetir a lista não duplica o processo) e envia a lista completa de benefícios, que substitui a anterior. A escrita autorizada inclui movimentações, retornos e envios anteriores informados pela pessoa. Arquivamento, recuperação, exclusão e alteração de fatos do perfil ocorrem na interface. A primeira geração apta de uma revisão atual segue as [regras de envio presumido](02-candidaturas-e-perfil.md#documentar-o-envio). O MCP pode sugerir correções ao perfil para a pessoa aplicar.
 
 Rascunhos criados pela interface ou pelo agente seguem as mesmas regras de versão e aprovação. A pessoa aprova a revisão, pode cancelar o pedido e escolhe o destino do download pela interface. O serviço pode concluir o trabalho com o desktop fechado. O agente consulta o resultado disponível, e o desktop avalia o PDF recriado antes de oferecer o download.
 
