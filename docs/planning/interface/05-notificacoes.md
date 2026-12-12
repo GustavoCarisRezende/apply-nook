@@ -33,6 +33,8 @@ As sugestões por regra local da Montagem de currículo **não** são notificaç
 | Cadastro de vaga | Claude Desktop quer cadastrar Desenvolvedora Front-end Sênior · Rota Fintech | Lado a lado: **Pedido do agente** e **Registro parecido**. Quando o agente propôs uma resolução, ela aparece com o ícone de conector. | **Usar o registro existente**, **Criar outra vaga** e **Cancelar pedido** |
 | Proposta para o perfil: nova competência | Desempenho web, demonstrada na Vela Pagamentos | Competência e onde foi demonstrada | **Confirmar** e **Recusar** |
 | Proposta para o perfil: nova evidência | Testes automatizados no projeto Biblioteca de componentes acessíveis | Competência e o item que vira evidência | **Confirmar** e **Recusar** |
+| Proposta para o perfil: itens de uma experiência | Novos itens para Desenvolvedor Backend · AGSI Sistemas | Os itens propostos (a redação da pessoa) e as competências que passam a ficar ligadas à experiência. Avisa que currículos aprovados que usam essa experiência voltam para revisão. | **Confirmar** e **Recusar** |
+| Proposta para o perfil: novo projeto | Novo projeto: Painel de métricas | Contexto, descrição e competências ligadas | **Confirmar** e **Recusar** |
 | Proposta para o perfil: outros nomes | Outros nomes para 3 competências | Cada competência com os nomes propostos, num cartão só | **Confirmar** e **Recusar** |
 | Currículo | Rascunho da versão 1 da Lumi Saúde, criado pelo Claude Code | Quantos itens o agente usou e quantas lacunas apontou | **Revisar o rascunho**, que abre a Revisão, e **Descartar rascunho** |
 | Geração de PDF: pronto | PDF da versão 1 da Quintal Tech, gerado em segundo plano | Resultado da legibilidade e o lembrete de que o app recria e confere o PDF antes de salvar | **Ver análise e baixar** e **Marcar como vista** |
@@ -67,4 +69,4 @@ Decisão de 11 de dezembro de 2026. Quando o agente prepara um currículo, o ras
 - Se há aviso do sistema operacional quando chega um pedido com o app em segundo plano.
 - Se as sugestões do pacote também podem ser decididas dentro da Revisão, ao lado das lacunas, sem ir às Notificações. Isso mudaria a decisão de 4 de dezembro de 2026 de que tudo fica só aqui.
 - Se o agente não informar a candidatura ao sugerir, a sugestão fica fora do pacote. As ferramentas de sugestão aceitam a candidatura de origem como campo opcional, que exige **Ler candidaturas**.
-- A atualização automática da Revisão quando o agente grava um rascunho é outra mudança, ainda não desenhada.
+- A atualização automática da Revisão quando o agente grava um rascunho é outra mudança, ainda não desenhada (**pendente**; ver [Integração MCP](../04-integracao-mcp.md#pendente)).

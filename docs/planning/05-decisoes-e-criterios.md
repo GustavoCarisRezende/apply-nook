@@ -36,6 +36,11 @@
 | Superfícies locais do Codex | Confirmar quais superfícies do Codex entram nos testes de lançamento | Define os passos de conexão e a matriz de testes para o Codex |
 | Marcas dos clientes MCP | Obter aprovação da Anthropic e da OpenAI para mostrar os ícones do Claude e da OpenAI nas conexões | Define se a interface usa os ícones oficiais ou só os nomes |
 | Interface | Pontos em aberto listados em cada documento de [Interface](interface/README.md) | Detalham comportamento e textos das telas |
+| Atualização ao vivo da Revisão | Desenhar como a Revisão passa a mostrar sozinha o rascunho que o agente acabou de gravar (**pendente**). Ver [Pendente em Integração MCP](04-integracao-mcp.md#pendente). | O serviço MCP é outro processo, então o desktop precisa perceber a mudança |
+| Revisão visual das telas | Identificar melhor os itens visualmente, por exemplo indicar em amarelo, no título, as lacunas em aberto nas revisões, e separar melhor as informações na tela para melhorar a disposição | Define ajustes de cor, hierarquia e agrupamento nas telas e no sistema de design |
+| Logo do Apply Nook | Retrabalhar a logo e o símbolo `a.` | Afeta ícone do app, instaladores, tela inicial e o sistema de design |
+| Atualizações automáticas | Definir como o app e o serviço MCP se atualizam sozinhos, e o que acontece com o serviço instalado e o banco ao atualizar | Define o canal de distribuição, a verificação de assinatura e a migração do banco |
+| CI/CD | Definir a integração contínua (compilar, testar, cache dos binários do Skia) e a entrega dos pacotes para Windows e Linux | Define a matriz de testes, os artefatos de lançamento e a base das atualizações automáticas |
 
 ## Planejamento da montagem manual
 
@@ -82,6 +87,8 @@ Proposta de avaliação do piloto. Usar 30 cenários de vagas de tecnologia com 
 | Preservar contexto e termos técnicos | “Sem experiência em AWS” e “no AWS experience” não contam como evidência positiva. `C++`, `C#` e `.NET` preservam seus símbolos na análise. |
 | Recuperar erro de análise ou geração | A pessoa entende em que etapa ocorreu a falha, pode tentar novamente e mantém acesso à versão aprovada e aos relatórios anteriores. |
 | Proteger o contexto local | Uma conexão nova nasce com as cinco permissões, que a pessoa pode desmarcar (decisão de 11 de dezembro de 2026, que substitui "começa sem escopos"). O aviso de que os dados lidos podem ser processados fora do dispositivo aparece antes de conectar. Só o desktop concede permissões. Instruções no texto da vaga deixam a autorização inalterada. Revogar a integração impede novas operações. |
+| Entrevistar a pessoa para completar o perfil | O agente pode revisar o perfil (poucos tópicos, ligados à vaga quando houver candidatura), perguntar à pessoa e sugerir itens de experiência e projetos. A pessoa confirma cada proposta em Notificações; confirmar itens de uma experiência usada por um currículo aprovado retira a aprovação, como qualquer edição de um fato usado. O agente escreve só o que a pessoa disse. |
+| Priorizar a formação no rascunho | A formação e todas as experiências sempre voltam na consulta do perfil, e o agente inclui toda a formação em cada rascunho (a superior na área primeiro), mesmo sem competência da vaga ligada a ela. A resposta do rascunho lista o que ficou de fora. É orientação, não bloqueio. |
 | Orientar o agente por etapas | Cada resposta de candidatura, rascunho e geração traz a etapa, quem espera e o próximo passo, calculados dos dados salvos. Uma capacidade fora da etapa funciona, mas as escritas mantêm permissão, versão esperada e aprovação, e a resposta orienta. Atualizar candidatura continua direto, com o nome do agente no histórico. |
 | Avisar o agente do lote respondido | Os pedidos de um agente para uma candidatura formam um lote. Quando a pessoa responde todos, o agente é avisado uma vez, pelo bloco de fluxo ou por uma espera no mesmo turno, e revisa a candidatura. Responder um item isolado não dispara a revisão. |
 | Reunir os pedidos por candidatura | O rascunho e as sugestões ao perfil feitas durante o preparo chegam num só cartão em Notificações, com cada sugestão decidida separadamente. |
