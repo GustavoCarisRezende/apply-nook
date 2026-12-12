@@ -1,0 +1,7 @@
+# Shortcuts for the desktop app (run from app/). The software renderer avoids the Skia download
+# and is what `--screenshot` uses.
+[alias]
+# Slint syntax and type errors without generating code or linking: the fastest feedback.
+dcheck = "check -p apply-nook-desktop --no-default-features --features software"
+dbuild = "build -p apply-nook-desktop --no-default-features --features software"
+dtest = "test -p apply-nook-desktop --no-default-features --features software"
