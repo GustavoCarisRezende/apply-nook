@@ -26,21 +26,27 @@
 | Propostas dos agentes | Pedidos que dependem de decisão da pessoa e resultados de gerações pedidas por agentes ficam reunidos em Notificações. |
 | Etapas do processo | Cada candidatura tem sua própria lista de etapas, concluídas em ordem, mostradas como X/Y. A situação continua sendo o ponto geral da candidatura. |
 | Competências | Sem categoria. Cada competência tem nome preferido, outros nomes e vínculos com evidências. |
+| Logo na primeira versão | O símbolo `a.` atual, em versão de ícone para a janela, a barra de tarefas, o atalho e o executável. O redesenho fica para depois. |
+| Atualizações | O app consulta um JSON em uma branch de atualizações, avisa que há versão nova e abre a página de download. A pessoa pode desligar a consulta. Sem troca automática de binários na primeira versão. |
+| Pacotes | AppImage para Linux e instalador `.exe` para Windows, gerados pelo CI a partir da tag. Versão `1.0.0`. |
+| Ordem do fechamento | Telas no canvas, implementação, CI com Windows e lançamento, documentação (inglês e pt-BR) e auditoria em sessão sem contexto anterior. |
+| Telas com muita informação | Candidatura e revisão em abas, com o principal na primeira. Descrição da vaga em markdown. |
+| Lacunas e pontos fortes | Na revisão, os requisitos comprovados pelo currículo ficam em um bloco separado das lacunas, e o título das lacunas fica em amarelo. |
+| Competências na tela do perfil | Abas **Com evidência** e **Sem evidência**, com a contagem de usos, ordenadas pela contagem. |
+| Força da evidência | Competência citada só na lista de competências conta como **Parcial** na análise. |
+| Marcas na primeira versão | Só os nomes dos clientes MCP, sem os ícones do Claude e da OpenAI, enquanto não houver autorização. |
 
 ## Decisões em aberto
 
 | Decisão | Ponto a confirmar | Impacto |
 | --- | --- | --- |
 | Perfil e portabilidade | Confirmar o limite de um perfil por instalação e o alcance da transferência entre instalações. | Define continuidade de uso e recuperação de arquivos |
-| Distribuição | Confirmar versões de Windows, distribuições Linux, arquiteturas e formatos de pacote | Define os alvos de empacotamento e validação |
+| Distribuição | Confirmar versões de Windows, distribuições Linux e arquiteturas | Define os alvos de validação |
 | Superfícies locais do Codex | Confirmar quais superfícies do Codex entram nos testes de lançamento | Define os passos de conexão e a matriz de testes para o Codex |
-| Marcas dos clientes MCP | Obter aprovação da Anthropic e da OpenAI para mostrar os ícones do Claude e da OpenAI nas conexões | Define se a interface usa os ícones oficiais ou só os nomes |
 | Interface | Pontos em aberto listados em cada documento de [Interface](interface/README.md) | Detalham comportamento e textos das telas |
 | Atualização ao vivo da Revisão | Desenhar como a Revisão passa a mostrar sozinha o rascunho que o agente acabou de gravar (**pendente**). Ver [Pendente em Integração MCP](04-integracao-mcp.md#pendente). | O serviço MCP é outro processo, então o desktop precisa perceber a mudança |
-| Revisão visual das telas | Identificar melhor os itens visualmente, por exemplo indicar em amarelo, no título, as lacunas em aberto nas revisões, e separar melhor as informações na tela para melhorar a disposição | Define ajustes de cor, hierarquia e agrupamento nas telas e no sistema de design |
-| Logo do Apply Nook | Retrabalhar a logo e o símbolo `a.` | Afeta ícone do app, instaladores, tela inicial e o sistema de design |
-| Atualizações automáticas | Definir como o app e o serviço MCP se atualizam sozinhos, e o que acontece com o serviço instalado e o banco ao atualizar | Define o canal de distribuição, a verificação de assinatura e a migração do banco |
-| CI/CD | Definir a integração contínua (compilar, testar, cache dos binários do Skia) e a entrega dos pacotes para Windows e Linux | Define a matriz de testes, os artefatos de lançamento e a base das atualizações automáticas |
+| Logo do Apply Nook | Redesenhar a logo e o símbolo `a.` depois da primeira versão | Afeta ícone do app, instaladores, tela inicial e o sistema de design |
+| CI/CD | Definir o cache dos binários do Skia e a matriz de testes | Define o tempo e o custo de cada compilação |
 
 ## Planejamento da montagem manual
 
