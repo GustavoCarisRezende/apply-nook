@@ -26,7 +26,7 @@ O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente pa
 
 ## Pontos em aberto
 
-O registro de decisões reúne as escolhas sobre perfil e transferência entre instalações e os detalhes de lançamento a confirmar. O piloto de sugestões locais para vagas de tecnologia segue após o editor manual. [Decisões em aberto e planejamento do piloto](05-decisoes-e-criterios.md)
+O registro de decisões reúne as escolhas sobre perfil e transferência entre instalações e os detalhes de lançamento a confirmar, além das pendências de produto: atualização ao vivo da Revisão, revisão visual das telas, nova logo, atualizações automáticas e CI/CD. As pendências do MCP estão em [Integração MCP](04-integracao-mcp.md#pendente). O piloto de sugestões locais para vagas de tecnologia segue após o editor manual. [Decisões em aberto e planejamento do piloto](05-decisoes-e-criterios.md)
 
 ## Validação técnica
 

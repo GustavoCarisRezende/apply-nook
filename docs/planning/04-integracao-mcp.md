@@ -19,7 +19,10 @@ Os nomes abaixo descrevem o contrato funcional do MCP. Os nomes de API e os esqu
 | Consultar solicitação de cadastro | Identificador de uma solicitação da conexão | Estado atual e resultado conforme as permissões de leitura |
 | Propor resolução de cadastro | Identificador da solicitação, ação sugerida, referência da revisão apresentada e chave da proposta | Proposta registrada para confirmação no desktop |
 | Atualizar candidatura | Identificador, versão conhecida e mudanças (detalhes, inclusive a lista completa de benefícios; situação; descrição; etapas; retorno; próxima ação; envio informado) | Registro atualizado, evento no histórico ou conflito |
-| Consultar fatos do perfil | Termos, filtros e finalidade | Fatos permitidos, identificadores, vínculos e dependências relevantes |
+| Consultar fatos do perfil | Termos, filtros e finalidade | Fatos permitidos, identificadores, vínculos e dependências relevantes. A formação e todas as experiências voltam sempre (cada experiência indica se combina com os termos ou a vaga), para que nenhuma seja perdida por causa da busca. Um filtro explícito de tipo continua valendo. |
+| Revisar o perfil | Candidatura opcional (a vaga orienta a revisão) e quantidade de tópicos (padrão 5, no máximo 8) | Completude do perfil e poucos tópicos para perguntar à pessoa, em ordem de prioridade: competências ligadas a uma experiência que nenhum item descreve, competências da vaga sem experiência ligada, competências da vaga que faltam no perfil, experiências com poucos itens e seções vazias. Tópicos que a pessoa já recusou não voltam. Não altera nada. |
+| Sugerir itens para uma experiência | Experiência existente, de 1 a 5 itens com a redação da pessoa (até 300 caracteres cada), competências existentes que eles mostram e candidatura opcional | Proposta em Notificações; só entra no perfil se a pessoa confirmar |
+| Sugerir projeto | Nome, contexto, período, descrição, competências existentes e candidatura opcional | Proposta em Notificações; competência nova passa antes pela sugestão de competência |
 | Sugerir outros nomes | Competências existentes e os nomes propostos para cada uma | Proposta única em Notificações, aplicada só se a pessoa confirmar |
 | Criar ou revisar rascunho | Candidatura, versão esperada para edição, itens do perfil e redação proposta. A versão da descrição é usada quando disponível. | Rascunho, referências de origem, lacunas e estado de revisão |
 | Consultar revisão atual | Identificador da candidatura | Identificador da revisão, versão esperada e estado da aprovação quando disponíveis |
@@ -84,6 +87,29 @@ O resultado também é marcado como visto quando o agente salva um novo rascunho
 
 Ponto em aberto: se o lote deve fechar só depois de alguns minutos sem novos pedidos, para o caso de a pessoa responder antes de o agente terminar de enviar.
 
+## Revisão do perfil e entrevista
+
+Decisão de 11 de dezembro de 2026. O agente ajuda a completar o perfil, que é o que mais melhora as candidaturas: um currículo só diz o que o perfil sabe, e o agente não pode inventar fatos. Três capacidades sustentam isso: **Revisar o perfil**, **Sugerir itens para uma experiência** e **Sugerir projeto** (ver [capacidades](#capacidades-do-mcp)).
+
+- **Quando entrevistar.** Na etapa de preparação, só quando o perfil estiver raso onde a vaga pede. Sem nada ligado à vaga, o agente oferece a revisão uma vez, no fim, e uma resposta negativa encerra o assunto.
+- **Quanto.** A revisão devolve poucos tópicos (padrão 5, no máximo 8), os ligados à vaga primeiro. O agente conta o que encontrou numa mensagem e pergunta sobre no máximo três tópicos por vez, uma pergunta de cada vez. Tópico pulado ou recusado não volta.
+- **O que escrever.** Só o que a pessoa disse, com as palavras dela. Nada de números, tecnologias ou resultados inventados. O agente mostra a redação no chat e só sugere depois do OK.
+- **Como chega à pessoa.** Cada proposta é uma notificação com **Confirmar** e **Recusar**. Com a candidatura informada, ela entra no mesmo lote e no mesmo pacote do rascunho; sem ela, vira um cartão avulso. Confirmar itens de uma experiência que um currículo aprovado usa retira essa aprovação, como qualquer edição de um fato usado, e o cartão avisa.
+- **Competências novas** passam antes pela sugestão de competência. Itens e projetos só se ligam a competências que já existem no perfil.
+- **Formação.** A consulta do perfil devolve sempre a formação e todas as experiências, e o rascunho deve incluir toda a formação, a superior na área primeiro, mesmo sem competência da vaga ligada a ela. A resposta do rascunho lista em `omitted` o que ficou de fora.
+
+## Pendente
+
+| Item | Situação |
+| --- | --- |
+| Atualização ao vivo da Revisão quando o agente grava um rascunho | **Pendente.** Ainda não desenhada. O serviço MCP é outro processo gravando no mesmo banco, então o desktop precisa perceber a mudança (verificar a versão do rascunho em intervalos, um contador de mudanças ou um observador do arquivo). Verificar como as outras telas atualizam depois de uma escrita do MCP antes de escolher. |
+| Força da evidência na análise | Pendente. Competência citada só na lista de competências, sem item de experiência ou projeto que a descreva, deve contar como **Parcial** e não como **Coberta**. Hoje a análise da vaga da CWI marca como cobertos Angular 17+, microfrontends e observabilidade só por estarem na lista. |
+| Formato das datas no PDF | Pendente. Conferir se "ago 2022 – atual" é lido por quem faz a triagem automática e se "08/2022 – Atual" é mais seguro. A verificação de datas hoje só confirma que o texto foi extraído. |
+| Análise de ATS já no rascunho | Pendente. Rodar a análise por requisito sobre o rascunho e devolvê-la na resposta de salvar, sem nota global, para o agente corrigir antes da aprovação. |
+| Mudanças feitas pelo agente | Decidir se mudanças de situação e de etapas do processo devem pedir confirmação no desktop. |
+| Ferramentas fora da etapa | Decidir se passam a ser recusadas em vez de só orientadas. |
+| Fechamento do lote | Decidir se o lote fecha só depois de alguns minutos sem novos pedidos. |
+
 ## Cadastro e repetição de operações
 
 - O MCP aceita cadastro rápido e rascunho sem descrição. O serviço pode gerar o PDF e analisar a legibilidade nesse caso. A cobertura da vaga fica indisponível até cadastrar a descrição e aprovar a revisão correspondente.
@@ -133,7 +159,7 @@ Anúncios, anexos e retornos externos são fontes de dados da candidatura. As au
 Ler o bloco `workflow` de cada resposta e seguir a etapa indicada ([fluxo por etapas](#fluxo-por-etapas)). Quando `waiting_on` for a pessoa ou o serviço, informar numa frase o que falta (usando `pending_for_person`) e parar, sem repetir o pedido.
 
 1. **Registrar a vaga.** Consultar a candidatura existente quando houver acesso, ou solicitar o cadastro com os dados recebidos. Quando houver confirmação pendente, apresentar a solicitação e encaminhar a pessoa ao desktop. Após resolver com acesso só de edição, indicar a continuação na interface ou a autorização de leitura para seguir pelo agente. Se a pessoa indicar que já enviou um currículo, incluir os detalhes informados. Com o texto da vaga, registrar também as etapas, os benefícios e os demais dados que ele afirma (ver `registration_gaps`).
-2. **Preparar o currículo.** Ler os requisitos e buscar somente os fatos profissionais relevantes. Trazer também as tecnologias dependentes pertinentes que tenham confirmação no perfil. Por exemplo, sugerir Java quando a vaga pedir Spring Boot e houver base para incluir Java. Referenciar a origem de cada fato selecionado, pedir confirmação quando faltar evidência e manter as lacunas visíveis no rascunho. Reunir as sugestões ao perfil numa só rodada, com outros nomes de várias competências numa única chamada. Salvar o rascunho e informar que ele espera a aprovação.
+2. **Preparar o currículo.** Ler os requisitos e buscar somente os fatos profissionais relevantes. Trazer também as tecnologias dependentes pertinentes que tenham confirmação no perfil. Por exemplo, sugerir Java quando a vaga pedir Spring Boot e houver base para incluir Java. Referenciar a origem de cada fato selecionado, pedir confirmação quando faltar evidência e manter as lacunas visíveis no rascunho. Reunir as sugestões ao perfil numa só rodada, com outros nomes de várias competências numa única chamada. Incluir sempre todas as formações do perfil, mesmo que nenhuma competência da vaga esteja ligada a elas (a graduação na área pesa para quem recruta e para os filtros), com a formação superior na área primeiro, e as experiências que cabem na vaga. A resposta do rascunho lista o que ficou de fora (`omitted`) para corrigir numa revisão só. Ser proativo sem exagero: quando o perfil estiver raso onde a vaga pede, revisar o perfil com a candidatura, contar numa mensagem o que encontrou e entrevistar a pessoa sobre no máximo três tópicos, uma pergunta por vez, começando pelos ligados à vaga. Escrever só o que a pessoa disser, mostrar a redação e obter o OK no chat antes de sugerir, e enviar sempre com a candidatura para entrar no mesmo lote. Tópico pulado não volta. Sem nada ligado à vaga, oferecer a revisão do perfil uma vez, no fim. Salvar o rascunho e informar que ele espera a aprovação.
 3. **Aprovar.** Aguardar. Obter a revisão aprovada pela consulta ou pela referência que a pessoa copiou no desktop.
 4. **Gerar e analisar.** Solicitar a geração em segundo plano e consultar o estado. Apresentar o resultado da análise disponível e indicar onde abrir a revisão. O PDF recriado passa por verificação antes do download.
 5. **Ajustar.** Se a legibilidade tiver sido reprovada ou houver requisitos com ação sugerida, recomendar ajustes apoiados no relatório. Uma mudança gera outra versão e a aprovação anterior vale apenas para o conteúdo aprovado.
