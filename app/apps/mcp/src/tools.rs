@@ -270,6 +270,50 @@ pub struct SuggestEvidenceParams {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ProfileReviewParams {
+    /// Application whose job guides the review (optional, needs read_applications).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
+    /// How many topics to return (default 5, at most 8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_topics: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SuggestBulletsParams {
+    /// Experience id from query_profile.
+    pub experience_id: String,
+    /// What the person told you, in their words: one activity or result per bullet, 1 to 5 bullets of at most 300 characters. Never add facts, numbers or technologies the person did not state.
+    pub bullets: Vec<String>,
+    /// Existing skill ids (from query_profile) that these bullets show; they are linked to the experience on confirm.
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    /// Application you are preparing: the suggestion joins the batch of its draft (needs read_applications).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SuggestProjectParams {
+    pub name: String,
+    /// Where it happened (personal, open source, study, client).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
+    /// Year or period as the person said it ("2024").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<String>,
+    /// What it is and what the person did in it, from their words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Existing skill ids it shows. A new skill goes through suggest_profile_skill first.
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    /// Application you are preparing (optional, needs read_applications).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SkillAliasesParams {
     /// Skill id from query_profile.
     pub skill_id: String,

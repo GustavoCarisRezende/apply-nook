@@ -837,6 +837,55 @@ fn set_skill_evidence(ctx: &Ctx<'_>, skill_id: &str, input: &SkillInput) -> Resu
     Ok(())
 }
 
+/// Adds a project inside a transaction (name required).
+pub(crate) fn add_project_in(ctx: &Ctx<'_>, input: ProjectInput) -> Result<Project> {
+    let id = new_id();
+    ctx.execute(
+        "INSERT INTO projects (id, name, context, period, description, link, position,
+             created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![
+            id,
+            required(&input.name, "name")?,
+            clean_opt(input.context.clone()),
+            clean_opt(input.period.clone()),
+            clean_opt(input.description.clone()),
+            clean_opt(input.link.clone()),
+            next_position(ctx, ProfileItemKind::Project)?,
+            ts(ctx.now())
+        ],
+    )?;
+    set_item_skills(ctx, ProfileItemKind::Project, &id, &input.skill_ids)?;
+    find_project(ctx, &id)
+}
+
+/// Appends bullets to an experience and links more skills to it (existing links are kept).
+/// A bullet already there is skipped. The revision is bumped only when something changed, which
+/// withdraws the approval of resumes that use the experience (like any edit of a used fact).
+pub(crate) fn add_bullets_in(ctx: &Ctx<'_>, experience_id: &str, bullets: &[String], skill_ids: &[String]) -> Result<Experience> {
+    let source = SourceRef::new(ProfileItemKind::Experience, experience_id);
+    let before = find_experience(ctx, experience_id)?;
+    let mut merged = before.bullets.clone();
+    for b in dedup_lines(bullets.to_vec()) {
+        if !merged.iter().any(|m| m.trim().to_lowercase() == b.to_lowercase()) {
+            merged.push(b);
+        }
+    }
+    let mut skills = before.skill_ids.clone();
+    for s in skill_ids {
+        if !skills.contains(s) {
+            skills.push(s.clone());
+        }
+    }
+    if merged == before.bullets && sorted(&skills) == sorted(&before.skill_ids) {
+        return Ok(before);
+    }
+    ctx.execute("UPDATE experiences SET bullets = ?2 WHERE id = ?1", params![experience_id, to_json(&merged)?])?;
+    set_item_skills(ctx, ProfileItemKind::Experience, experience_id, &skills)?;
+    bump(ctx, &source)?;
+    find_experience(ctx, experience_id)
+}
+
 pub(crate) fn add_skill_in(ctx: &Ctx<'_>, input: SkillInput) -> Result<Skill> {
     let name = required(&input.name, "name")?;
     let aliases = clean_aliases(&name, &input.aliases);
@@ -1070,26 +1119,7 @@ impl Store {
 
     /// Adds a project (name required).
     pub fn add_project(&self, input: ProjectInput) -> Result<Project> {
-        self.write(|ctx| {
-            let id = new_id();
-            ctx.execute(
-                "INSERT INTO projects (id, name, context, period, description, link, position,
-                     created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
-                params![
-                    id,
-                    required(&input.name, "name")?,
-                    clean_opt(input.context.clone()),
-                    clean_opt(input.period.clone()),
-                    clean_opt(input.description.clone()),
-                    clean_opt(input.link.clone()),
-                    next_position(ctx, ProfileItemKind::Project)?,
-                    ts(ctx.now())
-                ],
-            )?;
-            set_item_skills(ctx, ProfileItemKind::Project, &id, &input.skill_ids)?;
-            find_project(ctx, &id)
-        })
+        self.write(|ctx| add_project_in(ctx, input))
     }
 
     /// Edits a project.

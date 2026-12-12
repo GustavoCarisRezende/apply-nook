@@ -79,6 +79,20 @@ pub struct DraftSectionView {
     pub items: Vec<DraftItemView>,
 }
 
+/// A profile fact the draft does not use.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OmittedFact {
+    pub id: String,
+    pub label: String,
+}
+
+/// Education and experiences of the profile that the draft left out (ids to add in one revision).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OmittedFacts {
+    pub education: Vec<OmittedFact>,
+    pub experiences: Vec<OmittedFact>,
+}
+
 /// Result of saving a draft.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DraftView {
@@ -96,6 +110,8 @@ pub struct DraftView {
     pub gaps: Option<Vec<GapView>>,
     /// Saved content; only with `read_applications` + `read_profile`.
     pub content: Option<Vec<DraftSectionView>>,
+    /// Education and experiences of the profile the draft does not use.
+    pub omitted: OmittedFacts,
     pub guidance: Vec<Guidance>,
     /// The application's stage after saving (normally `approval`, waiting for the person).
     pub workflow: Workflow,
@@ -230,6 +246,47 @@ impl AgentSession<'_> {
                 }
             }
         }
+        let omitted = match self.store.get_profile() {
+            Ok(p) => {
+                let used = |kind: crate::profile::ProfileItemKind, id: &str| {
+                    rev.content.items().any(|i| i.source.kind == kind && i.source.id == id)
+                };
+                OmittedFacts {
+                    education: p
+                        .education
+                        .iter()
+                        .filter(|e| !used(crate::profile::ProfileItemKind::Education, &e.id))
+                        .map(|e| OmittedFact { id: e.id.clone(), label: format!("{} · {}", e.course, e.institution) })
+                        .collect(),
+                    experiences: p
+                        .experiences
+                        .iter()
+                        .filter(|e| !used(crate::profile::ProfileItemKind::Experience, &e.id))
+                        .map(|e| OmittedFact { id: e.id.clone(), label: format!("{} · {}", e.role, e.org) })
+                        .collect(),
+                }
+            }
+            Err(_) => OmittedFacts::default(),
+        };
+        if !omitted.education.is_empty() {
+            guidance.push(Guidance::new(
+                GuidanceCode::EducationOmitted,
+                format!(
+                    "The draft leaves out {} education {} of the profile. Education belongs in every resume, even when no skill of the job is tied to it; add the Education section (higher education in the field first) in one revision. Ids are in `omitted.education`.",
+                    omitted.education.len(),
+                    if omitted.education.len() == 1 { "entry" } else { "entries" }
+                ),
+            ));
+        }
+        if !omitted.experiences.is_empty() {
+            guidance.push(Guidance::new(
+                GuidanceCode::ExperiencesOmitted,
+                format!(
+                    "The draft leaves out {} experience(s) of the profile (`omitted.experiences`). Include them unless they clearly do not fit; a shorter entry is better than a missing position.",
+                    omitted.experiences.len()
+                ),
+            ));
+        }
         let sources = rev
             .content
             .items()
@@ -273,6 +330,7 @@ impl AgentSession<'_> {
             gaps_count: gaps.len(),
             gaps: gaps_view,
             content,
+            omitted,
             guidance,
             workflow: self.workflow_of(conn, &rev.application_id)?,
         })

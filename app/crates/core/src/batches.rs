@@ -58,6 +58,8 @@ fn label_of(p: &NotificationPayload) -> String {
             let names: Vec<String> = items.iter().map(|i| i.skill_name.clone()).collect();
             format!("other names for {}", names.join(", "))
         }
+        NotificationPayload::ProfileBulletsSuggestion { experience_label, .. } => format!("bullets for {experience_label}"),
+        NotificationPayload::ProfileProjectSuggestion { name, .. } => format!("project: {name}"),
         NotificationPayload::DraftCreated { number, .. } => format!("draft of version {number}"),
         _ => String::new(),
     }
