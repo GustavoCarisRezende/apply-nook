@@ -39,6 +39,10 @@ pub struct ExperienceFact {
     pub current: bool,
     pub bullets: Vec<String>,
     pub skill_ids: Vec<String>,
+    /// The experience matches the terms or the job (prioritise these); every experience is
+    /// returned anyway, so a resume never loses a position because of the search terms.
+    #[serde(default)]
+    pub matched: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -214,6 +218,41 @@ fn suggest_scopes(application_id: &Option<String>) -> Vec<Scope> {
     }
 }
 
+/// "Sugerir bullets" for an existing experience (profile interview).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SuggestBulletsInput {
+    pub experience_id: String,
+    /// What the person did, in their words, one achievement or activity per bullet (1 to 5).
+    pub bullets: Vec<String>,
+    /// Existing skills these bullets show (ids from query_profile); linked to the experience on confirm.
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    /// Application being prepared: the suggestion joins its batch (needs `read_applications`).
+    #[serde(default)]
+    pub application_id: Option<String>,
+}
+
+/// "Sugerir projeto" for the profile (profile interview).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SuggestProjectInput {
+    pub name: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub period: Option<String>,
+    /// What the project is and what the person did in it.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Existing skills it shows (ids); a new skill goes through suggest_profile_skill first.
+    #[serde(default)]
+    pub skill_ids: Vec<String>,
+    #[serde(default)]
+    pub application_id: Option<String>,
+}
+
+pub const MAX_SUGGESTED_BULLETS: usize = 5;
+pub const MAX_BULLET_CHARS: usize = 300;
+
 /// A suggestion waiting for the person.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SuggestionView {
@@ -326,7 +365,7 @@ impl AgentSession<'_> {
                     || term_matches(&e.org, &terms)
                     || e.bullets.iter().any(|b| term_matches(b, &terms))
                     || e.skill_ids.iter().any(|s| skill_matches(&p, s, &terms));
-                if hit {
+                {
                     let (bullets, hidden) = r.filter_list(&e.bullets);
                     out.hidden_excerpts += hidden;
                     out.experiences.push(ExperienceFact {
@@ -339,6 +378,7 @@ impl AgentSession<'_> {
                         current: e.current,
                         bullets,
                         skill_ids: e.skill_ids.clone(),
+                        matched: hit,
                     });
                 }
             }
@@ -370,8 +410,10 @@ impl AgentSession<'_> {
             }
         }
         if want(ProfileItemKind::Education) {
+            // Education is always returned: it belongs in every resume, whether or not a skill of
+            // the job is tied to it.
             for e in &p.education {
-                if all || term_matches(&e.course, &terms) || term_matches(&e.institution, &terms) {
+                {
                     out.education.push(EducationFact {
                         id: e.id.clone(),
                         revision: e.revision,
@@ -395,7 +437,7 @@ impl AgentSession<'_> {
         }
         if want(ProfileItemKind::Certification) {
             for c in &p.certifications {
-                if all || term_matches(&c.name, &terms) || c.issuer.as_deref().is_some_and(|i| term_matches(i, &terms)) {
+                {
                     out.certifications.push(CertificationFact {
                         id: c.id.clone(),
                         revision: c.revision,
@@ -412,6 +454,19 @@ impl AgentSession<'_> {
                     out.volunteer.push(VolunteerFact { id: v.id.clone(), revision: v.revision, role: v.role.clone(), org: v.org.clone(), period: v.period.clone() });
                 }
             }
+        }
+
+        if !out.education.is_empty() {
+            out.guidance.push(Guidance::new(
+                GuidanceCode::EducationPriority,
+                "Include every education entry in the resume, even when no skill of the job is tied to it: a degree in the field matters to recruiters and to ATS filters. List the higher education in the field first. Education is always returned, whatever the terms or the job.",
+            ));
+        }
+        if out.experiences.iter().any(|e| !e.matched) && !input.terms.is_empty() || out.job.is_some() && out.experiences.iter().any(|e| !e.matched) {
+            out.guidance.push(Guidance::new(
+                GuidanceCode::ExperiencesAllReturned,
+                "Every experience is returned; `matched` marks the ones that match the terms or the job. Include the unmatched ones too when they fit the resume (short, with the bullets that show transferable skills), and never drop a position without a reason.",
+            ));
         }
 
         // Dependencies between skills (03-curriculos-e-ats.md, "Dependências entre competências").
@@ -548,6 +603,58 @@ impl AgentSession<'_> {
                 "Check the aliases in query_profile and propose only names that are missing.",
             )),
         }
+    }
+}
+
+impl AgentSession<'_> {
+    /// Suggests bullets for an experience (`read_profile`; `read_applications` with an
+    /// application). The person confirms in Notificações; confirming a fact used by an approved
+    /// resume withdraws that approval.
+    pub fn suggest_profile_bullets(&self, input: SuggestBulletsInput) -> AgentResult<SuggestionView> {
+        let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        let bullets: Vec<String> = input.bullets.iter().map(|b| b.trim().to_owned()).filter(|b| !b.is_empty()).collect();
+        if input.experience_id.trim().is_empty() {
+            return Err(AgentError::missing("experience_id"));
+        }
+        if bullets.is_empty() {
+            return Err(AgentError::missing("bullets"));
+        }
+        if bullets.len() > MAX_SUGGESTED_BULLETS || bullets.iter().any(|b| b.chars().count() > MAX_BULLET_CHARS) {
+            return Err(AgentError::new(
+                super::ErrorCode::InvalidInput,
+                format!("Send 1 to {MAX_SUGGESTED_BULLETS} bullets of at most {MAX_BULLET_CHARS} characters."),
+                "Split the answer into short bullets, one achievement or activity each, and send them in more than one suggestion if needed.",
+            ));
+        }
+        let n = self
+            .store
+            .suggest_bullets(&conn.origin(), input.experience_id.trim(), bullets, input.skill_ids, input.application_id.as_deref())
+            .agent(&conn)?;
+        Ok(suggestion(n.id, n.state))
+    }
+
+    /// Suggests a project (`read_profile`; `read_applications` with an application).
+    pub fn suggest_profile_project(&self, input: SuggestProjectInput) -> AgentResult<SuggestionView> {
+        let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        if input.name.trim().is_empty() {
+            return Err(AgentError::missing("name"));
+        }
+        let n = self
+            .store
+            .suggest_project(
+                &conn.origin(),
+                crate::profile::ProjectInput {
+                    name: input.name,
+                    context: input.context,
+                    period: input.period,
+                    description: input.description,
+                    link: None,
+                    skill_ids: input.skill_ids,
+                },
+                input.application_id.as_deref(),
+            )
+            .agent(&conn)?;
+        Ok(suggestion(n.id, n.state))
     }
 }
 

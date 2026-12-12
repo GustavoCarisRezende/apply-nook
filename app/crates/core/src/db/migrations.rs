@@ -11,6 +11,7 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (2, "0002_education_level", include_str!("migrations/0002_education_level.sql")),
     (3, "0003_benefits", include_str!("migrations/0003_benefits.sql")),
     (4, "0004_notification_batches", include_str!("migrations/0004_notification_batches.sql")),
+    (5, "0005_notification_application_index", include_str!("migrations/0005_notification_application_index.sql")),
 ];
 
 /// Schema version this binary knows.

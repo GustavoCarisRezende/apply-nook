@@ -23,6 +23,8 @@ str_enum! {
         ProfileSkillSuggestion => "profile_skill_suggestion",
         ProfileEvidenceSuggestion => "profile_evidence_suggestion",
         ProfileAliasSuggestion => "profile_alias_suggestion",
+        ProfileBulletsSuggestion => "profile_bullets_suggestion",
+        ProfileProjectSuggestion => "profile_project_suggestion",
         DraftCreated => "draft_created",
         PdfReady => "pdf_ready",
         PdfFailed => "pdf_failed",
@@ -47,7 +49,9 @@ impl NotificationKind {
             NotificationKind::IntakeRequest => NotificationGroup::Intake,
             NotificationKind::ProfileSkillSuggestion
             | NotificationKind::ProfileEvidenceSuggestion
-            | NotificationKind::ProfileAliasSuggestion => NotificationGroup::Profile,
+            | NotificationKind::ProfileAliasSuggestion
+            | NotificationKind::ProfileBulletsSuggestion
+            | NotificationKind::ProfileProjectSuggestion => NotificationGroup::Profile,
             NotificationKind::DraftCreated => NotificationGroup::Resume,
             _ => NotificationGroup::Pdf,
         }
@@ -129,6 +133,30 @@ pub enum NotificationPayload {
         #[serde(default)]
         application_id: Option<String>,
     },
+    /// Bullets about what the person did, added to an existing experience (profile interview).
+    ProfileBulletsSuggestion {
+        experience_id: String,
+        /// "Backend Developer (Java) · AGSI Sistemas".
+        experience_label: String,
+        bullets: Vec<String>,
+        /// Existing skills these bullets demonstrate: linked to the experience on confirm.
+        skill_ids: Vec<String>,
+        skill_labels: Vec<String>,
+        #[serde(default)]
+        application_id: Option<String>,
+    },
+    /// A project to add to the profile (profile interview).
+    ProfileProjectSuggestion {
+        name: String,
+        context: Option<String>,
+        period: Option<String>,
+        description: Option<String>,
+        /// Existing skills linked to the project on confirm (new skills use a skill suggestion).
+        skill_ids: Vec<String>,
+        skill_labels: Vec<String>,
+        #[serde(default)]
+        application_id: Option<String>,
+    },
     /// Draft created by an agent.
     DraftCreated {
         application_id: String,
@@ -179,6 +207,8 @@ impl NotificationPayload {
             NotificationPayload::ProfileSkillSuggestion { .. } => NotificationKind::ProfileSkillSuggestion,
             NotificationPayload::ProfileEvidenceSuggestion { .. } => NotificationKind::ProfileEvidenceSuggestion,
             NotificationPayload::ProfileAliasSuggestion { .. } => NotificationKind::ProfileAliasSuggestion,
+            NotificationPayload::ProfileBulletsSuggestion { .. } => NotificationKind::ProfileBulletsSuggestion,
+            NotificationPayload::ProfileProjectSuggestion { .. } => NotificationKind::ProfileProjectSuggestion,
             NotificationPayload::DraftCreated { .. } => NotificationKind::DraftCreated,
             NotificationPayload::PdfReady { .. } => NotificationKind::PdfReady,
             NotificationPayload::PdfFailed { .. } => NotificationKind::PdfFailed,
@@ -254,7 +284,9 @@ fn payload_application(p: &NotificationPayload) -> Option<String> {
         NotificationPayload::DraftCreated { application_id, .. } => Some(application_id.clone()),
         NotificationPayload::ProfileSkillSuggestion { application_id, .. }
         | NotificationPayload::ProfileEvidenceSuggestion { application_id, .. }
-        | NotificationPayload::ProfileAliasSuggestion { application_id, .. } => application_id.clone(),
+        | NotificationPayload::ProfileAliasSuggestion { application_id, .. }
+        | NotificationPayload::ProfileBulletsSuggestion { application_id, .. }
+        | NotificationPayload::ProfileProjectSuggestion { application_id, .. } => application_id.clone(),
         NotificationPayload::PdfReady { application_id, .. }
         | NotificationPayload::PdfFailed { application_id, .. }
         | NotificationPayload::PdfCancelled { application_id, .. } => application_id.clone(),
@@ -663,6 +695,80 @@ impl Store {
         })
     }
 
+    /// Agent proposes bullets for an existing experience, with the existing skills they show.
+    /// Nothing changes until the person confirms.
+    pub fn suggest_bullets(
+        &self,
+        origin: &Origin,
+        experience_id: &str,
+        bullets: Vec<String>,
+        skill_ids: Vec<String>,
+        application_id: Option<&str>,
+    ) -> Result<Notification> {
+        let bullets: Vec<String> = bullets.into_iter().map(|b| b.trim().to_owned()).filter(|b| !b.is_empty()).collect();
+        if bullets.is_empty() {
+            return Err(CoreError::required("bullets"));
+        }
+        self.write(|ctx| {
+            let application_id = checked_application(ctx, application_id)?;
+            let p = profile::load(ctx)?;
+            let exp = p.experience(experience_id).ok_or_else(|| CoreError::not_found("experience", experience_id))?;
+            let mut labels = Vec::new();
+            for id in &skill_ids {
+                let s = p.skill(id).ok_or_else(|| CoreError::not_found("skill", id.clone()))?;
+                labels.push(s.name.clone());
+            }
+            let id = insert(
+                ctx,
+                origin,
+                None,
+                &NotificationPayload::ProfileBulletsSuggestion {
+                    experience_id: exp.id.clone(),
+                    experience_label: format!("{} · {}", exp.role, exp.org),
+                    bullets,
+                    skill_ids,
+                    skill_labels: labels,
+                    application_id,
+                },
+            )?;
+            get(ctx, &id)
+        })
+    }
+
+    /// Agent proposes a project for the profile, linked to existing skills only.
+    pub fn suggest_project(
+        &self,
+        origin: &Origin,
+        input: profile::ProjectInput,
+        application_id: Option<&str>,
+    ) -> Result<Notification> {
+        let name = crate::util::required(&input.name, "name")?;
+        self.write(|ctx| {
+            let application_id = checked_application(ctx, application_id)?;
+            let p = profile::load(ctx)?;
+            let mut labels = Vec::new();
+            for id in &input.skill_ids {
+                let s = p.skill(id).ok_or_else(|| CoreError::not_found("skill", id.clone()))?;
+                labels.push(s.name.clone());
+            }
+            let id = insert(
+                ctx,
+                origin,
+                None,
+                &NotificationPayload::ProfileProjectSuggestion {
+                    name,
+                    context: input.context.clone().filter(|s| !s.trim().is_empty()),
+                    period: input.period.clone().filter(|s| !s.trim().is_empty()),
+                    description: input.description.clone().filter(|s| !s.trim().is_empty()),
+                    skill_ids: input.skill_ids.clone(),
+                    skill_labels: labels,
+                    application_id,
+                },
+            )?;
+            get(ctx, &id)
+        })
+    }
+
     /// "Usar o registro existente" / "Criar outra vaga" / "Cancelar pedido".
     /// `presented_application_ids` are the similar records shown on the card.
     pub fn resolve_intake_notification(
@@ -725,6 +831,27 @@ impl Store {
                 }
                 NotificationPayload::ProfileEvidenceSuggestion { skill_id, source, .. } => {
                     profile::link_evidence_in(ctx, skill_id, source)?;
+                }
+                NotificationPayload::ProfileBulletsSuggestion { experience_id, bullets, skill_ids, .. } => {
+                    // Skills deleted meanwhile are skipped; a deleted experience fails as not found.
+                    let p = profile::load(ctx)?;
+                    let skills: Vec<String> = skill_ids.iter().filter(|s| p.skill(s).is_some()).cloned().collect();
+                    profile::add_bullets_in(ctx, experience_id, bullets, &skills)?;
+                }
+                NotificationPayload::ProfileProjectSuggestion { name, context, period, description, skill_ids, .. } => {
+                    let p = profile::load(ctx)?;
+                    let skills: Vec<String> = skill_ids.iter().filter(|s| p.skill(s).is_some()).cloned().collect();
+                    profile::add_project_in(
+                        ctx,
+                        profile::ProjectInput {
+                            name: name.clone(),
+                            context: context.clone(),
+                            period: period.clone(),
+                            description: description.clone(),
+                            link: None,
+                            skill_ids: skills,
+                        },
+                    )?;
                 }
                 NotificationPayload::ProfileAliasSuggestion { items, .. } => {
                     // Skills deleted meanwhile are skipped; the rest still applies.

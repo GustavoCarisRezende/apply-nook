@@ -175,7 +175,9 @@ fn kind_label(group_kind: &NotificationPayload, lang: Lang) -> String {
         NotificationPayload::IntakeRequest { .. } => lang.pick("Cadastro de vaga", "Job registration"),
         NotificationPayload::ProfileSkillSuggestion { .. }
         | NotificationPayload::ProfileEvidenceSuggestion { .. }
-        | NotificationPayload::ProfileAliasSuggestion { .. } => {
+        | NotificationPayload::ProfileAliasSuggestion { .. }
+        | NotificationPayload::ProfileBulletsSuggestion { .. }
+        | NotificationPayload::ProfileProjectSuggestion { .. } => {
             lang.pick("Proposta para o perfil", "Profile proposal")
         }
         NotificationPayload::DraftCreated { .. } => lang.pick("Currículo", "Resume"),
@@ -400,6 +402,51 @@ fn card(ctx: &AppCtx, n: &Notification, changed: bool) -> NotifCard {
             c.outcome = match n.result {
                 Some(ResolutionResult::Confirmed) => lang.pick("Confirmada: os outros nomes entraram no perfil.", "Confirmed: the other names were added to the profile."),
                 _ => lang.pick("Recusada. O perfil não mudou.", "Refused. The profile did not change."),
+            }
+            .into();
+        }
+        NotificationPayload::ProfileBulletsSuggestion { experience_label, bullets, skill_labels, .. } => {
+            c.title = format!("{} {experience_label}", lang.pick("Novos itens para", "New bullets for")).into();
+            let list: Vec<String> = bullets.iter().map(|b| format!("• {b}")).collect();
+            let skills = if skill_labels.is_empty() {
+                String::new()
+            } else {
+                format!("\n{} {}", lang.pick("Competências ligadas:", "Skills linked:"), skill_labels.join(", "))
+            };
+            c.text = format!(
+                "{}{skills}\n{}",
+                list.join("\n"),
+                lang.pick(
+                    "Só entram no perfil se você confirmar. Currículos aprovados que usam essa experiência voltam para revisão.",
+                    "They only enter the profile if you confirm. Approved resumes that use this experience go back to review."
+                )
+            )
+            .into();
+            push_confirm_refuse(&mut actions, lang, lang.pick("os itens da experiência", "the experience bullets"));
+            c.outcome = match n.result {
+                Some(ResolutionResult::Confirmed) => lang.pick("Confirmada: os itens entraram na experiência.", "Confirmed: the bullets were added to the experience."),
+                _ => lang.pick("Recusada. O perfil não mudou.", "Refused. The profile did not change."),
+            }
+            .into();
+        }
+        NotificationPayload::ProfileProjectSuggestion { name, context, period, description, skill_labels, .. } => {
+            c.title = format!("{} {name}", lang.pick("Novo projeto:", "New project:")).into();
+            let mut parts: Vec<String> = Vec::new();
+            if let Some(v) = context.as_deref().or(period.as_deref()) {
+                parts.push(v.to_owned());
+            }
+            if let Some(d) = description {
+                parts.push(d.clone());
+            }
+            if !skill_labels.is_empty() {
+                parts.push(format!("{} {}", lang.pick("Competências ligadas:", "Skills linked:"), skill_labels.join(", ")));
+            }
+            parts.push(lang.pick("Só entra no perfil se você confirmar.", "It only enters the profile if you confirm.").to_string());
+            c.text = parts.join("\n").into();
+            push_confirm_refuse(&mut actions, lang, &format!("{} {name}", lang.pick("o projeto", "the project")));
+            c.outcome = match n.result {
+                Some(ResolutionResult::Confirmed) => lang.pick("Confirmado: o projeto entrou no perfil.", "Confirmed: the project was added to the profile."),
+                _ => lang.pick("Recusado. O perfil não mudou.", "Refused. The profile did not change."),
             }
             .into();
         }

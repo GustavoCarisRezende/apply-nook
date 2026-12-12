@@ -9,7 +9,7 @@ use apply_nook_core::batches::BatchState;
 use apply_nook_core::generation::JobState;
 use apply_nook_core::mcp::*;
 use apply_nook_core::pdf_engine::{FakeBehavior, FakeEngine};
-use apply_nook_core::profile::{ProfileItemKind, SkillInput, SourceRef};
+use apply_nook_core::profile::{EducationInput, ProfileItemKind, SkillInput, SourceRef};
 use apply_nook_core::resumes::ResumeSection;
 use apply_nook_core::*;
 use common::*;
@@ -1034,4 +1034,195 @@ fn waiting_returns_as_soon_as_another_process_answers_the_batch() {
     desktop.join().unwrap();
     assert_eq!(got.state, BatchWait::Resolved);
     assert!(started.elapsed() < std::time::Duration::from_secs(10), "returned long before the timeout");
+}
+
+#[test]
+fn query_profile_always_returns_education_and_every_experience() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    s.add_education(EducationInput {
+        course: "Segurança da Informação".into(),
+        institution: "Fatec".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    let (_, token) = connect(&s, &[Scope::ReadProfile]);
+    let a = AgentSession::new(&s, &token);
+    // Terms that match nothing about education nor the Atlas experience.
+    let out = a.query_profile(QueryProfileInput { terms: vec!["React".into()], ..Default::default() }).unwrap();
+    assert_eq!(out.education.len(), 1, "education is never filtered out by the terms");
+    assert!(out.guidance.iter().any(|g| g.code == GuidanceCode::EducationPriority));
+    let atlas = out.experiences.iter().find(|e| e.id == ids.atlas).expect("every experience is returned");
+    assert!(!atlas.matched);
+    assert!(out.experiences.iter().find(|e| e.id == ids.vela).unwrap().matched);
+    assert!(out.guidance.iter().any(|g| g.code == GuidanceCode::ExperiencesAllReturned));
+    // An explicit kinds filter is still honoured.
+    let only = a
+        .query_profile(QueryProfileInput { kinds: vec![ProfileItemKind::Skill], ..Default::default() })
+        .unwrap();
+    assert!(only.education.is_empty() && only.experiences.is_empty());
+}
+
+#[test]
+fn the_draft_answer_lists_the_education_and_experiences_it_left_out() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let edu = s
+        .add_education(EducationInput { course: "Segurança da Informação".into(), institution: "Fatec".into(), ..Default::default() })
+        .unwrap();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let saved = a
+        .save_resume_draft(SaveDraftInput {
+            application_id: app.id.clone(),
+            sections: draft_sections(&ids),
+            idempotency_key: Some("d".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(saved.omitted.education.len(), 1);
+    assert_eq!(saved.omitted.education[0].id, edu.id);
+    assert_eq!(saved.omitted.experiences.len(), 1, "Atlas is not in the draft");
+    assert!(saved.guidance.iter().any(|g| g.code == GuidanceCode::EducationOmitted));
+    assert!(saved.guidance.iter().any(|g| g.code == GuidanceCode::ExperiencesOmitted));
+}
+
+#[test]
+fn the_profile_review_lists_a_few_topics_and_skips_refused_ones() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let (_, token) = connect(&s, &[Scope::ReadProfile]);
+    let a = AgentSession::new(&s, &token);
+    let review = a.get_profile_review(ProfileReviewInput::default()).unwrap();
+    assert!(review.opportunities.len() <= DEFAULT_TOPICS);
+    // TypeScript and Acessibilidade are linked to Vela but no bullet describes them.
+    let not_described = review
+        .opportunities
+        .iter()
+        .find(|o| o.code == OpportunityCode::SkillNotDescribed && o.experience_id.as_deref() == Some(ids.vela.as_str()))
+        .expect("skills linked but never described");
+    assert!(not_described.skills.contains(&"TypeScript".to_string()));
+    assert!(!not_described.skills.contains(&"React".to_string()), "React is in a bullet");
+    assert!(review.guidance.iter().any(|g| g.code == GuidanceCode::ProfileInterview));
+    // Atlas has a single bullet: a thin experience.
+    assert!(review.opportunities.iter().any(|o| o.code == OpportunityCode::ThinExperience && o.experience_id.as_deref() == Some(ids.atlas.as_str())));
+    assert_no_personal_data(&review);
+    assert!(review.opportunities.windows(2).all(|w| w[0].priority <= w[1].priority));
+
+    // The person refuses the bullets: the same topic does not come back.
+    let (_, w) = connect(&s, ALL);
+    let n = AgentSession::new(&s, &w)
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["Escrevi componentes em TypeScript".into()],
+            skill_ids: not_described.skill_ids.clone(),
+            ..Default::default()
+        })
+        .unwrap();
+    s.refuse_suggestion(&n.notification_id).unwrap();
+    let again = a.get_profile_review(ProfileReviewInput::default()).unwrap();
+    assert!(!again
+        .opportunities
+        .iter()
+        .any(|o| o.code == OpportunityCode::SkillNotDescribed && o.experience_id.as_deref() == Some(ids.vela.as_str())));
+}
+
+#[test]
+fn interview_suggestions_join_the_batch_and_confirming_changes_the_profile() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    let (conn_id, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let bullets = a
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["Escrevi componentes em TypeScript".into()],
+            skill_ids: vec![ids.ts.clone()],
+            application_id: Some(app.id.clone()),
+        })
+        .unwrap();
+    let project = a
+        .suggest_profile_project(SuggestProjectInput {
+            name: "Painel de métricas".into(),
+            description: Some("Painel interno".into()),
+            skill_ids: vec![ids.react.clone()],
+            application_id: Some(app.id.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    // Without the application they stay loose cards.
+    a.suggest_profile_project(SuggestProjectInput { name: "Solto".into(), ..Default::default() }).unwrap();
+    // A skill that is not in the profile is refused: new skills go through suggest_profile_skill.
+    assert!(a
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["x".into()],
+            skill_ids: vec!["nope".into()],
+            ..Default::default()
+        })
+        .is_err());
+    // Bad sizes are refused.
+    assert!(a
+        .suggest_profile_bullets(SuggestBulletsInput { experience_id: ids.vela.clone(), bullets: vec![], ..Default::default() })
+        .is_err());
+    assert!(a
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["a".repeat(301)],
+            ..Default::default()
+        })
+        .is_err());
+
+    let batch = s.pending_batch(&conn_id, &app.id).unwrap().expect("the interview suggestions form the batch");
+    assert_eq!(batch.items.len(), 2);
+    assert!(batch.items.iter().all(|i| !i.label.is_empty()), "{:?}", batch.items);
+
+    // Nothing changed before the person decides.
+    assert_eq!(s.get_profile().unwrap().projects.len(), 1);
+    let before = s.get_profile().unwrap().experiences.iter().find(|e| e.id == ids.vela).unwrap().clone();
+
+    let rev = draft(&s, &app.id, &ids);
+    let approved = s.approve_revision(&rev.id, Some(rev.version), &UI).unwrap().revision;
+
+    s.confirm_suggestion(&bullets.notification_id).unwrap();
+    s.confirm_suggestion(&project.notification_id).unwrap();
+    let p = s.get_profile().unwrap();
+    let vela = p.experiences.iter().find(|e| e.id == ids.vela).unwrap();
+    assert_eq!(vela.bullets.len(), before.bullets.len() + 1);
+    assert!(vela.bullets.iter().any(|b| b.contains("TypeScript")));
+    assert!(vela.revision > before.revision);
+    assert_eq!(p.projects.len(), 2);
+    assert!(p.projects.iter().any(|x| x.name == "Painel de métricas" && x.skill_ids == vec![ids.react.clone()]));
+    // The change to a fact the approved resume uses withdraws that approval.
+    let now = s.get_revision(&approved.id).unwrap();
+    assert_eq!(now.state(), apply_nook_core::resumes::RevisionState::ApprovalWithdrawn);
+    // Confirming twice adds nothing twice.
+    let again = a
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["Escrevi componentes em TypeScript".into()],
+            ..Default::default()
+        })
+        .unwrap();
+    s.confirm_suggestion(&again.notification_id).unwrap();
+    let vela = s.get_profile().unwrap().experiences.into_iter().find(|e| e.id == ids.vela).unwrap();
+    assert_eq!(vela.bullets.len(), before.bullets.len() + 1);
+}
+
+#[test]
+fn the_profile_review_and_the_suggestions_need_their_permissions() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let (_, none) = connect(&s, &[Scope::ReadApplications]);
+    let a = AgentSession::new(&s, &none);
+    assert!(a.get_profile_review(ProfileReviewInput::default()).is_err());
+    assert!(a
+        .suggest_profile_bullets(SuggestBulletsInput {
+            experience_id: ids.vela.clone(),
+            bullets: vec!["x".into()],
+            ..Default::default()
+        })
+        .is_err());
 }

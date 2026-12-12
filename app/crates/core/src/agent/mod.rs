@@ -18,6 +18,7 @@ mod batch;
 mod filter;
 mod generation;
 mod profile;
+mod review;
 mod resumes;
 mod workflow;
 
@@ -26,6 +27,7 @@ pub use batch::*;
 pub use filter::Redactor;
 pub use generation::*;
 pub use profile::*;
+pub use review::*;
 pub use resumes::*;
 pub use workflow::*;
 
@@ -263,6 +265,16 @@ str_enum! {
         BatchOpen => "batch_open",
         /// `wait_for_batch`: no batch is waiting for this application.
         NoBatch => "no_batch",
+        /// Education is always returned and belongs in every resume.
+        EducationPriority => "education_priority",
+        /// The draft left out education the profile has.
+        EducationOmitted => "education_omitted",
+        /// The draft left out experiences the profile has.
+        ExperiencesOmitted => "experiences_omitted",
+        /// `query_profile` returns every experience; `matched` marks the relevant ones.
+        ExperiencesAllReturned => "experiences_all_returned",
+        /// `get_profile_review`: how to run the profile interview.
+        ProfileInterview => "profile_interview",
     }
 }
 
