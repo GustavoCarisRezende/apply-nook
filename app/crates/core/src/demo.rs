@@ -426,10 +426,19 @@ fn action(store: &Store, app: &str, text: &str, due: Option<NaiveDate>, time: Op
     Ok(())
 }
 
-/// Seeds the demo data. Does nothing when the database already has applications.
+/// Seeds the demo data. Does nothing unless the database is untouched: no applications,
+/// no professional profile and no agent connection.
 /// `clock` is the reference for relative dates ("today", "3 days ago").
 pub fn seed_demo(store: &Store, clock: &dyn Clock) -> Result<DemoSummary> {
-    if !store.list_applications(&Default::default())?.rows.is_empty() || !store.list_archived("")?.is_empty() {
+    let p = store.get_profile()?;
+    let filled = !p.identity.display_name.trim().is_empty()
+        || !(p.experiences.is_empty() && p.education.is_empty() && p.projects.is_empty() && p.skills.is_empty())
+        || !(p.links.is_empty() && p.languages.is_empty() && p.certifications.is_empty() && p.volunteer.is_empty());
+    if filled
+        || !store.list_connections()?.is_empty()
+        || !store.list_applications(&Default::default())?.rows.is_empty()
+        || !store.list_archived("")?.is_empty()
+    {
         return Ok(DemoSummary::default());
     }
     let now = clock.now();

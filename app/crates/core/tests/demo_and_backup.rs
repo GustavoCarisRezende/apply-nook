@@ -222,3 +222,13 @@ fn factory_reset_erases_everything_including_the_file_content() {
     assert!(!s.settings().unwrap().first_run_completed);
     assert!(seed_demo(&s, s.clock()).unwrap().seeded);
 }
+
+#[test]
+fn the_demo_never_touches_a_filled_database() {
+    let (s, clock) = store();
+    seed_profile(&s);
+    let before = s.get_profile().unwrap();
+    assert!(!seed_demo(&s, &*clock).unwrap().seeded);
+    assert_eq!(s.get_profile().unwrap(), before);
+    assert!(s.list_connections().unwrap().is_empty());
+}
