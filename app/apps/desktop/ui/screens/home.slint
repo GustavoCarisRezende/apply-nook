@@ -1,0 +1,280 @@
+// Screen: Início — docs/planning/interface/04-inicio.md
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import { PieSlice, LineSeries } from "../types.slint";
+import {
+    Card, Icon, ButtonBase, LinkButton, Field, CheckBox, PrimaryButton, PieChart, LineChart,
+    OverlayLayer, ConfirmationStrip, PageHeader, Notice, NoticeTone
+} from "../components/lib.slint";
+import { DupItem, DuplicateDialog } from "applications.slint";
+
+export global HomeState {
+    // Header: "Quarta, 3 de dezembro" (i18n.rs)
+    in property <string> date-line;
+    // Cards: [overdue, today, next 7 days, submissions to document]
+    in property <[int]> counts: [0, 0, 0, 0];
+    // Pie (active applications by status)
+    in property <[PieSlice]> slices;
+    in property <int> pie-total;
+    in property <string> pie-summary;
+    // Weekly activity (8 weeks)
+    in property <[LineSeries]> series;
+    in property <[string]> week-labels;
+    in property <[string]> week-tooltips;
+    in property <int> y-max: 4;
+    in property <int> active-weeks;
+    in property <string> activity-summary;
+    // Quick add — the form state lives here, outside `if` blocks
+    in-out property <string> qa-role;
+    in-out property <string> qa-company;
+    in-out property <bool> qa-sent;
+    in property <string> qa-role-error;
+    in property <string> qa-company-error;
+    in property <string> qa-done-text;      // confirmation after adding ("" = hidden)
+    in property <string> qa-done-id;        // id of the application just added
+    in property <string> qa-error;          // unexpected failure ("" = none)
+    callback quick-add();
+    callback dismiss-done();
+    // Possible duplicates: open the existing record, create anyway or cancel
+    in-out property <bool> dup-open;
+    in property <[DupItem]> dup-items;
+    callback create-anyway();
+    // Screenshots/tests: force the hovered slice / week
+    in-out property <int> debug-slice: -1;
+    in-out property <int> debug-week: -1;
+}
+
+component KpiCard inherits ButtonBase {
+    in property <image> icon;
+    in property <string> label;
+    in property <int> value;
+    in property <color> tone: Theme.text;
+    in property <color> icon-fg: Theme.link;
+    in property <color> icon-bg: Theme.info-bg;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    background: self.hovered ? Theme.hover : Theme.surface;
+    border-color: self.hovered ? Theme.border-strong : Theme.border;
+    accessible-role: button;
+    accessible-label: label + ": " + value;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 18px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 10px;
+                background: root.icon-bg;
+                Icon { source: root.icon; width: 22px; height: 22px; tint: root.icon-fg; }
+            }
+            Text {
+                text: root.label;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                min-width: 0;
+            }
+            Icon { source: Icons.arrow-right; tint: root.hovered ? Theme.link : Theme.muted; y: (parent.height - self.height) / 2; }
+        }
+        Text {
+            text: root.value;
+            font-family: Theme.display-font;
+            font-size: 48px;
+            font-weight: 600;
+            letter-spacing: -1px;
+            color: root.tone;
+        }
+    }
+}
+
+component Kpis inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> wide: avail >= 820px;
+    property <length> gap: Theme.gap-grid;
+    property <length> w: wide ? (avail - 3 * gap) / 4 : (avail - gap) / 2;
+    // 4 in a row, or 2x2 under ~820px of content
+    if root.wide: HorizontalLayout {
+        spacing: root.gap;
+        KpiCard { width: root.w; icon: Icons.alert-circle; label: @tr("Ações vencidas"); value: HomeState.counts[0]; tone: Theme.danger; icon-fg: Theme.danger; icon-bg: Theme.danger-bg; clicked => { Nav.open-list(1); } }
+        KpiCard { width: root.w; icon: Icons.clock; label: @tr("Para hoje"); value: HomeState.counts[1]; tone: Theme.link; clicked => { Nav.open-list(2); } }
+        KpiCard { width: root.w; icon: Icons.calendar; label: @tr("Próximos 7 dias"); value: HomeState.counts[2]; clicked => { Nav.open-list(3); } }
+        KpiCard { width: root.w; icon: Icons.file-check; label: @tr("Envios a documentar"); value: HomeState.counts[3]; clicked => { Nav.open-list(4); } }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: root.gap;
+        HorizontalLayout {
+            spacing: root.gap;
+            KpiCard { width: root.w; icon: Icons.alert-circle; label: @tr("Ações vencidas"); value: HomeState.counts[0]; tone: Theme.danger; icon-fg: Theme.danger; icon-bg: Theme.danger-bg; clicked => { Nav.open-list(1); } }
+            KpiCard { width: root.w; icon: Icons.clock; label: @tr("Para hoje"); value: HomeState.counts[1]; tone: Theme.link; clicked => { Nav.open-list(2); } }
+        }
+        HorizontalLayout {
+            spacing: root.gap;
+            KpiCard { width: root.w; icon: Icons.calendar; label: @tr("Próximos 7 dias"); value: HomeState.counts[2]; clicked => { Nav.open-list(3); } }
+            KpiCard { width: root.w; icon: Icons.file-check; label: @tr("Envios a documentar"); value: HomeState.counts[3]; clicked => { Nav.open-list(4); } }
+        }
+    }
+}
+
+component PieCard inherits Card {
+    in property <length> card-w;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: @tr("Candidaturas ativas por situação"); font-size: 15px; font-weight: 600; color: Theme.text; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; }
+            LinkButton { text: @tr("Ver todas"); font-size: 14px; pad: 0px; button-height: 24px; clicked => { Nav.open-list(0); } }
+        }
+        PieChart {
+            slices: HomeState.slices;
+            total: HomeState.pie-total;
+            two-cols: root.card-w > 640px;
+            summary: HomeState.pie-summary;
+            forced-hot: HomeState.debug-slice;
+        }
+    }
+}
+
+component LineCard inherits Card {
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
+        VerticalLayout {
+            spacing: 4px;
+            Text { text: @tr("Sua atividade"); font-size: 15px; font-weight: 600; color: Theme.text; }
+            Text { text: @tr("Por semana, nas últimas 8 semanas. Você teve atividade em {} delas.", HomeState.active-weeks); font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        }
+        LineChart {
+            series: HomeState.series;
+            x-labels: HomeState.week-labels;
+            x-tooltips: HomeState.week-tooltips;
+            y-max: HomeState.y-max;
+            y-title: @tr("Registros");
+            x-title: @tr("Semana iniciada em");
+            summary: HomeState.activity-summary;
+            forced-index: HomeState.debug-week;
+        }
+    }
+}
+
+component Charts inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> wide: avail >= 860px;
+    property <length> gap: Theme.gap-grid;
+    // side by side 3/8 + 5/8, stacked under ~860px
+    if root.wide: HorizontalLayout {
+        spacing: root.gap;
+        PieCard { card-w: (root.avail - root.gap) * 3 / 8; width: self.card-w; }
+        LineCard { width: (root.avail - root.gap) * 5 / 8; }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: root.gap;
+        PieCard { card-w: root.avail; }
+        LineCard { }
+    }
+}
+
+component QuickAdd inherits Card {
+    in property <bool> wide;
+    VerticalLayout {
+        padding-top: 20px;
+        padding-bottom: 20px;
+        padding-left: 24px;
+        padding-right: 24px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: @tr("Cadastro rápido"); font-size: 15px; font-weight: 600; color: Theme.text; horizontal-stretch: 1; }
+            Text { text: @tr("Descrição e link podem ser completados depois."); font-size: 13px; color: Theme.muted; horizontal-alignment: right; wrap: word-wrap; }
+        }
+        if root.wide: HorizontalLayout {
+            spacing: 12px;
+            Field {
+                horizontal-stretch: 2;
+                label: @tr("Cargo");
+                required: true;
+                placeholder: @tr("Ex.: Desenvolvedor Back-end Pleno");
+                text <=> HomeState.qa-role;
+                error: HomeState.qa-role-error;
+                accepted => { HomeState.quick-add(); }
+            }
+            Field {
+                horizontal-stretch: 2;
+                label: @tr("Empresa");
+                required: true;
+                placeholder: @tr("Ex.: Quintal Tech");
+                text <=> HomeState.qa-company;
+                error: HomeState.qa-company-error;
+                accepted => { HomeState.quick-add(); }
+            }
+            VerticalLayout {
+                alignment: start;
+                padding-top: 21px;
+                CheckBox { text: @tr("Já enviei o currículo"); checked <=> HomeState.qa-sent; }
+            }
+            VerticalLayout {
+                alignment: start;
+                padding-top: 21px;
+                PrimaryButton { text: @tr("Adicionar candidatura"); icon: Icons.plus; clicked => { HomeState.quick-add(); } }
+            }
+        }
+        if !root.wide: VerticalLayout {
+            spacing: 12px;
+            Field {
+                label: @tr("Cargo");
+                required: true;
+                placeholder: @tr("Ex.: Desenvolvedor Back-end Pleno");
+                text <=> HomeState.qa-role;
+                error: HomeState.qa-role-error;
+                accepted => { HomeState.quick-add(); }
+            }
+            Field {
+                label: @tr("Empresa");
+                required: true;
+                placeholder: @tr("Ex.: Quintal Tech");
+                text <=> HomeState.qa-company;
+                error: HomeState.qa-company-error;
+                accepted => { HomeState.quick-add(); }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                CheckBox { text: @tr("Já enviei o currículo"); checked <=> HomeState.qa-sent; horizontal-stretch: 1; }
+                PrimaryButton { text: @tr("Adicionar candidatura"); icon: Icons.plus; clicked => { HomeState.quick-add(); } }
+            }
+        }
+        if HomeState.qa-error != "": Notice { tone: NoticeTone.danger; text: HomeState.qa-error; }
+        if HomeState.qa-done-text != "": ConfirmationStrip {
+            text: HomeState.qa-done-text;
+            link-text: @tr("Abrir candidatura");
+            link-clicked => { Nav.open-application(HomeState.qa-done-id, false); }
+            closed => { HomeState.dismiss-done(); }
+        }
+    }
+}
+
+export component HomeScreen inherits VerticalLayout {
+    in property <length> avail;
+    spacing: Theme.gap-blocks;
+    PageHeader { overline: HomeState.date-line; title: @tr("O que precisa da sua atenção"); }
+    Kpis { avail: root.avail; }
+    Charts { avail: root.avail; }
+    QuickAdd { wide: root.avail >= 900px; }
+}
+
+export component HomeOverlays inherits OverlayLayer {
+    if HomeState.dup-open: DuplicateDialog {
+        items: HomeState.dup-items;
+        secondary => { HomeState.dup-open = false; }
+        primary => { HomeState.create-anyway(); }
+        open-existing(id) => {
+            HomeState.dup-open = false;
+            Nav.open-application(id, false);
+        }
+    }
+}

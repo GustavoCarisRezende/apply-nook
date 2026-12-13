@@ -1,0 +1,113 @@
+name: Release
+
+# A version tag builds the AppImage and the Windows installer and leaves a DRAFT release.
+# Publishing it is a manual step; then run "Announce update".
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-22.04
+    outputs:
+      number: ${{ steps.check.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag must be the version of the code
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          number="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$TAG" != "v$number" ]]; then
+            echo "Tag $TAG does not match the version in app/Cargo.toml ($number)"; exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: version
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build
+        run: cargo build --workspace --release --locked
+      - name: MCP handshake through pipes
+        run: python scripts/smoke-mcp.py target/release/apply-nook-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
+
+      - name: AppImage
+        if: runner.os == 'Linux'
+        run: |
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o "$tools/runtime" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c - <<SUMS
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tools/appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $tools/runtime
+          SUMS
+          chmod +x "$tools/appimagetool"
+          # The runner has no FUSE: the tool unpacks itself instead.
+          APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$tools/appimagetool" RUNTIME="$tools/runtime" packaging/linux/build-appimage.sh
+
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          python packaging/third_party_notices.py dist/THIRD-PARTY.txt
+          MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DAppVersion=$VERSION" 'packaging\windows\apply-nook.iss'
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            app/dist/*.AppImage
+            app/dist/*-setup.exe
+          if-no-files-found: error
+
+  draft:
+    needs: [version, package]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: files
+      - name: Create the draft (never publishes)
+        run: |
+          (cd files && sha256sum -- * > SHA256SUMS)
+          notes="docs/releases/$TAG.md"
+          args=(--notes "Apply Nook $VERSION")
+          [[ -f "$notes" ]] && args=(--notes-file "$notes")
+          gh release create "$TAG" files/* --verify-tag --draft --title "Apply Nook $VERSION" "${args[@]}"

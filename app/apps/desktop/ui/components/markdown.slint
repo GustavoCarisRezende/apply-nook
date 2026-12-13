@@ -1,0 +1,97 @@
+// Formatted text (job descriptions, activities and project descriptions) and its editor.
+//
+// The text is the small Markdown subset of the core (`apply_nook_core::markdown`): a line
+// is a list item only when it starts with "- " (or "1. "). Rust splits it into lines; the
+// markup is only drawn, never followed (links are not opened).
+import { Theme } from "../theme.slint";
+import { TextArea, FieldLabel, FieldMessage } from "inputs.slint";
+import { PillTabs, TabItem } from "tabs.slint";
+
+export struct MdBlock {
+    marker: string,      // "•", "1." or "" (paragraph or title)
+    gap: bool,           // a blank line came before
+    text: styled-text,
+}
+
+export global Markdown {
+    pure callback blocks(string) -> [MdBlock];
+    // Plain text, line by line, with each "[placeholder]" bold and in the given color.
+    pure callback highlighted(string, color) -> [MdBlock];
+}
+
+export component MarkdownView inherits VerticalLayout {
+    in property <string> source;
+    in property <length> text-size: 14px;
+    in property <color> text-color: Theme.text;
+    spacing: 4px;
+    for b[i] in Markdown.blocks(root.source): HorizontalLayout {
+        padding-top: b.gap ? 8px : 0px;
+        spacing: 8px;
+        if b.marker != "": Text {
+            text: b.marker;
+            min-width: 10px;
+            font-size: root.text-size;
+            color: Theme.muted;
+            vertical-alignment: top;
+        }
+        StyledText {
+            text: b.text;
+            default-color: root.text-color;
+            default-font-size: root.text-size;
+            link-color: Theme.link;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+// Text area with "Editar" and "Prévia" tabs.
+export component MarkdownArea inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> required;
+    in property <string> placeholder;
+    in property <string> hint: @tr("Markdown: **negrito**, *itálico*, listas com - ou 1.");
+    in property <string> error;
+    in property <bool> autofocus;
+    in property <bool> hide-label;
+    in property <int> min-lines: 6;
+    in-out property <string> text;
+    in-out property <bool> previewing;
+    callback edited(string);
+    spacing: 6px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 12px;
+        if !root.hide-label: FieldLabel { text: root.label; required: root.required; horizontal-stretch: 1; }
+        if root.hide-label: Rectangle { horizontal-stretch: 1; }
+        PillTabs {
+            label: root.label;
+            items: [ { text: @tr("Editar"), hide-count: true }, { text: @tr("Prévia"), hide-count: true } ];
+            current-index: root.previewing ? 1 : 0;
+            selected(i) => { root.previewing = i == 1; }
+        }
+    }
+    if !root.previewing: TextArea {
+        label: root.label;
+        hide-label: true;
+        required: root.required;
+        placeholder: root.placeholder;
+        error: root.error;
+        autofocus: root.autofocus;
+        min-lines: root.min-lines;
+        text <=> root.text;
+        edited(t) => { root.edited(t); }
+    }
+    if root.previewing: Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.border;
+        min-height: root.min-lines * 21px + 22px;
+        VerticalLayout {
+            padding: 14px;
+            alignment: start;
+            if root.text == "": Text { text: @tr("Nada para mostrar."); font-size: 14px; font-italic: true; color: Theme.muted; }
+            if root.text != "": MarkdownView { source: root.text; }
+        }
+    }
+    FieldMessage { hint: root.hint; }
+}

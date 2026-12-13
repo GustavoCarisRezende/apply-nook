@@ -20,15 +20,35 @@
 | Lançamento e clientes MCP | Primeira versão para Windows e Linux. Claude Desktop, Claude Code e Codex como clientes prioritários. |
 | Serviço MCP | Instalação opcional em um clique a partir do primeiro uso. Um serviço local separado gera e analisa o PDF aprovado com o desktop fechado. |
 | Autorização para gerar via MCP | O agente precisa das permissões Gerar PDF e Editar candidaturas. Revogar qualquer uma antes da publicação cancela o pedido. |
-| Testes multiplataforma | CI da interface Tauri nas WebViews de Linux, Windows e macOS. Os testes de instalação do serviço e de distribuição cobrem Windows e Linux na primeira versão. |
+| Framework da interface | Interface nativa em Rust com Slint, no lugar de Tauri e WebView. Visual igual em Windows e Linux e memória abaixo da meta. O app não mostra o PDF gerado dentro da janela. [Motivos e prova de conceito](07-proposta-tecnica.md#interface-em-slint) |
+| Testes multiplataforma | CI da interface Slint em Linux e Windows, com testes de interface sem janela e comparação de capturas de tela. Os testes de instalação do serviço e de distribuição cobrem os mesmos sistemas. |
+| Tema da interface | Modo escuro como padrão e modo claro como opção, com azul-marinho como cor predominante. A escolha fica em Configurações e é salva na instalação. |
+| Propostas dos agentes | Pedidos que dependem de decisão da pessoa e resultados de gerações pedidas por agentes ficam reunidos em Notificações. |
+| Etapas do processo | Cada candidatura tem sua própria lista de etapas, concluídas em ordem, mostradas como X/Y. A situação continua sendo o ponto geral da candidatura. |
+| Competências | Sem categoria. Cada competência tem nome preferido, outros nomes e vínculos com evidências. |
+| Logo na primeira versão | O símbolo `a.` atual, em versão de ícone para a janela, a barra de tarefas, o atalho e o executável. O redesenho fica para depois. |
+| Atualizações | O app consulta um JSON em uma branch de atualizações, avisa que há versão nova e abre a página de download. A pessoa pode desligar a consulta. Sem troca automática de binários na primeira versão. |
+| Pacotes | AppImage para Linux e instalador `.exe` para Windows, gerados pelo CI a partir da tag. Versão `1.0.0`. |
+| Ordem do fechamento | Telas no canvas, implementação, CI com Windows e lançamento, documentação (inglês e pt-BR) e auditoria em sessão sem contexto anterior. |
+| Telas com muita informação | Candidatura e revisão em abas, com o principal na primeira. Descrição da vaga em markdown. |
+| Lacunas e pontos fortes | Na revisão, os requisitos comprovados pelo currículo ficam em um bloco separado das lacunas, e o título das lacunas fica em amarelo. |
+| Competências na tela do perfil | Abas **Com evidência** e **Sem evidência**, com a contagem de usos, ordenadas pela contagem. |
+| Força da evidência | Competência citada só na lista de competências conta como **Parcial** na análise. |
+| Marcas na primeira versão | Só os nomes dos clientes MCP, sem os ícones do Claude e da OpenAI, enquanto não houver autorização. |
+| Itens de lista | Uma linha só é item de lista quando começa com `- `. O app não cria tópicos sozinho, na tela nem no PDF (decisão de 12 de dezembro de 2026). |
+| Datas no PDF | Manter "ago 2022 – atual". A pesquisa de 12 de dezembro de 2026 não achou fonte neutra que mostre vantagem do formato numérico; o que importa é usar um só formato. |
 
 ## Decisões em aberto
 
 | Decisão | Ponto a confirmar | Impacto |
 | --- | --- | --- |
 | Perfil e portabilidade | Confirmar o limite de um perfil por instalação e o alcance da transferência entre instalações. | Define continuidade de uso e recuperação de arquivos |
-| Distribuição | Confirmar versões de Windows, distribuições Linux, arquiteturas e formatos de pacote | Define os alvos de empacotamento e validação |
+| Distribuição | Confirmar versões de Windows, distribuições Linux e arquiteturas | Define os alvos de validação |
 | Superfícies locais do Codex | Confirmar quais superfícies do Codex entram nos testes de lançamento | Define os passos de conexão e a matriz de testes para o Codex |
+| Interface | Pontos em aberto listados em cada documento de [Interface](interface/README.md) | Detalham comportamento e textos das telas |
+| Atualização ao vivo da Revisão | Desenhar como a Revisão passa a mostrar sozinha o rascunho que o agente acabou de gravar (**pendente**). Ver [Pendente em Integração MCP](04-integracao-mcp.md#pendente). | O serviço MCP é outro processo, então o desktop precisa perceber a mudança |
+| Logo do Apply Nook | Redesenhar a logo e o símbolo `a.` depois da primeira versão | Afeta ícone do app, instaladores, tela inicial e o sistema de design |
+| CI/CD | Definir o cache dos binários do Skia e a matriz de testes | Define o tempo e o custo de cada compilação |
 
 ## Planejamento da montagem manual
 
@@ -74,10 +94,15 @@ Proposta de avaliação do piloto. Usar 30 cenários de vagas de tecnologia com 
 | Corrigir divergência de idioma | Para vaga em português e currículo em inglês, ou o inverso, a comparação de conteúdo fica indisponível com orientação para ajustar o idioma. A verificação de legibilidade continua disponível. |
 | Preservar contexto e termos técnicos | “Sem experiência em AWS” e “no AWS experience” não contam como evidência positiva. `C++`, `C#` e `.NET` preservam seus símbolos na análise. |
 | Recuperar erro de análise ou geração | A pessoa entende em que etapa ocorreu a falha, pode tentar novamente e mantém acesso à versão aprovada e aos relatórios anteriores. |
-| Proteger o contexto local | Uma conexão nova começa sem escopos. Instruções no texto da vaga deixam a autorização inalterada. Revogar a integração impede novas operações. |
+| Proteger o contexto local | Uma conexão nova nasce com as cinco permissões, que a pessoa pode desmarcar (decisão de 11 de dezembro de 2026, que substitui "começa sem escopos"). O aviso de que os dados lidos podem ser processados fora do dispositivo aparece antes de conectar. Só o desktop concede permissões. Instruções no texto da vaga deixam a autorização inalterada. Revogar a integração impede novas operações. |
+| Entrevistar a pessoa para completar o perfil | O agente pode revisar o perfil (poucos tópicos, ligados à vaga quando houver candidatura), perguntar à pessoa e sugerir itens de experiência e projetos. A pessoa confirma cada proposta em Notificações; confirmar itens de uma experiência usada por um currículo aprovado retira a aprovação, como qualquer edição de um fato usado. O agente escreve só o que a pessoa disse. |
+| Priorizar a formação no rascunho | A formação e todas as experiências sempre voltam na consulta do perfil, e o agente inclui toda a formação em cada rascunho (a superior na área primeiro), mesmo sem competência da vaga ligada a ela. A resposta do rascunho lista o que ficou de fora. É orientação, não bloqueio. |
+| Orientar o agente por etapas | Cada resposta de candidatura, rascunho e geração traz a etapa, quem espera e o próximo passo, calculados dos dados salvos. Uma capacidade fora da etapa funciona, mas as escritas mantêm permissão, versão esperada e aprovação, e a resposta orienta. Atualizar candidatura continua direto, com o nome do agente no histórico. |
+| Avisar o agente do lote respondido | Os pedidos de um agente para uma candidatura formam um lote. Quando a pessoa responde todos, o agente é avisado uma vez, pelo bloco de fluxo ou por uma espera no mesmo turno, e revisa a candidatura. Responder um item isolado não dispara a revisão. |
+| Reunir os pedidos por candidatura | O rascunho e as sugestões ao perfil feitas durante o preparo chegam num só cartão em Notificações, com cada sugestão decidida separadamente. |
 | Evitar duplicação e perda de dados | Uma repetição da mesma criação retorna o estado atual ou o resultado permitido. Uma mudança sobre uma versão desatualizada retorna um conflito. |
 | Restaurar uma cópia | Perfil, candidaturas, versões, relatórios e referências de envio voltam a abrir com seus vínculos preservados. A pessoa administra separadamente os PDFs que baixou. |
-| Rodar a suíte do desktop em CI | A mesma suíte passa com WebKitGTK no Linux, WebView2 no Windows e WKWebView no macOS. O CI informa o resultado de cada plataforma. |
+| Rodar a suíte do desktop em CI | A mesma suíte passa no Linux e no Windows, incluindo a comparação das capturas das telas principais nos dois temas e idiomas. O CI informa o resultado de cada plataforma. |
 | Validar os pacotes de lançamento | Em cada combinação verificada da matriz de Windows e Linux, abrir o app instalado, confirmar a conexão do cliente MCP e salvar o PDF pelo diálogo nativo. Registrar as combinações efetivamente validadas para Claude Desktop, Claude Code e Codex. |
 
 ## Cenários de regressão
@@ -109,7 +134,7 @@ Proposta de avaliação do piloto. Usar 30 cenários de vagas de tecnologia com 
 | Arquivar, recuperar e excluir | Arquivar com uma geração em curso. Se publicar enquanto arquivada, o resultado fica no histórico e preserva etapa e envios. Recuperar preserva esse histórico. Excluir a candidatura cancela pedidos abertos e remove seus dados e revisões após confirmação. Os PDFs já baixados continuam no sistema de arquivos. |
 | Restaurar com a fila ativa | Preparar backup de versão anterior com serviço em funcionamento. A troca ocorre após pausar as escritas. Uma falha preserva a base anterior. Uma restauração bem-sucedida preserva o histórico, inicia com fila vazia e exige nova conexão MCP. |
 | Instalar e medir em máquina limpa | Na matriz candidata, um clique instala e inicia o serviço. Registrar versões, pré-requisitos e resultados de tamanho, memória e geração por plataforma. |
-| Exercitar o CI em macOS limpo | Executar a suíte comum na WKWebView com o driver embutido da build de teste. Verificar o fluxo de salvar com destino controlado e identificar como testar o diálogo nativo quando necessário. |
+| Validar a interface no Windows | Digitar com IME, navegar com teclado e com o Narrador e usar escala de tela de 150%. Os textos continuam legíveis, os campos aceitam a entrada e o foco é anunciado. Verificar o fluxo de salvar com destino controlado e o diálogo nativo. |
 
 ## Validação técnica e detalhamento de implementação
 

@@ -9,7 +9,9 @@ Uma candidatura acompanha a relação da pessoa com uma oportunidade, desde a tr
 | Cargo, empresa, URL e fonte | Identificar a oportunidade e voltar à origem |
 | Descrição original e data de captura | Consultar o anúncio mesmo quando o link expirar |
 | Localidade, modalidade, tipo de vínculo e faixa salarial | Registrar condições quando constarem do anúncio ou forem confirmadas |
+| Benefícios | Lista de textos curtos (vale-refeição, plano de saúde…) que o anúncio oferece. O agente preenche a partir da descrição e a pessoa pode ajustar nos detalhes da vaga. |
 | Situação atual e histórico de movimentações | Acompanhar etapa, data e origem da mudança |
+| Etapas do processo seletivo | Lista própria de cada candidatura, com quantidade variável, ordem, data prevista, comentário e conclusão. As etapas são concluídas em ordem. Quando o anúncio descreve o processo, o agente cadastra as etapas na ordem em que aparecem, sem datas inventadas. Detalhes em [Etapas dinâmicas](interface/07-etapas-dinamicas.md). |
 | Retornos e contatos do processo | Registrar data, canal e conteúdo relevante informado pela pessoa |
 | Próximas ações e entrevistas | Registrar ação, data opcional, status de conclusão e contexto |
 | Notas privadas | Guardar preparação para entrevistas e observações pessoais |
@@ -51,7 +53,7 @@ O perfil é a fonte de verdade sobre a pessoa. Cada informação é gerenciável
 | Experiências | Empresa, cargo, período, atividades, realizações e competências relacionadas |
 | Formação | Instituição, curso, período e situação |
 | Projetos | Nome, contexto, contribuição, período, resultados, links e competências relacionadas |
-| Competências | Nome preferido, aliases, categoria e vínculos com experiências, projetos ou formação |
+| Competências | Nome preferido, aliases e vínculos com experiências, projetos ou formação |
 | Informações complementares | Idiomas, certificações e trabalho voluntário, conforme prioridade da primeira versão |
 
 - Uma competência pode ser declarada pela pessoa e receber evidências relacionadas ao longo do tempo. Uma associação sugerida pelo agente fica pendente até confirmação.

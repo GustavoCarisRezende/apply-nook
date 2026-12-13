@@ -1,0 +1,90 @@
+// Screen: Perfil profissional — docs/planning/interface/09-perfil-profissional.md
+// Compact identity strip, section tabs (Experiências, Formação, Projetos, Competências,
+// Links e publicações, Complementares) and edit drawers. Filled by src/screens/profile/.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { PageHeader, SectionTabs, Notice, LinkButton, OverlayLayer, Drawer, Dialog } from "../components/lib.slint";
+import { ProfileState, EditKind } from "profile/state.slint";
+import {
+    IdentityPanel, ExperiencesTab, EducationTab, ProjectsTab, SkillsTab, LinksTab, ComplementaryTab
+} from "profile/sections.slint";
+import { EditorBody, NewSkillBody, BulkSkillsBody, BulkSkillsDrawer } from "profile/editor.slint";
+
+export { ProfileState, EditKind }
+export { ExpRow, EduRow, ProjRow, SkillRow, LinkRow, MiniRow, PickItem } from "profile/state.slint";
+
+export component ProfileScreen inherits VerticalLayout {
+    in property <length> avail;
+    // Narrow windows: the period goes above each item and the skill evidence below its name.
+    property <bool> stacked: avail < 800px;
+    spacing: Theme.gap-blocks;
+    PageHeader {
+        title: @tr("Perfil profissional");
+        subtitle: @tr("É daqui que saem os dados dos seus currículos. Editar o perfil não muda versões já aprovadas.");
+    }
+    if ProfileState.counts[0] == 0 && ProfileState.counts[2] == 0: Notice {
+        title: @tr("Preencha o perfil passo a passo");
+        text: @tr("Responda uma seção por vez. O que você já cadastrou continua aqui.");
+        LinkButton { text: @tr("Começar"); clicked => { ProfileState.setup-start(); } }
+    }
+    IdentityPanel { avail: root.avail; }
+    VerticalLayout {
+        spacing: 20px;
+        SectionTabs {
+            label: @tr("Seções do perfil");
+            items: [
+                { text: @tr("Experiências"), count: ProfileState.counts[0] },
+                { text: @tr("Formação"), count: ProfileState.counts[1] },
+                { text: @tr("Projetos"), count: ProfileState.counts[2] },
+                { text: @tr("Competências"), count: ProfileState.counts[3] },
+                { text: @tr("Links e publicações"), count: ProfileState.counts[4] },
+                { text: @tr("Complementares"), count: ProfileState.counts[5] },
+            ];
+            current-index <=> ProfileState.tab;
+        }
+        if ProfileState.tab == 0: ExperiencesTab { stacked: root.stacked; }
+        if ProfileState.tab == 1: EducationTab { stacked: root.stacked; }
+        if ProfileState.tab == 2: ProjectsTab { stacked: root.stacked; }
+        if ProfileState.tab == 3: SkillsTab { stacked: root.stacked; }
+        if ProfileState.tab == 4: LinksTab { }
+        if ProfileState.tab == 5: ComplementaryTab { avail: root.avail; }
+    }
+}
+
+// Edit drawer, stacked "Nova competência" drawer and delete confirmation.
+export component ProfileOverlays inherits OverlayLayer {
+    if ProfileState.ed-kind != EditKind.none: Drawer {
+        max-panel-width: 760px;
+        title: ProfileState.ed-title;
+        context: ProfileState.ed-context;
+        primary-text: ProfileState.ed-new ? @tr("Adicionar") : @tr("Salvar alterações");
+        delete-text: !ProfileState.ed-new && ProfileState.ed-kind != EditKind.identity ? @tr("Excluir") : "";
+        closed => {
+            ProfileState.sub-open = false;
+            ProfileState.ed-kind = EditKind.none;
+        }
+        primary => { ProfileState.ed-save(); }
+        delete => { ProfileState.confirm-delete = true; }
+        EditorBody { }
+    }
+    if ProfileState.bulk-open: BulkSkillsDrawer { BulkSkillsBody { } }
+    if ProfileState.sub-open: Drawer {
+        max-panel-width: 460px;
+        title: @tr("Nova competência");
+        context: ProfileState.sub-context;
+        primary-text: @tr("Criar e marcar");
+        closed => { ProfileState.sub-open = false; }
+        primary => { ProfileState.sub-save(); }
+        NewSkillBody { }
+    }
+    if ProfileState.confirm-delete: Dialog {
+        title: ProfileState.delete-title;
+        text: ProfileState.delete-text;
+        icon: Icons.trash;
+        danger-icon: true;
+        danger: true;
+        primary-text: @tr("Excluir");
+        primary => { ProfileState.delete-confirmed(); }
+        secondary => { ProfileState.confirm-delete = false; }
+    }
+}

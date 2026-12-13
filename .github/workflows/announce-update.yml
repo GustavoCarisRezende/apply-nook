@@ -1,0 +1,56 @@
+name: Announce update
+
+# Run after publishing a release: writes stable.json on the `updates` branch, which the app
+# reads when it opens. Installed copies then show "version X available".
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, for example v1.0.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: announce-update
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write the announcement
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid tag"; exit 1; }
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          jq -e '.draft == false and .prerelease == false' release.json > /dev/null \
+            || { echo "$TAG is not a published release"; exit 1; }
+          jq --arg version "${TAG#v}" '{version: $version, url: .html_url}' release.json > "$RUNNER_TEMP/stable.json"
+
+          if git fetch origin updates; then
+            git switch -c updates origin/updates
+          else
+            git switch --orphan updates
+          fi
+          if [[ -f stable.json ]]; then
+            previous="$(jq -r .version stable.json)"
+            newest="$(printf '%s\n%s\n' "$previous" "${TAG#v}" | sort -V | tail -1)"
+            [[ "$newest" == "${TAG#v}" && "$previous" != "${TAG#v}" ]] \
+              || { echo "$TAG is not newer than the announced $previous"; exit 1; }
+          fi
+          cp "$RUNNER_TEMP/stable.json" stable.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stable.json
+          git commit -m "updates: announce $TAG"
+          git push origin updates

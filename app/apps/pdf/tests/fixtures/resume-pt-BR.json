@@ -1,0 +1,220 @@
+{
+ "lang": "pt-BR",
+ "name": "Ana Conceição Araújo",
+ "headline": "Engenheira de software · backend e plataformas",
+ "contact": [
+  "ana.araujo@example.com",
+  "+55 11 91234-5678",
+  "São Paulo, SP",
+  "linkedin.com/in/ana-araujo",
+  "github.com/anaaraujo"
+ ],
+ "sections": [
+  {
+   "kind": "Experience",
+   "title": "Experiência",
+   "entries": [
+    {
+     "title": "Engenheira de software sênior",
+     "subtitle": "Vela Pagamentos · São Paulo",
+     "period": "jan 2021 – atual",
+     "text": null,
+     "bullets": [
+      "Migração do motor de conciliação de C++ para C# e .NET, com redução de 38% no tempo de processamento.",
+      "Criação de APIs REST em Java e Spring Boot para a área de crédito, atendendo 2 milhões de requisições por dia.",
+      "Implantação de observabilidade com Prometheus e Grafana, diminuindo o tempo de detecção de incidentes.",
+      "Condução de revisões de código e mentoria de três pessoas desenvolvedoras júnior.",
+      "Automação da esteira de integração contínua com GitHub Actions e testes automatizados."
+     ],
+     "tags": []
+    },
+    {
+     "title": "Desenvolvedora de software",
+     "subtitle": "Atlas Logística · Campinas",
+     "period": "mar 2018 – dez 2020",
+     "text": null,
+     "bullets": [
+      "Desenvolvimento do serviço de rastreio de entregas em Kotlin, com integração a parceiros de transporte.",
+      "Modelagem de dados em PostgreSQL e otimização de consultas críticas para o fechamento mensal.",
+      "Criação de painéis de acompanhamento para a operação, com atualização em tempo real.",
+      "Participação na migração dos serviços para contêineres Docker e orquestração com Kubernetes."
+     ],
+     "tags": []
+    },
+    {
+     "title": "Estagiária de desenvolvimento",
+     "subtitle": "Fundação Ação Digital · São Paulo",
+     "period": "fev 2017 – fev 2018",
+     "text": null,
+     "bullets": [
+      "Manutenção do portal de inscrições em PHP e correção de problemas de acessibilidade.",
+      "Escrita de testes automatizados para os formulários de matrícula e de solicitação de bolsas."
+     ],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Projects",
+   "title": "Projetos",
+   "entries": [
+    {
+     "title": "Conciliador aberto",
+     "subtitle": null,
+     "period": "2023",
+     "text": "Biblioteca de conciliação bancária em Rust, com leitura de arquivos CNAB e relatórios de divergência. Usada por duas cooperativas de crédito.",
+     "bullets": [],
+     "tags": [
+      "Rust",
+      "CNAB",
+      "SQLite"
+     ]
+    },
+    {
+     "title": "Agenda de vacinação",
+     "subtitle": "Projeto voluntário",
+     "period": "2021",
+     "text": "Aplicativo para organizar a fila de vacinação de uma unidade básica de saúde, com notificações por SMS.",
+     "bullets": [],
+     "tags": [
+      "React",
+      "Node.js",
+      "PostgreSQL"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "Skills",
+   "title": "Competências",
+   "entries": [
+    {
+     "title": "",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": [
+      "Java",
+      "Spring Boot",
+      "Kotlin",
+      "C++",
+      "C#",
+      ".NET",
+      "PostgreSQL",
+      "Docker",
+      "Kubernetes",
+      "AWS",
+      "Testes automatizados",
+      "Acessibilidade"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "Education",
+   "title": "Formação",
+   "entries": [
+    {
+     "title": "Bacharelado em Ciência da Computação",
+     "subtitle": "Universidade Estadual de Campinas",
+     "period": "2014 – 2018",
+     "text": null,
+     "bullets": [],
+     "tags": []
+    },
+    {
+     "title": "Especialização em Engenharia de Software",
+     "subtitle": "Universidade de São Paulo",
+     "period": "2020 – 2021",
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Languages",
+   "title": "Idiomas",
+   "entries": [
+    {
+     "title": "Português — nativo",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": []
+    },
+    {
+     "title": "Inglês — avançado",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": []
+    },
+    {
+     "title": "Espanhol — intermediário",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Certifications",
+   "title": "Certificações",
+   "entries": [
+    {
+     "title": "AWS Certified Developer – Associate",
+     "subtitle": "Amazon Web Services",
+     "period": "2022",
+     "text": null,
+     "bullets": [],
+     "tags": []
+    },
+    {
+     "title": "Certified Kubernetes Application Developer",
+     "subtitle": "Cloud Native Computing Foundation",
+     "period": "2023",
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Volunteer",
+   "title": "Trabalho voluntário",
+   "entries": [
+    {
+     "title": "Mentora",
+     "subtitle": "Programa Meninas na Computação",
+     "period": "2019 – atual",
+     "text": null,
+     "bullets": [
+      "Mentoria semanal de estudantes do ensino médio em lógica de programação e projetos práticos.",
+      "Organização de oficinas sobre acessibilidade na web e boas práticas de código."
+     ],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "kind": "Links",
+   "title": "Links",
+   "entries": [
+    {
+     "title": "https://ana-araujo.dev/portfolio",
+     "subtitle": null,
+     "period": null,
+     "text": null,
+     "bullets": [],
+     "tags": []
+    }
+   ]
+  }
+ ]
+}

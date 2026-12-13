@@ -1,0 +1,30 @@
+// Update notice (15-configuracoes.md): state written by src/updates.rs and the note shown
+// in the menu when a newer version exists.
+import { Theme } from "theme.slint";
+import { ButtonBase } from "components/lib.slint";
+
+export global Updates {
+    in property <string> version;          // newer version available ("" = none)
+    in-out property <bool> enabled: true;  // "Verificar se há versão nova ao abrir o app"
+    callback set-enabled(bool);
+    callback open-page();
+}
+
+export component UpdateNote inherits Rectangle {
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.side-border;
+    background: Theme.side-active;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        Text { text: @tr("Versão {} disponível", Updates.version); font-size: 13px; font-weight: 700; color: Theme.side-text; wrap: word-wrap; }
+        ButtonBase {
+            border-radius: 4px;
+            height: link.preferred-height + 6px;
+            accessible-label: link.text;
+            clicked => { Updates.open-page(); }
+            link := Text { text: @tr("Abrir a página de download"); width: parent.width; font-size: 13px; font-weight: 600; color: Theme.side-text; vertical-alignment: center; wrap: word-wrap; }
+        }
+    }
+}

@@ -1,0 +1,163 @@
+// Perfil profissional — state shared by the screen, its tab panels and its edit drawers
+// (filled by src/screens/profile/). 09-perfil-profissional.md.
+
+// Kind of item open in the edit drawer (`none` = drawer closed).
+export enum EditKind { none, identity, experience, education, project, skill, link, language, certification, volunteer }
+
+export struct ExpRow {
+    id: string,
+    role: string,
+    org-line: string,      // "Vela Pagamentos · São Paulo · Híbrido"
+    period: string,        // "mar 2022 – atual · 3 anos e 10 meses"
+    range: string,         // "mar 2022 – atual"
+    duration: string,      // "3 anos e 10 meses"
+    activities: string,    // one per line, in the profile's Markdown
+    activities-short: string, // the first three, shown while the row is collapsed
+    lines: int,
+    skills-text: string,   // "4 competências demonstradas" ("" when none)
+}
+
+export struct EduRow {
+    id: string,
+    course: string,
+    institution: string,
+    period: string,        // "Ensino superior · 2014 – 2018 · Concluído"
+    range: string,         // "2014 – 2018" ("" when unknown)
+    status: string,        // "Ensino superior · Concluído"
+}
+
+export struct ProjRow {
+    id: string,
+    name: string,
+    meta: string,          // "Projeto open source · 2024"
+    context: string,       // "Projeto open source"
+    year: string,          // "2024" ("" when unknown)
+    description: string,
+    url: string,           // opened in the browser
+    url-label: string,     // shown without the scheme
+    skills-text: string,   // "2 competências demonstradas" ("" when none)
+}
+
+export struct SkillRow {
+    id: string,
+    name: string,
+    aliases: string,       // "Também: React.js, ReactJS" or "Sem outros nomes"
+    places: string,        // "2 lugares" ("" when nothing shows it)
+}
+
+export struct LinkRow { id: string, title: string, type-label: string, url: string, url-label: string, note: string }
+
+// Row of the small lists of "Complementares" (languages, certifications, volunteer work).
+export struct MiniRow { id: string, title: string, meta: string }
+
+// Option of a tag multi-select (skills of an item, evidence of a skill).
+export struct PickItem { id: string, label: string, on: bool }
+
+export global ProfileState {
+    // ---- identification and contact (empty values come as "")
+    in property <string> name;
+    in property <string> headline;
+    in property <string> email;
+    in property <string> phone;
+    in property <string> location;
+    in property <string> initials;
+
+    // ---- tabs: 0 Experiências, 1 Formação, 2 Projetos, 3 Competências, 4 Links, 5 Complementares
+    in-out property <int> tab: 0;
+    in property <[int]> counts: [0, 0, 0, 0, 0, 0];
+    in property <[ExpRow]> experiences;
+    in property <[EduRow]> education;
+    in property <[ProjRow]> projects;
+    in property <[SkillRow]> skills;
+    // Competências tab: search by name or other names, and the skills it found.
+    in-out property <string> skill-query;
+    in property <[SkillRow]> skills-found;
+    in property <string> skill-helper;
+    in-out property <int> skill-filter: 0;     // 0 with evidence, 1 without
+    in property <int> skills-shown;            // how many skills have evidence
+    in property <int> skills-none;             // how many skills have no evidence
+    callback skill-search();
+    // One-line summary at the left of each tab's toolbar (text built in Rust, with plurals).
+    in property <string> exp-summary;
+    in property <string> edu-summary;
+    in property <string> proj-summary;
+    in property <string> skill-summary;
+    in property <[LinkRow]> links;
+    in property <[MiniRow]> languages;
+    in property <[MiniRow]> certifications;
+    in property <[MiniRow]> volunteer;
+
+    // Opens the edit drawer for an item (`id` empty = new item).
+    callback open-editor(kind: EditKind, id: string);
+    // Opens an address in the default browser.
+    callback open-url(url: string);
+
+    // ---- edit drawer. Field slots f0..f5 hold the values of the kind being edited
+    // (mapping documented in src/screens/profile/editor.rs); errors[i] belongs to slot i.
+    in-out property <EditKind> ed-kind: EditKind.none;
+    in property <bool> ed-new;
+    in property <string> ed-title;
+    in property <string> ed-context;
+    in-out property <string> f0;
+    in-out property <string> f1;
+    in-out property <string> f2;
+    in-out property <string> f3;
+    in-out property <string> f4;
+    in-out property <string> f5;
+    in-out property <[string]> errors: ["", "", "", "", "", ""];
+    in-out property <bool> ed-current;        // "Trabalho aqui atualmente"
+    in-out property <int> ed-choice: -1;      // Select: education status, link type, language level
+    in-out property <int> ed-level: -1;       // Select: type of education (8 = Outro, text in f4)
+    in property <string> ed-duration;         // computed experience duration (hint under the dates)
+    in property <string> ed-notice;           // save error (conflict, removed item...)
+    in property <bool> ed-stale;              // conflict: offer to reload the current version
+    callback ed-save();
+    callback ed-reload();
+    callback ed-dates-edited();
+
+    // ---- tag multi-select with ping-pong search (skills or evidence)
+    in property <[PickItem]> picks-on;        // marked options matching `pick-query`
+    in property <[PickItem]> picks-off;       // unmarked options matching `pick-query`
+    in-out property <string> pick-query;
+    in property <string> pick-helper;
+    in property <int> pick-on-count;          // how many options are marked (all of them, not only the visible)
+    callback pick-filter();                   // query changed
+    callback pick-toggle(id: string);
+    callback pick-enter();                    // Enter: marks the first unmarked result
+
+    // ---- stacked drawer "Nova competência"
+    in-out property <bool> sub-open;
+    in-out property <string> sub-name;
+    in-out property <string> sub-aliases;
+    in-out property <string> sub-error;
+    in property <string> sub-context;
+    callback open-sub();
+    callback sub-save();
+
+    // ---- Perfil passo a passo (ui/screens/profile_setup.slint)
+    in-out property <int> setup-step;         // 0..6 sections, 7 = done
+    in property <[MiniRow]> setup-rows;       // items already saved in the section
+    callback setup-start();
+    callback setup-next();                    // saves what was typed and moves on
+    callback setup-back();
+    callback setup-add();                     // saves and keeps an empty form
+    callback setup-clear();
+    callback setup-edit(id: string);
+    callback setup-leave(to-profile: bool);
+
+    // ---- "Adicionar várias": paste a list of skills
+    in-out property <bool> bulk-open;
+    in-out property <string> bulk-text;
+    in property <int> bulk-new;               // how many will be added
+    in property <string> bulk-summary;        // "8 novas. Já existem: React, Vue."
+    in-out property <string> bulk-result;     // confirmation shown in the tab
+    callback open-bulk();
+    callback bulk-edited();
+    callback bulk-save();
+
+    // ---- delete confirmation
+    in-out property <bool> confirm-delete;
+    in property <string> delete-title;
+    in property <string> delete-text;
+    callback delete-confirmed();
+}

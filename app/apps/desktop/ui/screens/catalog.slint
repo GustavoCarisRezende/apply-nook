@@ -1,0 +1,190 @@
+// Developer-only component catalogue (Page.catalog, `--screenshot components`).
+// Shows every component of ui/components with its states; also the reference usage of
+// Dialog / Drawer through the overlay layer.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppStatus } from "../types.slint";
+import {
+    PrimaryButton, SecondaryButton, DangerButton, LinkButton, IconButton, InfoButton, AddButton,
+    Field, TextArea, SearchField, DateField, Select, CheckBox, RadioGroup, Segmented,
+    Card, Panel, PanelHeader, PageHeader, Overline, Divider, IconBox, FactRow,
+    PillTabs, FilterButtons, SectionTabs,
+    Tag, TagTone, SelectableTag, SelectableTagKind, Badge, BadgeTone, CountPill, CountPillKind, StatusDot, DotKind, EmptyValue, StatusCell,
+    Notice, NoticeTone, ConfirmationStrip, StepItem, ProgressSteps, StepState, TimelineItem, CheckListItem, CheckKind, CopyableReference,
+    OverlayLayer, Dialog, Drawer, HelpButton, HelpTone
+} from "../components/lib.slint";
+
+export global CatalogState {
+    in-out property <bool> dialog-open;
+    in-out property <bool> drawer-open;
+    in-out property <bool> sub-drawer-open;
+    in-out property <string> name;
+    in-out property <bool> checked: true;
+}
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: 12px;
+    Overline { text: root.title; }
+    @children
+}
+
+export component CatalogScreen inherits VerticalLayout {
+    in property <length> avail;
+    spacing: Theme.gap-blocks;
+    PageHeader {
+        title: "Componentes";
+        subtitle: "ui/components — catálogo para desenvolvimento";
+        InfoButton { label: "Sobre o catálogo"; clicked => { CatalogState.drawer-open = true; } }
+    }
+    Section {
+        title: "BOTÕES";
+        FlexboxLayout {
+            spacing: 12px;
+            cross-axis-alignment: center;
+            PrimaryButton { text: "Adicionar candidatura"; icon: Icons.plus; clicked => { CatalogState.dialog-open = true; } }
+            PrimaryButton { text: "Desabilitado"; enabled: false; }
+            SecondaryButton { text: "Cancelar pedido"; }
+            SecondaryButton { text: "Escolher arquivo"; icon: Icons.folder; }
+            DangerButton { text: "Excluir"; icon: Icons.trash; }
+            LinkButton { text: "Limpar filtros"; }
+            IconButton { icon: Icons.arrow-up; label: "Mover para cima"; }
+            IconButton { icon: Icons.arrow-down; label: "Mover para baixo"; enabled: false; }
+            IconButton { icon: Icons.trash; label: "Remover"; danger: true; }
+            InfoButton { label: "Como funciona"; }
+            HelpButton { tone: HelpTone.job; tip: "Competências citadas na vaga e ainda não marcadas."; }
+            HelpButton { tip: "Dica neutra."; }
+        }
+        AddButton { text: "Adicionar etapa"; }
+    }
+    Section {
+        title: "CAMPOS";
+        HorizontalLayout {
+            spacing: 16px;
+            Field { label: "Cargo"; required: true; placeholder: "Ex.: Desenvolvedor Back-end Pleno"; hint: "Como aparece na vaga."; }
+            Field { label: "Empresa"; required: true; placeholder: "Ex.: Quintal Tech"; error: "Informe a empresa."; }
+            DateField { label: "Data"; text: "31/02/2026"; }
+            Select { label: "Idioma"; options: ["Português (Brasil)", "English (US)"]; current-index: 0; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            TextArea { label: "Notas"; placeholder: "Escreva aqui"; min-lines: 3; }
+            VerticalLayout {
+                spacing: 8px;
+                SearchField { label: "Buscar competência"; placeholder: "Buscar competência"; text: "Rea"; helper: "2 resultados. Enter marca React."; }
+                CheckBox { text: "Já enviei o currículo"; checked <=> CatalogState.checked; }
+                CheckBox { text: "Bloqueada"; enabled: false; description: "Só a etapa atual pode ser marcada."; }
+            }
+            VerticalLayout {
+                RadioGroup { label: "Motivo"; options: [{ text: "Recusa da empresa", enabled: true }, { text: "Desistência", enabled: true }, { text: "Vaga cancelada", enabled: false }]; current-index: 0; }
+                Segmented { label: "Tema"; items: [{ text: "Escuro", icon: Icons.moon }, { text: "Claro", icon: Icons.sun }]; current-index: Theme.dark ? 0 : 1; }
+            }
+        }
+    }
+    Section {
+        title: "ABAS E FILTROS";
+        PillTabs { items: [{ text: "Ativas", count: 26 }, { text: "Salva", count: 5 }, { text: "Oferta", count: 3 }]; current-index: 0; }
+        FilterButtons { label: "Próxima ação"; items: [{ text: "Qualquer", count: 26 }, { text: "Vencidas", count: 3 }, { text: "Hoje", count: 2 }]; current-index: 1; LinkButton { text: "Limpar filtros"; } }
+        SectionTabs { items: [{ text: "Experiências", count: 4 }, { text: "Competências", count: 18, pending: 2 }, { text: "Formação", count: 2 }]; current-index: 1; }
+    }
+    Section {
+        title: "ETIQUETAS, SELOS E ESTADOS";
+        FlexboxLayout {
+            spacing: 8px;
+            cross-axis-alignment: center;
+            Tag { text: "Rust"; }
+            Tag { text: "React"; tone: TagTone.strong; note: "· nova"; }
+            Tag { text: "jQuery"; tone: TagTone.muted; dashed: true; struck: true; note: "· removida"; }
+            SelectableTag { text: "Kotlin"; }
+            SelectableTag { text: "Java"; selected: true; }
+            SelectableTag { text: "Spring Boot"; kind: SelectableTagKind.job; }
+            SelectableTag { text: "Nova competência"; kind: SelectableTagKind.create; }
+            Badge { text: "Enviada"; }
+            Badge { text: "Substituída"; tone: BadgeTone.neutral; }
+            CountPill { count: 2; }
+            CountPill { kind: CountPillKind.fraction; text: "1/4"; count: 1; }
+        }
+        FlexboxLayout {
+            spacing: 24px;
+            cross-axis-alignment: center;
+            StatusCell { status: AppStatus.sent; done: 1; total: 4; }
+            StatusCell { status: AppStatus.offer; done: 5; total: 5; }
+            StatusCell { status: AppStatus.closed; done: 2; total: 4; }
+            HorizontalLayout { spacing: 8px; StatusDot { kind: DotKind.filled; y: 6px; } Text { text: "Em execução"; color: Theme.text; font-size: 14px; } }
+            HorizontalLayout { spacing: 8px; StatusDot { kind: DotKind.ring; y: 6px; } Text { text: "Pendente"; color: Theme.text; font-size: 14px; } }
+            HorizontalLayout { spacing: 8px; StatusDot { kind: DotKind.ring-neutral; y: 6px; } Text { text: "Cancelado"; color: Theme.text; font-size: 14px; } }
+            EmptyValue { }
+        }
+    }
+    Section {
+        title: "AVISOS";
+        Notice { title: "Pedido do agente"; text: "O Claude Desktop pediu para cadastrar uma candidatura."; SecondaryButton { text: "Revisar"; } }
+        Notice { tone: NoticeTone.danger; title: "Legibilidade reprovada"; text: "O texto extraído do PDF perdeu a seção de experiências."; }
+        ConfirmationStrip { text: "Candidatura recuperada."; link-text: "Abrir na lista"; }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        Panel {
+            PanelHeader { title: "Etapas"; subtitle: "1 de 4 concluídas"; LinkButton { text: "Gerenciar etapas"; icon: Icons.sliders; } }
+            VerticalLayout {
+                StepItem { number: 1; name: "Envio do currículo"; meta: "Concluída em 18 nov"; done: true; first: true; }
+                StepItem { number: 2; name: "Triagem com RH"; meta: "Prevista para 5 dez"; current: true; comment: "Levar portfólio"; }
+                StepItem { number: 3; name: "Entrevista técnica"; meta: "Sem data"; locked: true; }
+            }
+        }
+        Panel {
+            title: "Linha do tempo";
+            VerticalLayout {
+                TimelineItem { date: "18 nov"; title: "Situação: Enviada"; meta: "Por você"; }
+                TimelineItem { date: "20 nov"; title: "Etapa concluída"; meta: "Claude Desktop (MCP)"; last: true; }
+            }
+            ProgressSteps { steps: [{ text: "Baixar o serviço", state: StepState.done }, { text: "Registrar no sistema", state: StepState.current }, { text: "Iniciar", state: StepState.pending }, { text: "Conferir", state: StepState.failed }]; }
+        }
+        Panel {
+            title: "Verificações";
+            CheckListItem { kind: CheckKind.ok; text: "Texto extraído"; }
+            CheckListItem { kind: CheckKind.warn; text: "Ordem de leitura"; note: "Confira as colunas."; }
+            CheckListItem { kind: CheckKind.fail; text: "Contato ausente"; }
+            CopyableReference { text: "apply-nook-mcp stdio --token abc123"; label: "Comando de conexão"; }
+            FactRow { label: "Criada em"; value: "18 nov 2026"; }
+            FactRow { label: "Link"; value: "Não informado"; empty: true; }
+        }
+    }
+}
+
+export component CatalogOverlays inherits OverlayLayer {
+    if CatalogState.drawer-open: Drawer {
+        left-edge: root.content-x + root.avail * 3 / 8;
+        title: "Gerenciar etapas";
+        context: "Quintal Tech · Engenheiro de Software Pleno";
+        summary: "4 etapas";
+        primary-text: "Salvar alterações";
+        delete-text: "Excluir";
+        closed => { CatalogState.drawer-open = false; }
+        primary => { CatalogState.drawer-open = false; }
+        Field { label: "Nome da etapa"; required: true; autofocus: true; text <=> CatalogState.name; placeholder: "Ex.: Entrevista técnica"; }
+        DateField { label: "Data"; }
+        TextArea { label: "Comentário"; min-lines: 3; }
+        SecondaryButton { text: "Abrir painel sobreposto"; clicked => { CatalogState.sub-drawer-open = true; } }
+    }
+    if CatalogState.sub-drawer-open: Drawer {
+        max-panel-width: 460px;
+        title: "Nova competência";
+        primary-text: "Adicionar";
+        closed => { CatalogState.sub-drawer-open = false; }
+        primary => { CatalogState.sub-drawer-open = false; }
+        Field { label: "Nome"; required: true; autofocus: true; }
+    }
+    if CatalogState.dialog-open: Dialog {
+        title: "Excluir candidatura?";
+        context: "Quintal Tech · Engenheiro de Software Pleno";
+        icon: Icons.trash;
+        danger-icon: true;
+        text: "Esta ação não pode ser desfeita.";
+        primary-text: "Excluir definitivamente";
+        danger: true;
+        secondary => { CatalogState.dialog-open = false; }
+        primary => { CatalogState.dialog-open = false; }
+        Field { label: "Digite EXCLUIR para confirmar"; autofocus: true; }
+    }
+}

@@ -1,0 +1,501 @@
+// Screen: Análise e download — docs/planning/interface/12-analise-e-download.md
+// Result of the PDF analysis (legibility + job coverage per requirement) and the download.
+// Opened with NavParams { application-id, revision-id, generation-id: "" } = "generate now"
+// (Revisão: "Gerar PDF e analisar"), or with a generation id = show that generation
+// ("Ver análise" from the detail, the MCP queue or a notification). Every text that depends
+// on data is built in src/screens/analysis.rs; this file only lays it out.
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Nav, Page } from "../nav.slint";
+import {
+    PrimaryButton, SecondaryButton, LinkButton, Icon, Field, Panel, Notice, NoticeTone,
+    CheckListItem, CheckKind, ProgressSteps, ProgressStep, SelectableTag, OverlayLayer, MutedText
+} from "../components/lib.slint";
+
+export struct AnBanner { danger: bool, title: string, text: string }
+export struct AnCheck { kind: int /* 0 ok, 1 warn, 2 fail */, text: string, note: string }
+export struct AnFilter { label: string, count: int, cls: int /* 0 all, 1..4 classification */ }
+export struct AnFinding {
+    kind-label: string,   // "REQUISITO"
+    cls: int,             // 1 Coberto, 2 Parcial, 3 Ausente no PDF, 4 Depende de revisão
+    class-label: string,
+    quote: string,        // job excerpt, original language (quotes added here)
+    evidence: string,     // "No PDF" (original language) or "Sem evidência…"
+    evidence-empty: bool,
+    before: string,       // "Na geração 1" line (result changed after regenerating)
+    missing: string,
+    reason: string,
+    action: string,
+    link-text: string,    // "Ver nas notificações"
+}
+export struct AnFact { label: string, value: string, mono: bool }
+
+export global AnalysisState {
+    // Header
+    in property <string> application-id;
+    in property <string> revision-id;
+    in property <string> role;
+    in property <string> version-label;     // "Versão 3"
+    in property <string> title;             // "Análise do PDF da versão 3"
+    in property <string> head-text;
+    in property <[AnBanner]> banners;
+    // 0 report, 1 generating (no report yet), 2 not found
+    in property <int> phase;
+    in property <[ProgressStep]> progress;
+    in property <string> progress-text;
+    // Legibility: 0 Legível, 1 Inconclusiva, 2 Reprovada, 3 no PDF
+    in property <int> verdict;
+    in property <string> verdict-label;
+    in property <[AnCheck]> checks;
+    in property <[string]> lost;
+    // Coverage
+    in property <bool> coverage-on;
+    in property <string> coverage-off-title;
+    in property <string> coverage-off-text;
+    in property <string> coverage-fix-label;   // link to fix the cause ("" = none)
+    in property <bool> coverage-fix-builder;   // true: Montagem, false: Detalhe
+    in property <[AnFilter]> filters;
+    in property <[AnFinding]> findings;
+    in property <string> before-label;         // "Na geração 1"
+    in-out property <int> filter: 0;
+    // Download: dl-mode 0 Baixar PDF, 1 Baixar mesmo assim, 2 blocked (fix), 3 blocked (needs a
+    // conclusive verification), 4 no PDF (retry generation)
+    in property <int> dl-mode;
+    in property <string> dl-hint;
+    in property <string> blocked-text;
+    in property <bool> busy;                   // regenerating before the save
+    in-out property <string> file-name;
+    // 0 idle, 1 saved, 2 cancelled, 3 write failure, 4 reference pending
+    in property <int> dl-state;
+    in property <string> dl-place;             // "Documentos › Candidaturas › arquivo.pdf"
+    in property <string> dl-note;
+    in property <string> dl-error;
+    // Presumed submission: 0 none, 1 open, 2 discarded
+    in property <int> presumed;
+    in property <string> presumed-title;
+    in property <string> presumed-text;
+    in property <bool> show-improve;
+    in property <string> improve-text;
+    in property <string> improve-label;        // "Criar versão 4 com ajustes"
+    in property <[AnFact]> facts;
+    in property <string> gen-note;
+
+    callback download();
+    callback retry-analysis();
+    callback retry-generate();
+    callback recover-reference();
+    callback save-another();
+    callback discard-presumed();
+    callback open-builder();
+}
+
+// Label/value pair of a finding ("No PDF", "O que falta", "Motivo", "Ação sugerida").
+component PairRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> empty;
+    in property <length> label-width: 118px;
+    spacing: 10px;
+    Text { width: root.label-width; text: root.label; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+    Text {
+        horizontal-stretch: 1;
+        text: root.value;
+        font-size: 13.5px;
+        font-italic: root.empty;
+        color: root.empty ? Theme.muted : Theme.text;
+        wrap: word-wrap;
+    }
+}
+
+component FindingRow inherits VerticalLayout {
+    in property <AnFinding> f;
+    in property <bool> first;
+    in property <bool> narrow;
+    if !root.first: Rectangle { height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-top: root.first ? 4px : 16px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        accessible-role: list-item;
+        accessible-label: root.f.kind-label + ", " + root.f.class-label + ": " + root.f.quote;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon {
+                width: 20px;
+                height: 20px;
+                source: root.f.cls == 1 ? Icons.check-circle : root.f.cls == 2 ? Icons.half-circle : root.f.cls == 3 ? Icons.dashed-circle-minus : Icons.question-circle;
+                tint: root.f.cls == 1 ? Theme.link : Theme.muted;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Text { text: root.f.kind-label; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; vertical-alignment: center; }
+                Text { text: root.f.class-label; font-size: 13px; font-weight: 700; color: root.f.cls == 1 ? Theme.link : Theme.text; vertical-alignment: center; }
+            }
+            Text { text: "“" + root.f.quote + "”"; font-size: 14.5px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+            VerticalLayout {
+                padding-top: 4px;
+                spacing: 6px;
+                PairRow { label: @tr("No PDF"); value: root.f.evidence; empty: root.f.evidence-empty; label-width: root.narrow ? 96px : 118px; }
+                if root.f.before != "": PairRow { label: AnalysisState.before-label; value: root.f.before; label-width: root.narrow ? 96px : 118px; }
+                if root.f.missing != "": PairRow { label: @tr("O que falta"); value: root.f.missing; label-width: root.narrow ? 96px : 118px; }
+                if root.f.reason != "": PairRow { label: @tr("Motivo"); value: root.f.reason; label-width: root.narrow ? 96px : 118px; }
+                if root.f.action != "": PairRow { label: @tr("Ação sugerida"); value: root.f.action; label-width: root.narrow ? 96px : 118px; }
+                if root.f.link-text != "": HorizontalLayout {
+                    padding-left: (root.narrow ? 96px : 118px) + 10px;
+                    alignment: start;
+                    LinkButton { text: root.f.link-text; pad: 0px; button-height: 28px; clicked => { Nav.go(Page.notifications); } }
+                }
+            }
+        }
+    }
+}
+
+component LegibilityPanel inherits Panel {
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Legibilidade do PDF"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Text { horizontal-stretch: 1; text: @tr("Texto extraído comparado com o conteúdo preparado"); font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Icon {
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            source: AnalysisState.verdict == 0 ? Icons.check-circle : AnalysisState.verdict == 2 ? Icons.x-circle : AnalysisState.verdict == 1 ? Icons.alert-circle : Icons.dashed-circle-minus;
+            tint: AnalysisState.verdict == 0 ? Theme.link : AnalysisState.verdict == 2 ? Theme.danger : Theme.muted;
+        }
+        Text { text: AnalysisState.verdict-label; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+    }
+    VerticalLayout {
+        spacing: 10px;
+        accessible-role: list;
+        for c in AnalysisState.checks: CheckListItem {
+            kind: c.kind == 0 ? CheckKind.ok : c.kind == 1 ? CheckKind.warn : CheckKind.fail;
+            text: c.text;
+            note: c.note;
+        }
+    }
+    if AnalysisState.lost.length > 0: VerticalLayout {
+        spacing: 4px;
+        Text { text: @tr("Trechos que não apareceram no texto extraído:"); font-size: 13px; font-weight: 600; color: Theme.muted; wrap: word-wrap; }
+        for l in AnalysisState.lost: Text { text: "“" + l + "”"; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+    }
+}
+
+component CoveragePanel inherits Panel {
+    in property <bool> narrow;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Cobertura da vaga"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Text { horizontal-stretch: 1; text: @tr("Por requisito, sem nota geral · evidências tiradas do PDF"); font-size: 13px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
+    }
+    if AnalysisState.coverage-on: FlexboxLayout {
+        spacing: 6px;
+        accessible-role: groupbox;
+        accessible-label: @tr("Filtrar apontamentos");
+        for fl in AnalysisState.filters: SelectableTag {
+            text: fl.label + "  " + fl.count;
+            selected: AnalysisState.filter == fl.cls;
+            clicked => { AnalysisState.filter = fl.cls; }
+        }
+    }
+    if AnalysisState.coverage-on: VerticalLayout {
+        accessible-role: list;
+        for f[i] in AnalysisState.findings: FindingRow {
+            visible: AnalysisState.filter == 0 || AnalysisState.filter == f.cls;
+            height: self.visible ? self.preferred-height : 0px;
+            f: f;
+            first: i == 0 || AnalysisState.filter != 0;
+            narrow: root.narrow;
+        }
+    }
+    if !AnalysisState.coverage-on: VerticalLayout {
+        spacing: 10px;
+        Text { text: AnalysisState.coverage-off-title; font-size: 14px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        Text { text: AnalysisState.coverage-off-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        if AnalysisState.coverage-fix-label != "": HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: AnalysisState.coverage-fix-label;
+                pad: 0px;
+                clicked => {
+                    if AnalysisState.coverage-fix-builder {
+                        AnalysisState.open-builder();
+                    } else {
+                        Nav.open-application(AnalysisState.application-id, false);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Result box of the download (saved, cancelled, failures).
+component ResultBox inherits Rectangle {
+    in property <bool> bad;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: bad ? Theme.danger : Theme.banner-border;
+    background: bad ? Theme.danger-bg : Theme.info-bg;
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 6px;
+        @children
+    }
+}
+
+component DownloadPanel inherits Panel {
+    Text { text: @tr("Baixar o PDF"); font-size: 15px; font-weight: 600; color: Theme.text; }
+    // Download allowed
+    if AnalysisState.dl-mode <= 1 && AnalysisState.dl-state == 0: VerticalLayout {
+        spacing: 12px;
+        Field { label: @tr("Nome do arquivo"); text <=> AnalysisState.file-name; enabled: !AnalysisState.busy; }
+        MutedText { text: AnalysisState.dl-hint; font-size: 13px; }
+        if AnalysisState.dl-mode == 0: PrimaryButton {
+            text: AnalysisState.busy ? @tr("Recriando e conferindo o PDF…") : @tr("Baixar PDF");
+            icon: Icons.download;
+            enabled: !AnalysisState.busy;
+            clicked => { AnalysisState.download(); }
+        }
+        if AnalysisState.dl-mode == 1: SecondaryButton {
+            text: AnalysisState.busy ? @tr("Recriando e conferindo o PDF…") : @tr("Baixar PDF mesmo assim");
+            icon: Icons.download;
+            button-height: 44px;
+            enabled: !AnalysisState.busy;
+            clicked => { AnalysisState.download(); }
+        }
+    }
+    if AnalysisState.dl-mode <= 1 && AnalysisState.dl-state == 1: VerticalLayout {
+        spacing: 12px;
+        ResultBox {
+            accessible-role: text;
+            accessible-label: @tr("PDF salvo") + ". " + AnalysisState.dl-place + ". " + AnalysisState.dl-note;
+            Text { text: @tr("PDF salvo"); font-size: 13.5px; font-weight: 600; color: Theme.text; }
+            Text { text: AnalysisState.dl-place; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+            Text { text: AnalysisState.dl-note; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        SecondaryButton { text: @tr("Salvar outra cópia"); clicked => { AnalysisState.save-another(); } }
+    }
+    if AnalysisState.dl-mode <= 1 && AnalysisState.dl-state == 2: VerticalLayout {
+        spacing: 12px;
+        ResultBox {
+            Text { text: @tr("Download cancelado"); font-size: 13.5px; font-weight: 600; color: Theme.text; }
+            Text { text: AnalysisState.dl-note; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        PrimaryButton { text: @tr("Tentar de novo"); enabled: !AnalysisState.busy; clicked => { AnalysisState.download(); } }
+    }
+    if AnalysisState.dl-mode <= 1 && AnalysisState.dl-state == 3: VerticalLayout {
+        spacing: 12px;
+        ResultBox {
+            bad: true;
+            accessible-role: text;
+            accessible-label: @tr("Não foi possível gravar o PDF") + ". " + AnalysisState.dl-note;
+            Text { text: @tr("Não foi possível gravar o PDF"); font-size: 13.5px; font-weight: 600; color: Theme.text; }
+            Text { text: AnalysisState.dl-note; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        PrimaryButton { text: @tr("Tentar de novo"); enabled: !AnalysisState.busy; clicked => { AnalysisState.download(); } }
+    }
+    if AnalysisState.dl-mode <= 1 && AnalysisState.dl-state == 4: VerticalLayout {
+        spacing: 12px;
+        ResultBox {
+            accessible-role: text;
+            accessible-label: @tr("PDF salvo, mas a referência ficou pendente") + ". " + AnalysisState.dl-note;
+            Text { text: @tr("PDF salvo, mas a referência ficou pendente"); font-size: 13.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: AnalysisState.dl-place; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+            Text { text: AnalysisState.dl-note; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        }
+        if AnalysisState.dl-error != "": Text { text: AnalysisState.dl-error; font-size: 13px; color: Theme.danger; wrap: word-wrap; }
+        PrimaryButton { text: @tr("Selecionar o arquivo salvo"); clicked => { AnalysisState.recover-reference(); } }
+    }
+    // Blocked or no PDF
+    if AnalysisState.dl-mode >= 2: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+                Icon { source: Icons.lock; width: 18px; height: 18px; tint: Theme.danger; }
+            }
+            Text { horizontal-stretch: 1; text: AnalysisState.blocked-text; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+        }
+        if AnalysisState.dl-mode == 2: PrimaryButton { text: @tr("Corrigir numa nova revisão"); clicked => { AnalysisState.open-builder(); } }
+        if AnalysisState.dl-mode == 3: PrimaryButton {
+            text: AnalysisState.busy ? @tr("Analisando de novo…") : @tr("Tentar a análise de novo");
+            enabled: !AnalysisState.busy;
+            clicked => { AnalysisState.retry-analysis(); }
+        }
+        if AnalysisState.dl-mode == 3: SecondaryButton { text: @tr("Corrigir numa nova revisão"); clicked => { AnalysisState.open-builder(); } }
+        if AnalysisState.dl-mode == 4: PrimaryButton {
+            text: AnalysisState.busy ? @tr("Gerando o PDF…") : @tr("Tentar gerar de novo");
+            enabled: !AnalysisState.busy;
+            clicked => { AnalysisState.retry-generate(); }
+        }
+    }
+    if AnalysisState.dl-mode == 1: SecondaryButton {
+        text: AnalysisState.busy ? @tr("Analisando de novo…") : @tr("Tentar a análise de novo");
+        enabled: !AnalysisState.busy;
+        clicked => { AnalysisState.retry-analysis(); }
+    }
+}
+
+component PresumedBox inherits Rectangle {
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface2;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 10px;
+        Text { text: AnalysisState.presumed-title; font-size: 13.5px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        Text { text: AnalysisState.presumed-text; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        if AnalysisState.presumed == 1: FlexboxLayout {
+            spacing: 8px;
+            cross-axis-alignment: center;
+            SecondaryButton { text: @tr("Documentar o envio"); clicked => { Nav.open-application(AnalysisState.application-id, false); } }
+            LinkButton { text: @tr("Não enviei esta versão"); clicked => { AnalysisState.discard-presumed(); } }
+        }
+    }
+}
+
+component FactsPanel inherits Panel {
+    spacing: 12px;
+    Text { text: @tr("Geração"); font-size: 15px; font-weight: 600; color: Theme.text; }
+    VerticalLayout {
+        spacing: 10px;
+        for f in AnalysisState.facts: HorizontalLayout {
+            spacing: 16px;
+            accessible-role: text;
+            accessible-label: f.label + ": " + f.value;
+            Text { text: f.label; font-size: 13.5px; color: Theme.muted; vertical-alignment: top; }
+            Text {
+                horizontal-stretch: 1;
+                text: f.value;
+                font-size: f.mono ? 12.5px : 13.5px;
+                font-family: f.mono ? Theme.mono-font : Theme.body-font;
+                font-weight: 500;
+                color: Theme.text;
+                horizontal-alignment: right;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if AnalysisState.gen-note != "": Text { text: AnalysisState.gen-note; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+}
+
+component MainColumn inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 16px;
+    alignment: start;
+    LegibilityPanel { }
+    CoveragePanel { narrow: root.narrow; }
+}
+
+component SideColumn inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    accessible-role: groupbox;
+    accessible-label: @tr("Download e dados da geração");
+    DownloadPanel { }
+    if AnalysisState.presumed != 0: PresumedBox { }
+    if AnalysisState.show-improve: Panel {
+        spacing: 10px;
+        Text { text: @tr("Melhorar o currículo"); font-size: 15px; font-weight: 600; color: Theme.text; }
+        MutedText { text: AnalysisState.improve-text; }
+        SecondaryButton { text: AnalysisState.improve-label; clicked => { AnalysisState.open-builder(); } }
+    }
+    FactsPanel { }
+}
+
+export component AnalysisScreen inherits VerticalLayout {
+    in property <length> avail;
+    property <bool> wide: avail >= 980px;
+    property <bool> narrow: avail < 640px;
+    spacing: 24px;
+
+    // Breadcrumb
+    FlexboxLayout {
+        spacing: 8px;
+        cross-axis-alignment: center;
+        accessible-role: groupbox;
+        accessible-label: @tr("Trilha");
+        LinkButton { text: @tr("Candidaturas"); pad: 0px; font-size: 13.5px; fg: Theme.link; clicked => { Nav.go(Page.applications); } }
+        Text { text: "/"; font-size: 13.5px; color: Theme.muted; accessible-role: none; }
+        LinkButton { text: AnalysisState.role; pad: 0px; clicked => { Nav.open-application(AnalysisState.application-id, false); } }
+        Text { text: "/"; font-size: 13.5px; color: Theme.muted; accessible-role: none; }
+        LinkButton {
+            text: AnalysisState.version-label;
+            pad: 0px;
+            clicked => {
+                Nav.navigate(Page.review, { application-id: AnalysisState.application-id, revision-id: AnalysisState.revision-id, generation-id: "", focus: 0, tab: 0, from-archived: false });
+            }
+        }
+        Text { text: "/"; font-size: 13.5px; color: Theme.muted; accessible-role: none; }
+        Text { text: @tr("Análise e download"); font-size: 13.5px; color: Theme.muted; }
+    }
+
+    // Header
+    if !root.narrow: HorizontalLayout {
+        spacing: 20px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            Text { text: AnalysisState.title; font-family: Theme.display-font; font-size: 30px; font-weight: 600; letter-spacing: -0.4px; color: Theme.text; wrap: word-wrap; }
+            Text { text: AnalysisState.head-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Voltar para a candidatura"); button-height: 44px; clicked => { Nav.open-application(AnalysisState.application-id, false); } }
+        }
+    }
+    if root.narrow: VerticalLayout {
+        spacing: 12px;
+        Text { text: AnalysisState.title; font-family: Theme.display-font; font-size: 30px; font-weight: 600; letter-spacing: -0.4px; color: Theme.text; wrap: word-wrap; }
+        Text { text: AnalysisState.head-text; font-size: 14px; color: Theme.muted; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Voltar para a candidatura"); button-height: 44px; clicked => { Nav.open-application(AnalysisState.application-id, false); } }
+        }
+    }
+
+    for b in AnalysisState.banners: Notice {
+        tone: b.danger ? NoticeTone.danger : NoticeTone.info;
+        title: b.title;
+        text: b.text;
+    }
+
+    if AnalysisState.phase == 1: Panel {
+        title: @tr("Gerando e analisando o PDF");
+        ProgressSteps { steps: AnalysisState.progress; }
+        MutedText { text: AnalysisState.progress-text; }
+    }
+
+    if AnalysisState.phase == 0 && root.wide: HorizontalLayout {
+        spacing: 20px;
+        alignment: start;
+        MainColumn { width: (root.avail - 20px) * 5 / 8; }
+        SideColumn { width: (root.avail - 20px) * 3 / 8; }
+    }
+    if AnalysisState.phase == 0 && !root.wide: VerticalLayout {
+        spacing: 16px;
+        MainColumn { narrow: root.narrow; }
+        SideColumn { }
+    }
+}
+
+// The save dialog is the operating system's (rfd); this screen has no overlays.
+export component AnalysisOverlays inherits OverlayLayer { }

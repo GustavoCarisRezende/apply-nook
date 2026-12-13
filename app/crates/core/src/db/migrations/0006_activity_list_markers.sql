@@ -1,0 +1,1 @@
+-- Data only: activity lines gain the "- " list marker (see `mark_activity_lines`).
