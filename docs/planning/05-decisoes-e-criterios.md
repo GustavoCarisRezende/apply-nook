@@ -46,9 +46,7 @@
 | Distribuição | Confirmar versões de Windows, distribuições Linux e arquiteturas | Define os alvos de validação |
 | Superfícies locais do Codex | Confirmar quais superfícies do Codex entram nos testes de lançamento | Define os passos de conexão e a matriz de testes para o Codex |
 | Interface | Pontos em aberto listados em cada documento de [Interface](interface/README.md) | Detalham comportamento e textos das telas |
-| Atualização ao vivo da Revisão | Desenhar como a Revisão passa a mostrar sozinha o rascunho que o agente acabou de gravar (**pendente**). Ver [Pendente em Integração MCP](04-integracao-mcp.md#pendente). | O serviço MCP é outro processo, então o desktop precisa perceber a mudança |
 | Logo do Apply Nook | Redesenhar a logo e o símbolo `a.` depois da primeira versão | Afeta ícone do app, instaladores, tela inicial e o sistema de design |
-| CI/CD | Definir o cache dos binários do Skia e a matriz de testes | Define o tempo e o custo de cada compilação |
 
 ## Planejamento da montagem manual
 

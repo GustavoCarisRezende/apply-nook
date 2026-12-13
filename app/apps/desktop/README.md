@@ -6,12 +6,11 @@ Design rules: `docs/planning/interface/` (tokens and components in `02-padroes-d
 ## Run
 
 ```sh
-# from app/ — software renderer only (no Skia download), recommended while developing
-CARGO_TARGET_DIR=target-desktop cargo run -p apply-nook-desktop --no-default-features --features software
-# options: --page applications|settings|... --light --lang en-US
+# from app/ — software renderer, separate target folder and a memory cap
+scripts/dev.sh run [--memory --demo] [--page settings] [--light] [--lang en-US]
+scripts/dev.sh check | build | test
 # production build: Skia + software fallback (SLINT_BACKEND=winit-software forces the fallback)
 cargo run -p apply-nook-desktop --release
-cargo test -p apply-nook-desktop --no-default-features --features software   # charts + i18n
 ```
 
 ## Screenshots (headless, no display needed)
@@ -20,14 +19,15 @@ cargo test -p apply-nook-desktop --no-default-features --features software   # c
 APPLY_NOOK_TODAY=2025-12-03 target-desktop/debug/apply-nook --screenshot home /tmp/home.png \
     [--light] [--lang en-US] [--width 1440] [--height 960] [--scale 1] \
     [--hover X,Y] [--click X,Y] [--type TEXT] [--key enter|tab|esc|space|up|down|left|right] \
-    [--pie N] [--week N]
+    [--pie N] [--week N] [--update VERSION] [--appimage]
 ```
 
 Pages: `first-run home notifications applications detail profile builder review analysis archived
-agent settings settings-backup components components-dialog components-drawer components-drawer2`.
-Actions run in command-line order (logical px). It uses Slint's software renderer on a custom
-headless platform (`src/screenshot.rs`), so it works in CI and in agent sandboxes. Use
-`--height 2000` for long pages. `components` is the component catalogue (`ui/screens/catalog.slint`).
+tips agent settings settings-backup components components-dialog components-drawer
+components-drawer2`. Actions run in command-line order (logical px). It uses Slint's software
+renderer on a custom headless platform (`src/screenshot.rs`), so it works in CI and in agent
+sandboxes. Use `--height 2000` for long pages. `components` is the component catalogue
+(`ui/screens/catalog.slint`).
 
 ## Layout of the crate
 
@@ -43,7 +43,8 @@ ui/
   components/*.slint   component library (import everything from components/lib.slint)
   screens/<screen>.slint   one file per screen: XxxScreen + global XxxState + XxxOverlays
 src/
-  main.rs  app.rs  ctx.rs (AppCtx)  nav.rs  i18n.rs  charts.rs  screenshot.rs  mock.rs (temporary)
+  main.rs  app.rs  ctx.rs (AppCtx)  nav.rs  i18n.rs  charts.rs  screenshot.rs
+  markdown_view.rs  service_ctl.rs  updates.rs  menu_entry.rs
   screens/mod.rs + screens/<screen>.rs   bind() / refresh() per screen
 lang/en_US/LC_MESSAGES/apply-nook-desktop.po   en-US catalogue (source strings are pt-BR)
 fonts/  Inter + Space Grotesk (OFL), embedded in the binary
@@ -71,8 +72,7 @@ fonts/  Inter + Space Grotesk (OFL), embedded in the binary
      (2 s timer + `ctx.change_token()`, e.g. edits by the MCP service). It must not clear form
      state the person is typing. Read navigation params with `app.global::<Nav>().get_params()`.
    - After a write, call `crate::app::refresh_current(app, ctx)`.
-   - Data access: `ctx.store` once core lands (`// TODO(core)` markers); until then keep mock
-     data inside your module (Home/Applications use `src/mock.rs`, which will be deleted).
+   - Data access goes through `ctx.store` (`apply-nook-core`); screens hold no business rules.
 4. **Navigation**: in Slint `Nav.go(Page.profile)`, `Nav.open-application(id, from-archived)`,
    `Nav.open-list(focus)`, `Nav.navigate(Page.review, { application-id: id, revision-id: r })`,
    `Nav.back()`. Review/Analysis/Builder/Detail highlight "Candidaturas"; Detail with
@@ -166,6 +166,4 @@ export component DetailOverlays inherits OverlayLayer {
 
 - No blur behind overlays (Slint has no backdrop filter): dim only.
 - Dashed borders are drawn with small rectangles (straight edges, no dashed rounded corners).
-- No focus trap inside dialogs/drawers: Tab can reach elements behind the scrim.
-- Preferences (theme, language) are in memory until `core::settings` exists (`TODO(core)`).
 - Chart tooltips stay inside the chart's bounds (no z-order across sibling cards).

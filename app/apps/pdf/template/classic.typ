@@ -1,4 +1,4 @@
-// Apply Nook — template "classic-1".
+// Apply Nook — template "classic-2".
 // ATS-friendly: one column, A4, contact in the body, plain bullets, no tables,
 // columns, icons or text boxes. All person data comes from /data.json and is
 // only ever inserted as text (never evaluated as markup).

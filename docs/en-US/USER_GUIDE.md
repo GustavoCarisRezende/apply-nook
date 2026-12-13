@@ -1,0 +1,56 @@
+# User guide
+
+[Português (Brasil)](../pt-BR/USER_GUIDE.md) · [Index](README.md)
+
+## First run
+
+The first time you open Apply Nook, a short welcome offers to install the local MCP service and connect an AI agent. You can skip it and do it later under **Agent & MCP**: everything in the app works without an agent.
+
+## From a posting to a PDF
+
+1. **Register the job.** Use **Quick add** on Home (role and company are enough) or ask your agent with the posting text. Ticking **I already sent my resume** records an application that is already under way.
+2. **Keep the posting.** Paste the description in the application. It stays available after the link expires, and it is what your resume is compared with.
+3. **Fill your profile** once: experience, education, projects, skills and so on. Link each skill to the experience or project that shows it.
+4. **Build the resume.** In the application, **Create resume for this job**. Pick and order the items; the panel shows which requirements your selection covers and which are gaps. Then **Save draft**.
+5. **Review and approve.** The review shows what changed since the previous version, the gaps, the strengths and the job. **Approve version** when you are satisfied.
+6. **Generate and analyse.** The app generates the PDF, reads its text back and reports readability and coverage by requirement.
+7. **Download** the PDF to a folder you choose, then record how and when you sent it.
+
+## Screens
+
+| Screen | What it is for |
+|---|---|
+| **Home** | Overdue actions, what is due today and in the next 7 days, submissions still to document, charts and quick add |
+| **Notifications** | What agents asked for and results of the PDFs they requested. Nothing changes until you decide there. |
+| **Applications** | All active applications, filtered by status or by next action |
+| **Application** | **Job** tab: description, process stages, details. **Resume and history** tab: versions, submissions, notes, history |
+| **Professional profile** | The facts resumes are built from, in tabs |
+| **Archived** | Applications taken out of the list, with their history |
+| **Usage tips** | Ready-made requests to copy into your agent |
+| **Agent & MCP** | The local service, connections, permissions and the generation queue |
+| **Settings** | Language, theme, updates, and backup and restore |
+
+## Applications
+
+- Status: **Saved → Preparing → Submitted → In process → Offer → Closed** (with a reason).
+- **Process stages** are a list of your own for each job, completed in order and shown as X/Y.
+- A **next action** with a date is what puts an application on Home.
+- **Archive** hides an application and keeps its history; **Restore** brings it back. Deleting asks for confirmation and removes its data; PDFs you saved stay where you saved them.
+- The first downloadable PDF of an active application records a **presumed submission** and moves it to *Submitted*. Confirm the details or discard it.
+
+## Writing text
+
+Job descriptions, activities and project descriptions accept a small Markdown: `**bold**`, `*italic*`, `- ` for a list item and `1. ` for a numbered list, with **Edit** and **Preview** tabs.
+
+A line is a list item **only** when it starts with `- ` (or `1. `). Bold and italic show in the app; the PDF prints the words without them.
+
+## Your data
+
+- Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. The `APPLY_NOOK_DATA_DIR` variable changes it.
+- **Settings → Backup & restore** writes one file with everything, and restores it after checking it. Keep a copy outside the computer.
+- A newer version of the app may update the database, after which older versions can no longer open it. Back up before updating.
+- To try the app without touching your data: `apply-nook --memory --demo`.
+
+## Updates
+
+When it opens, the installed app checks GitHub for a newer version and, if there is one, shows a note with the link to the download page. Nothing is downloaded or installed. You can turn the check off in **Settings**.
