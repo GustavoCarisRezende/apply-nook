@@ -168,11 +168,12 @@ pub fn set_dark(app: &AppWindow, ctx: &Rc<AppCtx>, dark: bool) {
 
 /// Interactive run.
 pub fn run(ctx: Rc<AppCtx>, start: Page) -> Result<(), slint::PlatformError> {
+    let app = create(&ctx, start, nav::no_params())?;
     // Wayland and X11 match the window to the installed `apply-nook.desktop` (and its icon).
+    // Only works once the window exists (it starts the Slint platform) and before it is shown.
     if let Err(e) = slint::set_xdg_app_id("apply-nook") {
         eprintln!("app: could not set the application id: {e}");
     }
-    let app = create(&ctx, start, nav::no_params())?;
     let _timer = start_refresh_timer(&app, &ctx);
     app.window().set_maximized(true);
     crate::service_ctl::update_installed(ctx.store.clone());
