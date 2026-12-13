@@ -92,7 +92,7 @@ fn seed_profile(store: &Store) -> Result<Profile> {
         IdentityInput {
             display_name: "Marina Duarte".into(),
             headline: Some("Desenvolvedora Front-end".into()),
-            email: Some("marina.duarte@email.com".into()),
+            email: Some("marina.duarte@example.com".into()),
             phone: Some("+55 11 98765-4321".into()),
             location: Some("São Paulo, SP".into()),
         },
@@ -187,7 +187,7 @@ fn seed_profile(store: &Store) -> Result<Profile> {
                 "Biblioteca de componentes React com navegação por teclado e leitores de tela, usada por 3 empresas."
                     .into(),
             ),
-            link: Some("https://github.com/marinaduarte/acessiveis".into()),
+            link: Some("https://example.com/marinaduarte/acessiveis".into()),
             skill_ids: ids(&["React", "Acessibilidade", "Design systems"]),
         })?
         .id;
@@ -203,13 +203,13 @@ fn seed_profile(store: &Store) -> Result<Profile> {
         .id;
     let mut links = Vec::new();
     for (t, title, url, note) in [
-        (LinkType::CodeRepository, "GitHub", "https://github.com/marinaduarte", None),
-        (LinkType::ProfessionalProfile, "LinkedIn", "https://linkedin.com/in/marinaduarte", None),
-        (LinkType::Portfolio, "Portfólio", "https://marinaduarte.dev", Some("Estudos de caso")),
+        (LinkType::CodeRepository, "GitHub", "https://example.com/git/marinaduarte", None),
+        (LinkType::ProfessionalProfile, "LinkedIn", "https://example.com/in/marinaduarte", None),
+        (LinkType::Portfolio, "Portfólio", "https://marinaduarte.example", Some("Estudos de caso")),
         (
             LinkType::Publication,
             "Acessibilidade em formulários de pagamento",
-            "https://medium.com/@marinaduarte/acessibilidade-pagamentos",
+            "https://example.org/artigos/acessibilidade-pagamentos",
             Some("Publicado em mar 2024"),
         ),
     ] {
@@ -248,7 +248,7 @@ fn seed_profile(store: &Store) -> Result<Profile> {
     })?;
     store.add_volunteer(VolunteerInput {
         role: "Mentora de front-end".into(),
-        org: Some("PrograMaria".into()),
+        org: Some("Coletivo Portas Abertas".into()),
         period: Some("2021 – 2023".into()),
     })?;
     Ok(Profile {
