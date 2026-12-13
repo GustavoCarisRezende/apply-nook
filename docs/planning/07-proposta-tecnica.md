@@ -42,7 +42,7 @@ Usar a mesma dependência `rusqlite` no workspace e validar a versão efetivamen
 
 - Exportar uma cópia lógica versionada, com leitura consistente do SQLite. Incluir perfil, candidaturas, notas, eventos, revisões, resultados e referências de envio e download. Os PDFs ficam nos locais escolhidos para cada download.
 - Limitar o backup aos dados da pessoa e ao histórico. Fila, credenciais, permissões ativas, sessões e chaves de repetição são estados operacionais da instalação.
-- Validar integridade, versão e vínculos do backup antes de restaurar. Preparar e migrar a base em uma área temporária. Antes da troca, pausar desktop, serviço e adaptadores no acesso de escrita e fechar as conexões anteriores. Aplicar a troca no mesmo volume. Em caso de falha, retomar com a base anterior.
+- Validar integridade, versão e vínculos do backup antes de restaurar. Preparar e migrar a base em uma área temporária. Copiar a base preparada para dentro do arquivo em uso numa única transação (API de backup do SQLite), sem renomear o arquivo: desktop, serviço e adaptadores esperam a escrita terminar e passam a ler os dados restaurados. Em caso de falha, retomar com a base anterior.
 - Após uma restauração bem-sucedida, retomar com fila vazia e exigir nova conexão dos clientes MCP. Guardar aprovações anteriores como histórico. Novos pedidos de primeira geração exigem aprovação da versão atual na base restaurada. A pessoa pode baixar pelo histórico uma versão que já havia sido gerada, conforme as regras de análise e download.
 
 ### Serviço MCP local e instalação opcional

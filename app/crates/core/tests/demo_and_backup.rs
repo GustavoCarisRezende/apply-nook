@@ -125,16 +125,31 @@ fn backup_round_trip_restores_data_with_links_and_operational_state_reset() {
     assert_eq!(other.instance_id().unwrap(), s.instance_id().unwrap());
 }
 
-struct FailingSwapper;
-impl DbSwapper for FailingSwapper {
-    fn swap(&self, _prepared: &std::path::Path, live: &std::path::Path, displaced: &std::path::Path) -> std::io::Result<()> {
-        std::fs::rename(live, displaced)?;
-        Err(std::io::Error::other("simulated swap failure"))
+/// Fails halfway through the copy, as a full disk or a crash would.
+struct FailingReplacer;
+impl DbReplacer for FailingReplacer {
+    fn replace(&self, prepared: &rusqlite::Connection, live: &mut rusqlite::Connection) -> apply_nook_core::Result<()> {
+        let copy = rusqlite::backup::Backup::new(prepared, live)?;
+        assert_eq!(copy.step(3)?, rusqlite::backup::StepResult::More, "the copy must stop halfway");
+        Err(std::io::Error::other("simulated copy failure").into())
     }
 }
 
+fn integrity(path: &std::path::Path) -> (String, String) {
+    let c = rusqlite::Connection::open(path).unwrap();
+    let ok = c.query_row("PRAGMA integrity_check", [], |r| r.get(0)).unwrap();
+    let mode = c.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+    (ok, mode)
+}
+
+fn titles(s: &Store) -> Vec<String> {
+    let mut out: Vec<String> = s.list_applications(&ListQuery::default()).unwrap().rows.into_iter().map(|r| r.title).collect();
+    out.sort();
+    out
+}
+
 #[test]
-fn failed_swap_keeps_the_previous_database() {
+fn a_failed_copy_keeps_the_previous_database() {
     let dir = tempfile::tempdir().unwrap();
     let (s, _) = file_store(dir.path());
     new_app(&s, "Na cópia", "A");
@@ -143,17 +158,119 @@ fn failed_swap_keeps_the_previous_database() {
     new_app(&s, "Depois", "B");
     let c = s.create_connection(ClientKind::Codex, "Codex").unwrap();
     s.set_scopes(&c.connection.id, &[Scope::ReadApplications]).unwrap();
-    let err = s.restore_backup_with(&backup, &RestoreOptions::default(), &FailingSwapper).unwrap_err();
+    let err = s.restore_backup_with(&backup, &RestoreOptions::default(), &FailingReplacer).unwrap_err();
     assert_eq!(err.code(), Some(Code::RestoreSwapFailed));
     assert_eq!(s.list_applications(&ListQuery::default()).unwrap().rows.len(), 2);
     assert_eq!(s.list_connections().unwrap().len(), 1);
     new_app(&s, "Ainda funciona", "C");
+    assert_eq!(integrity(&dir.path().join("apply-nook.db")), ("ok".into(), "wal".into()));
     let leftovers: Vec<_> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|n| n.contains("restore") || n.contains("before-restore"))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+/// The MCP service and the adapters keep the database open while the desktop restores it.
+/// Windows does not let such a file be renamed, so the restore writes into it.
+#[test]
+fn restore_writes_into_the_open_file_without_renaming_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("apply-nook.db");
+    let (s, clock) = file_store(dir.path());
+    new_app(&s, "Na cópia", "A");
+    let backup = dir.path().join("b.backup");
+    s.export_backup(&backup).unwrap();
+    new_app(&s, "Depois", "B");
+    let token = s.create_connection(ClientKind::Codex, "Codex").unwrap().token;
+    let service = Store::open_no_migrate_with_clock(&path, clock).unwrap();
+    assert!(service.authenticate(&token).is_ok());
+    // A reader in the middle of a transaction does not hold the restore back.
+    let reader = rusqlite::Connection::open(&path).unwrap();
+    reader.execute_batch("BEGIN").unwrap();
+    let count = |c: &rusqlite::Connection| c.query_row("SELECT COUNT(*) FROM applications", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(&reader), 2);
+    #[cfg(unix)]
+    let inode = std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap());
+    let seen = s.change_token().unwrap();
+
+    s.restore_backup(&backup, &RestoreOptions::default()).unwrap();
+
+    #[cfg(unix)]
+    assert_eq!(inode, std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap()));
+    assert_eq!(count(&reader), 2, "its snapshot is the one from before");
+    reader.execute_batch("COMMIT").unwrap();
+    assert_eq!(count(&reader), 1);
+    assert_ne!(s.change_token().unwrap(), seen);
+    assert_eq!(titles(&s), ["Na cópia"]);
+    // The other process reads the restored data through the connection it already had.
+    assert!(!service.is_stale().unwrap());
+    assert_eq!(service.instance_id().unwrap(), s.instance_id().unwrap());
+    assert_eq!(titles(&service), ["Na cópia"]);
+    assert_eq!(service.authenticate(&token).unwrap_err().code(), Some(Code::InvalidToken));
+    new_app(&service, "Do serviço", "C");
+    assert_eq!(titles(&s), ["Do serviço", "Na cópia"]);
+    assert_eq!(integrity(&path), ("ok".into(), "wal".into()));
+}
+
+#[test]
+fn restore_waits_for_another_process_to_finish_writing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("apply-nook.db");
+    let (s, _) = file_store(dir.path());
+    new_app(&s, "Na cópia", "A");
+    let backup = dir.path().join("b.backup");
+    s.export_backup(&backup).unwrap();
+    new_app(&s, "Depois", "B");
+
+    let writer = rusqlite::Connection::open(&path).unwrap();
+    writer.execute_batch("BEGIN IMMEDIATE; UPDATE applications SET title = title;").unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(600));
+        writer.execute_batch("COMMIT").unwrap();
+    });
+    s.restore_backup(&backup, &RestoreOptions::default()).unwrap();
+    release.join().unwrap();
+    assert_eq!(titles(&s), ["Na cópia"]);
+}
+
+#[test]
+fn restore_handles_a_database_with_another_page_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("apply-nook.db");
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("PRAGMA page_size = 8192; CREATE TABLE t (x); DROP TABLE t;")
+        .unwrap();
+    let (s, _) = file_store(dir.path());
+    new_app(&s, "Na cópia", "A");
+    let backup = dir.path().join("b.backup");
+    s.export_backup(&backup).unwrap();
+    new_app(&s, "Depois", "B");
+    s.restore_backup(&backup, &RestoreOptions::default()).unwrap();
+    assert_eq!(titles(&s), ["Na cópia"]);
+    assert_eq!(integrity(&path), ("ok".into(), "wal".into()));
+}
+
+/// A PDF being generated while the restore happens must not land in the restored data.
+#[test]
+fn a_generation_running_during_the_restore_is_not_published() {
+    let dir = tempfile::tempdir().unwrap();
+    let (s, _) = file_store(dir.path());
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Rota");
+    let rev = approved(&s, &app.id, &ids);
+    let backup = dir.path().join("b.backup");
+    s.export_backup(&backup).unwrap();
+    s.request_generation(&rev.id, None).unwrap();
+    let leased = s.acquire_job(chrono::Duration::seconds(60)).unwrap().unwrap();
+
+    s.restore_backup(&backup, &RestoreOptions::default()).unwrap();
+
+    let outcome = pdf_engine::PdfEngine::generate(&FakeEngine::new(FakeBehavior::Legible), &leased.doc);
+    assert!(s.publish_job(&leased.job.id, &leased.attempt_token, outcome).is_err());
+    assert!(s.application_detail(&app.id).unwrap().generations.is_empty());
 }
 
 #[test]
