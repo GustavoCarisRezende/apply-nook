@@ -1,6 +1,6 @@
 # Apply Nook
 
-Aplicativo local para organizar candidaturas, manter o perfil profissional e preparar currículos por vaga. Rust, Slint, SQLite e Typst. A estrutura do código está em [ARCHITECTURE.md](ARCHITECTURE.md).
+Aplicativo local para organizar candidaturas, manter o perfil profissional e preparar currículos por vaga. Rust, Slint, SQLite e Typst. A estrutura do código está em [ARCHITECTURE.md](ARCHITECTURE.md); o guia de desenvolvimento, em [português](../docs/pt-BR/DEVELOPMENT.md) e [inglês](../docs/en-US/DEVELOPMENT.md).
 
 ## Rodar
 

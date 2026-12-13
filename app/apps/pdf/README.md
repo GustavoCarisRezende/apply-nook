@@ -16,7 +16,7 @@ The crate is also a library (`apply_nook_pdf::generate`, `render`,
 ## Design
 
 - **Sandboxed world** (`src/world.rs`): the only source is the template
-  (`template/classic.typ`, id `classic-1`). The resume is serialized to JSON and
+  (`template/classic.typ`, id `classic-2`). The resume is serialized to JSON and
   exposed as the virtual file `/data.json`, which the template reads with
   `json(...)`. Person text is only inserted as strings, never evaluated as
   markup (covered by the `person_text_is_never_evaluated_as_markup` test).
@@ -25,7 +25,8 @@ The crate is also a library (`apply_nook_pdf::generate`, `render`,
 - **Fonts**: Inter Regular, SemiBold and Bold (OFL, `fonts/LICENSE.txt`),
   embedded with `include_bytes!`.
 - **Template**: A4, one column, contact in the body (not in a header/footer),
-  section headings as bold text plus a rule, plain `•` bullets, no tables,
+  section headings as bold text plus a rule, plain `•` bullets only on lines written
+  with `- ` (other lines are paragraphs), no tables,
   columns, icons or text boxes, links as text. Name 19 pt, body 10.5 pt.
   Ligatures and hyphenation are off. Entry headers are `sticky` so they never
   stay alone at the bottom of a page.

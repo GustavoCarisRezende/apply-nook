@@ -32,7 +32,7 @@ ats, pdf-model → (nenhuma dependência interna)
 
 ## Convenções
 
-- Rust 2021, `cargo fmt`, sem `unsafe`. Erros de biblioteca com `thiserror`; `anyhow` só nos binários.
+- Rust 2021, `cargo fmt`, sem `unsafe` (única exceção: a chamada `FreeConsole` do serviço no Windows, em `apps/mcp/src/main.rs`). Erros de biblioteca com `thiserror`; `anyhow` só nos binários.
 - Comentários e identificadores em inglês. Textos de interface em `pt-BR` como texto-fonte do `@tr()` e catálogo `en-US` em `.po`.
 - Identificadores de registros: `String` com UUID v4 (`uuid`). São opacos para o MCP.
 - Datas e horas: `chrono`. No banco, instantes em RFC 3339 UTC (`TEXT`) e datas em `YYYY-MM-DD`. A noção de "hoje" passa por um `Clock` injetável para os testes.
@@ -63,6 +63,7 @@ pub struct DocEntry {
     pub period: Option<String>,                        // já formatado no idioma do currículo
     pub text: Option<String>,                          // parágrafo (projetos)
     pub bullets: Vec<String>,                          // atividades e realizações
+    pub unmarked: Vec<usize>,                          // linhas sem "- ": saem como texto, sem marcador
     pub tags: Vec<String>,                             // competências (seção Skills usa uma entrada só de tags)
 }
 
@@ -121,8 +122,8 @@ pub struct Mention { pub skill: String, pub start: usize, pub end: usize, pub ne
 pub fn find_mentions(text: &str, lang: Lang, vocab: &[SkillVocab]) -> Vec<Mention>;
 
 pub enum Classification { Covered, Partial, Missing, NeedsReview }
-pub enum ReasonCode { ExtractionIncomplete, DurationUndetermined, OutsideRules, Negated, InsufficientDuration }
-pub enum ActionCode { None, AddFromProfile, ConfirmInProfile, ReviewManually, FixExtraction, ConfirmDependency }
+pub enum ReasonCode { ExtractionIncomplete, DurationUndetermined, OutsideRules, Negated, InsufficientDuration, ListedOnly }
+pub enum ActionCode { None, AddFromProfile, ConfirmInProfile, ReviewManually, FixExtraction, ConfirmDependency, DescribeInItem }
 pub struct Finding {
     pub requirement: Requirement,
     pub classification: Classification,
@@ -139,6 +140,7 @@ pub struct CompareInput<'a> {
     pub vocab: &'a [SkillVocab],
     pub lost_fragments: &'a [String],   // vindos da legibilidade
     pub profile_skills: &'a [String],   // competências confirmadas no perfil (para sugerir a ação)
+    pub described_skills: Option<&'a [String]>, // citadas em alguma experiência ou projeto; fora disso, Parcial
 }
 pub fn compare(input: &CompareInput) -> Vec<Finding>;
 
@@ -173,6 +175,11 @@ Regras centrais que o núcleo garante (todas com testes):
 8. MCP: conexões com credencial revogável, escopos (`ReadApplications`, `EditApplications`, `ReadProfile`, `PrepareResumes`, `GeneratePdf`), chaves de idempotência por conexão, solicitações de cadastro pendentes, revogação que cancela pedidos na mesma transação, filtragem de campos protegidos.
 9. Notificações para pedidos de agentes e resultados de gerações pedidas por agentes.
 10. Backup lógico versionado (JSON) e restauração com validação, base preparada em área temporária, troca atômica e fila vazia.
+
+## Aviso de atualização e atalho
+
+- `apps/desktop/src/updates.rs` lê `stable.json` da branch `updates` e só aponta para releases do projeto. É a única conexão que o app faz sozinho.
+- `apps/desktop/src/menu_entry.rs` escreve o atalho e os ícones quando o app roda de um AppImage (`APPIMAGE` só é aceito se o executável está em `APPDIR`).
 
 ## `apps/desktop`
 
