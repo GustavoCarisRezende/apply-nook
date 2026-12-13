@@ -1,4 +1,5 @@
-//! Shared handle to the database that reopens after a restore (`Store::is_stale`).
+//! Shared handle to the database that reopens when the file is replaced or migrated
+//! (`Store::is_stale`).
 
 use apply_nook_core::{CoreError, Store};
 use std::path::{Path, PathBuf};
@@ -35,7 +36,7 @@ impl StoreHandle {
         if let Some(s) = guard.as_ref() {
             match s.is_stale() {
                 Ok(false) => return Ok(s.clone()),
-                Ok(true) => crate::logging::log("store", "reopen_after_restore", None, &[]),
+                Ok(true) => crate::logging::log("store", "reopen_stale", None, &[]),
                 Err(_) => {}
             }
         }

@@ -69,7 +69,7 @@ pub enum StopReason {
 }
 
 /// Runs the service until `stop` is set or the service is disabled. Opens the database
-/// lazily (and reopens it after a restore) and backs off while idle or failing.
+/// lazily (and reopens it when it goes stale) and backs off while idle or failing.
 pub fn run(handle: &StoreHandle, engine: Option<&dyn PdfEngine>, stop: &AtomicBool) -> StopReason {
     let located;
     let engine: &dyn PdfEngine = match engine {

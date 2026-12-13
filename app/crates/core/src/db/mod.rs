@@ -223,8 +223,9 @@ impl Store {
 
     /// True when the file on disk was replaced by another one, or migrated by another
     /// version, since this store opened it. A restore is not such a case: it writes into the
-    /// same file, so an open store already reads the restored data. Long-lived MCP processes should reopen
-    /// when this is true: opening again fails on a schema this binary does not know.
+    /// same file, so an open store already reads the restored data. Long-lived MCP processes
+    /// should reopen when this is true: opening again fails on a schema this binary does not
+    /// know.
     pub fn is_stale(&self) -> Result<bool> {
         let Some(path) = &self.path else {
             return Ok(false);

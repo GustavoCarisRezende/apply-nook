@@ -25,7 +25,8 @@ let store = Store::open_no_migrate(path)?;       // MCP: refuses another schema 
 - Concurrency: one `Store` per process, shared with `Arc<Store>` (it is `Send + Sync`, one
   connection behind a mutex). WAL + 5 s busy timeout + `BEGIN IMMEDIATE` for writes across
   processes. Slow work (PDF helper) never runs under the lock. Long-lived MCP processes
-  should check `store.is_stale()` and reopen after a restore.
+  should check `store.is_stale()` and reopen: it turns true when the file is replaced or
+  migrated by another version. A restore writes into the same file and needs no reopening.
 
 ## Modules
 
@@ -197,7 +198,7 @@ Service: `service_status() -> ServiceStatus` (`effective_state(now)` turns a sta
 
 ### `backup`
 `export_backup(path) -> BackupSummary`, `inspect_backup(path) -> BackupInspection{created_at, will_upgrade, counts, current_applications, jobs_to_cancel}`,
-`restore_backup(path, &RestoreOptions{pre_restore_backup_dir}) -> RestoreOutcome`, `restore_backup_with(.., &dyn DbSwapper)`.
+`restore_backup(path, &RestoreOptions{pre_restore_backup_dir}) -> RestoreOutcome`, `restore_backup_with(.., &dyn DbReplacer)`.
 Free: `default_backup_file_name(now)`, `read_backup_file(path)`. Excludes queue, connections/scopes, idempotency keys, intake
 requests, notifications, service status and preferences. After restore: empty queue, no connections, approvals kept as history.
 Errors: `BackupInvalid`, `BackupChecksumMismatch`, `BackupTooNew`, `BackupBrokenReferences`, `RestoreSwapFailed`.
