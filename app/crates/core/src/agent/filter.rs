@@ -1,9 +1,17 @@
 //! Filtering of protected data (identity, contact data) in free texts returned to agents.
 //!
-//! Exact protected values (name, e-mail, phone, location, profile links) and any e-mail
-//! address or phone-like number are replaced by [`REDACTED`]. When a part of the person's
-//! name is still present afterwards the filtering is considered inconclusive and the
-//! whole excerpt is hidden (`None`).
+//! Exact protected values (name, e-mail, phone, profile links) and any e-mail address or
+//! phone number are replaced by [`REDACTED`]. What happens next depends on whose text it is:
+//!
+//! - texts about the person ([`Redactor::filter`]: profile facts, resume wording, feedback,
+//!   comments, next actions) also have the person's location replaced, and are hidden
+//!   (`None`) when the first name or two parts of the name together are still there;
+//! - the job's own texts ([`Redactor::filter_job`]: description, requirements, steps) keep
+//!   places, which are often the person's city too, and are hidden only when two parts of
+//!   the name stand together. A lone surname is often a place or an ordinary word.
+//!
+//! Numbers count as phones only in phone shapes, so that year ranges, dates and salaries
+//! stay as written.
 
 use crate::profile::Profile;
 use crate::util::normalize;
@@ -16,24 +24,31 @@ const NAME_PARTICLES: &[&str] = &["da", "de", "do", "das", "dos", "del", "della"
 /// Filters free texts with the identity and contact data of the profile.
 #[derive(Debug, Clone, Default)]
 pub struct Redactor {
-    /// Lower-case protected values.
+    /// Lower-case protected values, replaced in every text.
     exact: Vec<Vec<char>>,
-    /// Normalized tokens of the person's name.
+    /// Lower-case location of the person, replaced in texts about the person.
+    location: Option<Vec<char>>,
+    /// Normalized parts of the person's name, the first name first.
     name_tokens: Vec<String>,
+    /// Digits of the person's phone, with whatever country and area code it was typed.
+    phone_digits: String,
 }
 
 fn lower(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
+fn lower_chars(v: &str) -> Vec<char> {
+    v.trim().chars().map(lower).collect()
+}
+
 impl Redactor {
     /// Builds the filter from the profile's identity and links.
     pub fn from_profile(p: &Profile) -> Self {
         let id = &p.identity;
-        let mut values: Vec<String> = vec![id.display_name.clone()];
+        let mut values: Vec<String> = Vec::new();
         values.extend(id.email.clone());
         values.extend(id.phone.clone());
-        values.extend(id.location.clone().filter(|l| l.trim().chars().count() >= 4));
         for l in &p.links {
             values.push(l.url.clone());
             let bare = l
@@ -45,42 +60,49 @@ impl Redactor {
                 .to_owned();
             values.push(bare);
         }
-        Self::new(values, &id.display_name)
+        let mut r = Self::new(values, &id.display_name);
+        r.location = id.location.as_deref().map(lower_chars).filter(|l| l.len() >= 4);
+        r.phone_digits = id.phone.as_deref().unwrap_or_default().chars().filter(char::is_ascii_digit).collect();
+        r
     }
 
     /// Filter with explicit protected values and the person's name.
     pub fn new(values: Vec<String>, name: &str) -> Self {
-        let mut exact: Vec<Vec<char>> = values
+        let name_tokens: Vec<String> = name_words(name)
             .into_iter()
-            .map(|v| v.trim().chars().map(lower).collect::<Vec<char>>())
-            .filter(|v| v.len() >= 3)
+            .filter(|t| t.chars().count() >= 3 && !NAME_PARTICLES.contains(&t.as_str()))
             .collect();
+        let mut exact: Vec<Vec<char>> = values.iter().map(|v| lower_chars(v)).filter(|v| v.len() >= 3).collect();
+        // A one-word name is too often an ordinary word to be replaced everywhere; it is
+        // still caught in texts about the person.
+        if name_tokens.len() >= 2 {
+            exact.push(lower_chars(name));
+        }
         // Longest first so that a full value wins over its parts.
         exact.sort_by_key(|v| std::cmp::Reverse(v.len()));
         exact.dedup();
-        let name_tokens = normalize(name)
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|t| t.chars().count() >= 3 && !NAME_PARTICLES.contains(t))
-            .map(str::to_owned)
-            .collect();
-        Redactor { exact, name_tokens }
+        Redactor { exact, location: None, name_tokens, phone_digits: String::new() }
     }
 
-    /// Filters a text. `None` means the excerpt must be hidden.
+    /// Filters a text about the person. `None` means the excerpt must be hidden.
     pub fn filter(&self, text: &str) -> Option<String> {
         let mut chars: Vec<char> = text.chars().collect();
-        for value in &self.exact {
-            chars = replace_ci(&chars, value);
+        if let Some(location) = &self.location {
+            chars = replace_ci(&chars, location);
         }
-        let s: String = chars.into_iter().collect();
-        let s = redact_tokens(&s);
-        if self.mentions_name(&s) {
-            return None;
-        }
-        Some(s)
+        let s = self.redact(chars);
+        let words = name_words(&s);
+        let first = self.name_tokens.first().is_some_and(|f| words.contains(f));
+        (!first && !self.names_together(&words)).then_some(s)
     }
 
-    /// Filters an optional text.
+    /// Filters a text of the job itself. `None` means the excerpt must be hidden.
+    pub fn filter_job(&self, text: &str) -> Option<String> {
+        let s = self.redact(text.chars().collect());
+        (!self.names_together(&name_words(&s))).then_some(s)
+    }
+
+    /// Filters an optional text about the person.
     pub fn filter_opt(&self, text: Option<&str>) -> Option<String> {
         text.and_then(|t| self.filter(t))
     }
@@ -98,28 +120,44 @@ impl Redactor {
         (kept, hidden)
     }
 
-    fn mentions_name(&self, text: &str) -> bool {
-        if self.name_tokens.is_empty() {
-            return false;
+    fn redact(&self, mut chars: Vec<char>) -> String {
+        for value in &self.exact {
+            chars = replace_ci(&chars, value);
         }
-        let n = normalize(text);
-        n.split(|c: char| !c.is_alphanumeric())
-            .any(|w| self.name_tokens.iter().any(|t| t == w))
+        redact_tokens(&chars, &self.phone_digits)
+    }
+
+    /// Two different parts of the name side by side (particles between them do not count).
+    fn names_together(&self, words: &[String]) -> bool {
+        let words: Vec<&String> = words.iter().filter(|w| !NAME_PARTICLES.contains(&w.as_str()) || w.as_str() == "e").collect();
+        words
+            .windows(2)
+            .any(|w| w[0] != w[1] && self.name_tokens.contains(w[0]) && self.name_tokens.contains(w[1]))
     }
 }
 
+/// Lower-case, accent-free words of a text.
+fn name_words(text: &str) -> Vec<String> {
+    normalize(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+/// Replaces the value where it stands as whole words.
 fn replace_ci(text: &[char], value: &[char]) -> Vec<char> {
     if value.is_empty() || text.len() < value.len() {
         return text.to_vec();
     }
+    let joins = |a: char, b: char| a.is_alphanumeric() && b.is_alphanumeric();
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;
     while i < text.len() {
-        if i + value.len() <= text.len()
-            && text[i..i + value.len()].iter().zip(value).all(|(a, b)| lower(*a) == *b)
+        let end = i + value.len();
+        if end <= text.len()
+            && text[i..end].iter().zip(value).all(|(a, b)| lower(*a) == *b)
+            && (i == 0 || !joins(text[i - 1], text[i]))
+            && (end == text.len() || !joins(text[end - 1], text[end]))
         {
             out.extend(REDACTED.chars());
-            i += value.len();
+            i = end;
         } else {
             out.push(text[i]);
             i += 1;
@@ -128,31 +166,95 @@ fn replace_ci(text: &[char], value: &[char]) -> Vec<char> {
     out
 }
 
-/// Replaces e-mail addresses and phone-like numbers (8+ digits) by [`REDACTED`].
-fn redact_tokens(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let chars: Vec<char> = text.chars().collect();
+/// A run of digits and the separators before it, inside a number as it may be typed.
+struct Group {
+    sep: String,
+    digits: String,
+    end: usize,
+}
+
+/// The digit groups starting at `from`, joined by at most two characters of ` -.()`.
+/// A spaced dash (`2010 - 2012`) is three, so ranges are two separate numbers.
+fn digit_groups(chars: &[char], from: usize) -> Vec<Group> {
+    let mut groups = Vec::new();
+    let mut i = from;
+    loop {
+        let sep_start = i;
+        while i < chars.len() && matches!(chars[i], ' ' | '-' | '.' | '(' | ')') {
+            i += 1;
+        }
+        let sep: String = chars[sep_start..i].iter().collect();
+        let start = i;
+        while i < chars.len() && chars[i].is_ascii_digit() {
+            i += 1;
+        }
+        if start == i || (!groups.is_empty() && sep.len() > 2) || groups.len() == 8 {
+            return groups;
+        }
+        groups.push(Group { sep, digits: chars[start..i].iter().collect(), end: i });
+    }
+}
+
+/// Whether these groups read as a phone number (or a Brazilian CPF).
+fn is_phone(groups: &[Group], plus: bool, parenthesis: bool, own: &str) -> bool {
+    let lens: Vec<usize> = groups.iter().map(|g| g.digits.len()).collect();
+    let digits: String = groups.iter().map(|g| g.digits.as_str()).collect();
+    if digits.len() >= 8 && own.ends_with(&digits) {
+        return true;
+    }
+    if plus {
+        return (8..=15).contains(&digits.len());
+    }
+    let seps: Vec<&str> = groups.iter().skip(1).map(|g| g.sep.as_str()).collect();
+    let mobile = |i: usize| groups[i].digits.starts_with('9');
+    if parenthesis {
+        return lens.first().is_some_and(|l| (2..=3).contains(l))
+            && seps.first().is_some_and(|s| s.contains(')'))
+            && matches!(lens[1..], [4, 4] | [5, 4] | [3, 4] | [8] | [9]);
+    }
+    match lens[..] {
+        [10..=13] => true,
+        // Area code, then a landline or a mobile.
+        [2, 4, 4] => seps[1] == "-",
+        [2, 5, 4] => mobile(1) && matches!(seps[1], "-" | " "),
+        [2, 9] => mobile(1),
+        // A mobile without area code.
+        [5, 4] => mobile(0) && seps[0] == "-",
+        [3, 3, 4] => seps[0] == seps[1] && matches!(seps[0], "-" | "." | " "),
+        [3, 3, 3, 2] => seps == [".", ".", "-"],
+        _ => false,
+    }
+}
+
+/// Where the phone number that starts at `i` ends.
+fn phone_at(chars: &[char], i: usize, own: &str) -> Option<usize> {
+    let before = i.checked_sub(1).map(|p| chars[p]);
+    if before.is_some_and(char::is_alphanumeric) {
+        return None;
+    }
+    let (plus, parenthesis, from) = match chars[i] {
+        '+' if before != Some('+') => (true, false, i + 1),
+        '(' => (false, true, i + 1),
+        c if c.is_ascii_digit() => (false, false, i),
+        _ => return None,
+    };
+    let groups = digit_groups(chars, from);
+    // The first digit comes right after the sign that started the number.
+    if groups.first().is_none_or(|g| !(g.sep.is_empty() || plus && g.sep == "(")) {
+        return None;
+    }
+    (1..=groups.len()).rev().find(|n| is_phone(&groups[..*n], plus, parenthesis, own)).map(|n| groups[n - 1].end)
+}
+
+/// Replaces e-mail addresses and phone numbers by [`REDACTED`].
+fn redact_tokens(chars: &[char], own_phone: &str) -> String {
+    let mut out = String::with_capacity(chars.len());
     let mut i = 0;
-    let is_phone_char = |c: char| c.is_ascii_digit() || matches!(c, '+' | '(' | ')' | '-' | '.' | ' ');
     while i < chars.len() {
-        // Phone-like run: starts with a digit, '+' or '('.
-        if chars[i].is_ascii_digit() || chars[i] == '+' || chars[i] == '(' {
-            let mut j = i;
-            while j < chars.len() && is_phone_char(chars[j]) {
-                j += 1;
-            }
-            // Do not swallow trailing separators.
-            let mut end = j;
-            while end > i && !chars[end - 1].is_ascii_digit() && chars[end - 1] != ')' {
-                end -= 1;
-            }
-            let digits = chars[i..end].iter().filter(|c| c.is_ascii_digit()).count();
-            let starts_word = i == 0 || !chars[i - 1].is_alphanumeric();
-            if digits >= 8 && starts_word {
-                out.push_str(REDACTED);
-                i = end;
-                continue;
-            }
+        if let Some(end) = phone_at(chars, i, own_phone) {
+            out.push_str(REDACTED);
+            i = end;
+            continue;
         }
         // E-mail: a whitespace-delimited token containing '@' followed by a dot.
         if !chars[i].is_whitespace() && (i == 0 || chars[i - 1].is_whitespace()) {
@@ -203,6 +305,62 @@ mod tests {
         assert_eq!(r().filter("Reduzi o tempo em 40% em 2023").unwrap(), "Reduzi o tempo em 40% em 2023");
         let out = r().filter("Escreva para rh@empresa.com.br hoje").unwrap();
         assert_eq!(out, format!("Escreva para {REDACTED} hoje"));
+    }
+
+    fn person(name: &str, location: &str, phone: &str) -> Redactor {
+        let mut p = Profile::default();
+        p.identity.display_name = name.into();
+        p.identity.location = Some(location.into());
+        p.identity.phone = Some(phone.into());
+        Redactor::from_profile(&p)
+    }
+
+    #[test]
+    fn keeps_ranges_dates_and_salaries() {
+        let r = person("Marina Duarte", "São Paulo", "+55 11 98765-4321");
+        for text in [
+            "Empresa fundada em 2010 - 2012 (2010 - 2012).",
+            "Contrato 2025-2026, de 01.02.2025 - 03.04.2026.",
+            "Salário de 10.000 - 15.000, ou R$ 8000-12000 por mês.",
+            "CNPJ 12.345.678/0001-90, C++17 2020.2021, 2025 2026 2027",
+            "Java + 2020 2021 de experiência",
+        ] {
+            assert_eq!(r.filter(text).as_deref(), Some(text));
+            assert_eq!(r.filter_job(text).as_deref(), Some(text));
+        }
+    }
+
+    #[test]
+    fn still_replaces_phone_numbers() {
+        let r = person("Marina Duarte", "São Paulo", "+55 11 98765-4321");
+        for phone in [
+            "+55 11 98765-4321",
+            "(11) 98765-4321",
+            "11987654321",
+            "987654321",
+            "8765-4321",
+            "+351 912 345 678",
+            "(21) 3333-4444",
+            "21 3333-4444",
+            "91234-5678",
+            "512-555-0142",
+            "123.456.789-09",
+        ] {
+            let text = format!("Ligue em 2026: {phone}.");
+            assert_eq!(r.filter_job(&text), Some(format!("Ligue em 2026: {REDACTED}.")), "{phone}");
+        }
+    }
+
+    #[test]
+    fn a_city_or_a_surname_does_not_hide_the_job() {
+        let r = person("Ana Paulo Santos", "São Paulo", "+55 11 98765-4321");
+        for text in ["Vaga em São Paulo, perto da baixada Santos.", "Escritório em Santos."] {
+            assert_eq!(r.filter_job(text).as_deref(), Some(text));
+        }
+        assert_eq!(r.filter("Atendimento na baixada Santos").as_deref(), Some("Atendimento na baixada Santos"));
+        assert_eq!(r.filter("Atendimento em São Paulo").as_deref(), Some("Atendimento em [protected]"));
+        assert_eq!(r.filter_job("Currículo de Paulo Santos recebido"), None);
+        assert_eq!(r.filter("Santos, Ana"), None);
     }
 
     #[test]

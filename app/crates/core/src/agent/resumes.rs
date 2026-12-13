@@ -1,7 +1,7 @@
 //! Resume drafts proposed by agents and the current revision.
 
 use super::{
-    applications::RevisionRef, require_key, AgentError, AgentResult, AgentSession, CoreResultExt,
+    applications::RevisionRef, refuse_archived, refuse_redacted, require_key, AgentError, AgentResult, AgentSession, CoreResultExt,
     Guidance, GuidanceCode, Workflow, WorkflowStage,
 };
 use crate::mcp::{IdempotencyLookup, Scope};
@@ -86,6 +86,7 @@ pub struct DraftSectionView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OmittedFact {
     pub id: String,
+    /// Empty without `read_profile`.
     pub label: String,
 }
 
@@ -162,6 +163,8 @@ impl AgentSession<'_> {
         if input.sections.iter().all(|s| s.items.is_empty()) {
             return Err(AgentError::missing("sections"));
         }
+        refuse_redacted(&input)?;
+        refuse_archived(&self.store.get_application(&app_id).agent(&conn)?, &conn)?;
         let origin = conn.origin();
         // Stage before the write, to tell the agent when it saved a draft out of order.
         let before = self.workflow_of(&conn, &app_id).ok();
@@ -249,6 +252,10 @@ impl AgentSession<'_> {
                 }
             }
         }
+        // Profile facts: the labels need `read_profile`; the ids are enough to add the items.
+        let label = |text: String| {
+            conn.has(Scope::ReadProfile).then(|| r.filter(&text)).flatten().unwrap_or_default()
+        };
         let omitted = match self.store.get_profile() {
             Ok(p) => {
                 let used = |kind: crate::profile::ProfileItemKind, id: &str| {
@@ -259,13 +266,13 @@ impl AgentSession<'_> {
                         .education
                         .iter()
                         .filter(|e| !used(crate::profile::ProfileItemKind::Education, &e.id))
-                        .map(|e| OmittedFact { id: e.id.clone(), label: format!("{} · {}", e.course, e.institution) })
+                        .map(|e| OmittedFact { id: e.id.clone(), label: label(format!("{} · {}", e.course, e.institution)) })
                         .collect(),
                     experiences: p
                         .experiences
                         .iter()
                         .filter(|e| !used(crate::profile::ProfileItemKind::Experience, &e.id))
-                        .map(|e| OmittedFact { id: e.id.clone(), label: format!("{} · {}", e.role, e.org) })
+                        .map(|e| OmittedFact { id: e.id.clone(), label: label(format!("{} · {}", e.role, e.org)) })
                         .collect(),
                 }
             }
@@ -300,7 +307,7 @@ impl AgentSession<'_> {
                 .map(|g| GapView {
                     requirement_id: g.requirement.id,
                     kind: g.requirement.kind,
-                    excerpt: r.filter(&g.requirement.excerpt),
+                    excerpt: r.filter_job(&g.requirement.excerpt),
                     status: g.status,
                     missing: g.missing.clone(),
                     listed_only: g.listed_only.clone(),

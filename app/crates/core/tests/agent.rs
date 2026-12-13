@@ -1226,3 +1226,120 @@ fn the_profile_review_and_the_suggestions_need_their_permissions() {
         })
         .is_err());
 }
+
+#[test]
+fn sending_back_what_was_read_keeps_the_description_and_the_approval() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Desenvolvedora Front-end", "Rota");
+    let text = format!(
+        "{JOB_PT}\nEmpresa fundada em 2010 - 2012, com sede em São Paulo, SP. Salário de 10.000 - 15.000. Contrato 2025-2026."
+    );
+    s.set_description(&app.id, &text, &UI).unwrap();
+    let rev = approved(&s, &app.id, &ids);
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+
+    let read = a.get_application(&app.id).unwrap();
+    assert_eq!(read.description.as_ref().unwrap().text.as_deref(), Some(text.as_str()));
+    assert_eq!(read.redacted_excerpts, 0);
+    let out = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(read.version),
+            changes: ApplicationChanges { description: read.description.unwrap().text, ..Default::default() },
+        })
+        .unwrap();
+    assert_eq!(out.application.unwrap().description_versions, 1);
+    assert!(s.get_revision(&rev.id).unwrap().is_current(), "the approval is still valid");
+}
+
+#[test]
+fn the_hidden_content_marker_is_never_written_back() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Desenvolvedora Front-end", "Rota");
+    let text = format!("{JOB_PT}\nEnvie o currículo para rh@empresa.example.");
+    s.set_description(&app.id, &text, &UI).unwrap();
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+
+    let read = a.get_application(&app.id).unwrap();
+    assert_eq!(read.redacted_excerpts, 1);
+    let filtered = read.description.unwrap().text.unwrap();
+    let err = a
+        .update_application(UpdateApplicationInput {
+            application_id: app.id.clone(),
+            expected_version: Some(read.version),
+            changes: ApplicationChanges {
+                details: Some(DetailsInput { salary: Some("10k".into()), ..Default::default() }),
+                description: Some(filtered),
+                ..Default::default()
+            },
+        })
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidInput);
+    assert_eq!(err.field.as_deref(), Some("description"));
+    let kept = s.application_detail(&app.id).unwrap();
+    assert_eq!(kept.application.salary, None, "nothing was written");
+    assert_eq!(kept.description.unwrap().text, text);
+
+    let mut sections = draft_sections(&ids);
+    sections[0].items[0].proposed_text = Some("Liderei a migração [protected]".into());
+    let err = a
+        .save_resume_draft(SaveDraftInput { application_id: app.id.clone(), sections, ..Default::default() })
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidInput);
+    assert!(s.list_revisions(&app.id).unwrap().is_empty());
+}
+
+#[test]
+fn the_left_out_facts_have_no_labels_without_read_profile() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    s.add_education(EducationInput { course: "Segurança da Informação".into(), institution: "Fatec".into(), ..Default::default() })
+        .unwrap();
+    let app = new_app(&s, "Dev", "Lumi");
+    let (_, token) = connect(&s, &[Scope::PrepareResumes]);
+    let a = AgentSession::new(&s, &token);
+    let saved = a
+        .save_resume_draft(SaveDraftInput { application_id: app.id.clone(), sections: draft_sections(&ids), ..Default::default() })
+        .unwrap();
+    assert_eq!(saved.omitted.education.len(), 1);
+    assert!(saved.omitted.education.iter().chain(&saved.omitted.experiences).all(|f| f.label.is_empty()));
+    let json = serde_json::to_string(&saved).unwrap();
+    assert!(!json.contains("Fatec") && !json.contains("Atlas"), "{json}");
+}
+
+#[test]
+fn agents_do_not_change_archived_applications() {
+    let (s, _) = store();
+    let ids = seed_profile(&s);
+    let app = new_app(&s, "Dev", "Lumi");
+    s.archive_application(&app.id, &UI).unwrap();
+    let (_, token) = connect(&s, ALL);
+    let a = AgentSession::new(&s, &token);
+    let version = a.get_application(&app.id).unwrap().version;
+
+    let update = a.update_application(UpdateApplicationInput {
+        application_id: app.id.clone(),
+        expected_version: Some(version),
+        changes: ApplicationChanges {
+            status: Some(StatusChangeInput { to: ApplicationStatus::Closed, close_reason: Some(CloseReason::Withdrawn), note: None }),
+            ..Default::default()
+        },
+    });
+    assert_eq!(update.unwrap_err().code, ErrorCode::ApplicationArchived);
+    let draft = a.save_resume_draft(SaveDraftInput {
+        application_id: app.id.clone(),
+        sections: draft_sections(&ids),
+        ..Default::default()
+    });
+    assert_eq!(draft.unwrap_err().code, ErrorCode::ApplicationArchived);
+    let suggestion = a.suggest_profile_project(SuggestProjectInput {
+        name: "Painel".into(),
+        application_id: Some(app.id.clone()),
+        ..Default::default()
+    });
+    assert_eq!(suggestion.unwrap_err().code, ErrorCode::ApplicationArchived);
+}

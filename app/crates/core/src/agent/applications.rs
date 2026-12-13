@@ -1,7 +1,7 @@
 //! Applications: list/get, creation through intake requests and updates.
 
 use super::{
-    require_key, AgentError, AgentResult, AgentSession, CoreResultExt, ErrorCode, Guidance,
+    refuse_archived, refuse_redacted, require_key, AgentError, AgentResult, AgentSession, CoreResultExt, ErrorCode, Guidance,
     GuidanceCode, Redactor, Workflow,
 };
 use crate::actions::{ActionInput, Focus, NextAction};
@@ -197,6 +197,9 @@ pub struct ApplicationView {
     pub open_generation_jobs: Vec<String>,
     /// Number of excerpts hidden by the protected-data filter.
     pub hidden_excerpts: usize,
+    /// Number of texts returned with parts replaced by `[protected]`: never send them back.
+    #[serde(default)]
+    pub redacted_excerpts: usize,
     /// Where the application is in the agent flow and what to do next.
     pub workflow: Workflow,
 }
@@ -565,14 +568,20 @@ impl AgentSession<'_> {
     pub(crate) fn application_view(&self, conn: &Connection, application_id: &str) -> AgentResult<ApplicationView> {
         let r = self.redactor()?;
         let d = self.store.application_detail(application_id).agent(conn)?;
-        let mut hidden = 0usize;
-        let mut f = |t: &str| {
-            let out = r.filter(t);
-            if out.is_none() {
-                hidden += 1;
+        // Texts hidden, and texts returned with parts replaced.
+        let hidden = std::cell::Cell::new(0usize);
+        let redacted = std::cell::Cell::new(0usize);
+        let tally = |original: &str, out: Option<String>| {
+            match &out {
+                None => hidden.set(hidden.get() + 1),
+                Some(t) if t != original => redacted.set(redacted.get() + 1),
+                Some(_) => {}
             }
             out
         };
+        // `f` for what is about the person, `job` for what the posting says.
+        let f = |t: &str| tally(t, r.filter(t));
+        let job = |t: &str| tally(t, r.filter_job(t));
         let current_id = current_step(&d.steps).map(|s| s.id.clone());
         let steps = d
             .steps
@@ -580,9 +589,9 @@ impl AgentSession<'_> {
             .map(|s| StepView {
                 id: s.id.clone(),
                 position: s.position,
-                title: if s.title.is_empty() { None } else { f(&s.title) },
-                description: s.description.as_deref().and_then(&mut f),
-                comment: s.comment.as_deref().and_then(&mut f),
+                title: if s.title.is_empty() { None } else { job(&s.title) },
+                description: s.description.as_deref().and_then(job),
+                comment: s.comment.as_deref().and_then(f),
                 planned_date: s.planned_date,
                 planned_time: s.planned_time,
                 done: s.done,
@@ -609,7 +618,7 @@ impl AgentSession<'_> {
             .map(|x| FeedbackView {
                 id: x.id.clone(),
                 received_on: x.received_on,
-                channel: x.channel.as_deref().and_then(&mut f),
+                channel: x.channel.as_deref().and_then(f),
                 content: f(&x.content),
             })
             .collect();
@@ -619,7 +628,7 @@ impl AgentSession<'_> {
             lang: x.lang,
             lang_confirmed: x.lang_confirmed,
             format: if crate::markdown::is_formatted(&x.text) { "markdown" } else { "plain" }.into(),
-            text: f(&x.text),
+            text: job(&x.text),
             captured_at: x.captured_at,
         });
         let submissions = d
@@ -629,7 +638,7 @@ impl AgentSession<'_> {
                 id: s.id.clone(),
                 state: s.state,
                 sent_on: s.sent_on,
-                channel: s.channel.as_deref().and_then(&mut f),
+                channel: s.channel.as_deref().and_then(f),
                 revision_number: s.revision_number,
                 generation_id: s.generation_id.clone(),
                 document_pending: s.document_pending,
@@ -673,7 +682,8 @@ impl AgentSession<'_> {
             current_revision: d.revisions.iter().find(|r| r.is_current()).map(RevisionRef::of),
             latest_revision: d.revisions.first().map(RevisionRef::of),
             open_generation_jobs: d.open_jobs.iter().map(|j| j.id.clone()).collect(),
-            hidden_excerpts: hidden,
+            hidden_excerpts: hidden.get(),
+            redacted_excerpts: redacted.get(),
             workflow,
         })
     }
@@ -681,6 +691,7 @@ impl AgentSession<'_> {
     /// "Criar candidatura" (`edit_applications`; ids and duplicates need `read_applications`).
     pub fn create_application(&self, input: CreateApplicationInput) -> AgentResult<IntakeView> {
         let conn = self.connect(&[Scope::EditApplications])?;
+        refuse_redacted(&input)?;
         let key = require_key(&input.idempotency_key, "idempotency_key")?;
         if input.title.trim().is_empty() {
             return Err(AgentError::missing("title"));
@@ -750,10 +761,12 @@ impl AgentSession<'_> {
         if can_read && input.expected_version.is_none() {
             return Err(AgentError::missing("expected_version"));
         }
+        refuse_redacted(&input.changes)?;
         let c = input.changes;
         let origin = conn.origin();
         // --- Pre-flight checks (no write yet).
         let app = self.store.get_application(&id).agent(&conn)?;
+        refuse_archived(&app, &conn)?;
         if let Some(v) = input.expected_version {
             if v != app.version {
                 return Err(AgentError::from_core(

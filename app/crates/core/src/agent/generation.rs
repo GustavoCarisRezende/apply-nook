@@ -267,7 +267,7 @@ impl AgentSession<'_> {
                     findings
                         .iter()
                         .map(|f| {
-                            let excerpt = r.filter(&f.requirement.excerpt);
+                            let excerpt = r.filter_job(&f.requirement.excerpt);
                             if excerpt.is_none() {
                                 hidden += 1;
                             }
