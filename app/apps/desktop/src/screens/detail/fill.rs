@@ -389,6 +389,8 @@ fn submissions(app: &AppWindow, ctx: &AppCtx, d: &ApplicationDetail) {
             DetailSubmission { id: s.id.clone().into(), title: title.into(), text: text.into(), badge: badge.into(), badge_tone: tone, kind }
         })
         .collect();
+    let pending = rows.iter().filter(|r| r.kind == 2).count();
+    app.global::<DetailState>().set_docs_pending(pending as i32);
     app.global::<DetailState>().set_submissions(model(rows));
 }
 

@@ -76,6 +76,7 @@ pub fn page_from_name(name: &str) -> Option<Page> {
         "analysis" => Page::Analysis,
         "archived" => Page::Archived,
         "agent" => Page::Agent,
+        "tips" => Page::Tips,
         "settings" => Page::Settings,
         "components" | "catalog" => Page::Catalog,
         _ => return None,

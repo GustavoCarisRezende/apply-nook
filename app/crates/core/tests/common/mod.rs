@@ -103,7 +103,7 @@ pub fn seed_profile(store: &Store) -> Ids {
             location: Some("São Paulo · Híbrido".into()),
             start: YearMonth::new(2022, 3),
             current: true,
-            bullets: vec!["Liderei a migração do checkout para React".into(), "Reduzi o tempo de carregamento em 40%".into()],
+            bullets: vec!["- Liderei a migração do checkout para React".into(), "- Reduzi o tempo de carregamento em 40%".into()],
             skill_ids: vec![react.id.clone(), ts.id.clone(), a11y.id.clone()],
             ..Default::default()
         })
@@ -114,7 +114,7 @@ pub fn seed_profile(store: &Store) -> Ids {
             org: "Atlas Varejo".into(),
             start: YearMonth::new(2019, 1),
             end: YearMonth::new(2022, 2),
-            bullets: vec!["Mantive o site de e-commerce".into()],
+            bullets: vec!["- Mantive o site de e-commerce".into()],
             skill_ids: vec![],
             ..Default::default()
         })

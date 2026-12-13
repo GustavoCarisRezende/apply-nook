@@ -311,7 +311,7 @@ impl AgentSession<'_> {
                     )),
                     Some(d) => {
                         let vocab = ats::merge_vocab(&p.vocab());
-                        let reqs = ats::extract_requirements(&d.text, d.lang.expect("checked").to_ats(), &vocab);
+                        let reqs = ats::extract_requirements(&crate::markdown::unformatted(&d.text), d.lang.expect("checked").to_ats(), &vocab);
                         for q in reqs {
                             let skills = condition_skills(&q.condition);
                             let (in_profile, without): (Vec<String>, Vec<String>) =

@@ -3,7 +3,7 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import {
     Icon, ButtonBase, Panel, PanelHeader, SecondaryButton, PrimaryButton, LinkButton, IconButton, StepCircle,
-    StepState, TimelineItem, MutedText, Notice, PillTabs
+    StepState, TimelineItem, MutedText, Notice, PillTabs, MarkdownView
 } from "../../components/lib.slint";
 import { DetailState, DetailStep } from "state.slint";
 
@@ -169,7 +169,6 @@ export component HistoryPanel inherits Panel {
 export component DescriptionPanel inherits Panel {
     accessible-role: groupbox;
     accessible-label: @tr("Descrição da vaga");
-    property <length> collapsed-h: 150px;
     PanelHeader {
         title: @tr("Descrição da vaga");
         subtitle: DetailState.desc-meta;
@@ -184,40 +183,7 @@ export component DescriptionPanel inherits Panel {
         SecondaryButton { text: @tr("A vaga está em português"); clicked => { DetailState.confirm-lang(true); } }
         SecondaryButton { text: @tr("A vaga está em inglês"); clicked => { DetailState.confirm-lang(false); } }
     }
-    if DetailState.has-description: VerticalLayout {
-        spacing: 8px;
-        body := Rectangle {
-            property <bool> overflows: t.preferred-height > root.collapsed-h;
-            height: DetailState.desc-expanded || !self.overflows ? t.preferred-height : root.collapsed-h;
-            clip: true;
-            t := Text {
-                // Without a width, a long line is centred and cut on both sides instead of wrapping.
-                x: 0;
-                y: 0;
-                width: body.width;
-                height: self.preferred-height;
-                text: DetailState.desc-text;
-                font-size: 14px;
-                color: Theme.text;
-                wrap: word-wrap;
-                vertical-alignment: top;
-            }
-            if !DetailState.desc-expanded && body.overflows: Rectangle {
-                y: parent.height - 56px;
-                height: 56px;
-                background: @linear-gradient(180deg, Theme.surface.with-alpha(0) 0%, Theme.surface 100%);
-            }
-        }
-        if body.overflows: HorizontalLayout {
-            alignment: start;
-            LinkButton {
-                pad: 0px;
-                text: DetailState.desc-expanded ? @tr("Mostrar menos") : @tr("Mostrar descrição completa");
-                accessible-expanded: DetailState.desc-expanded;
-                clicked => { DetailState.desc-expanded = !DetailState.desc-expanded; }
-            }
-        }
-    }
+    if DetailState.has-description: MarkdownView { source: DetailState.desc-text; }
     if !DetailState.has-description: VerticalLayout {
         spacing: 14px;
         MutedText {

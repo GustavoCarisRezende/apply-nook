@@ -9,6 +9,7 @@ use apply_nook_core::settings::Theme as ThemePref;
 
 use crate::ctx::AppCtx;
 use crate::i18n::{self, Lang};
+use crate::markdown_view;
 use crate::{nav, screens};
 use crate::{AppWindow, Nav, NavParams, Page, ServiceTone, Shell, Theme};
 
@@ -22,6 +23,7 @@ pub fn create(ctx: &Rc<AppCtx>, start: Page, params: NavParams) -> Result<AppWin
     i18n::bind_util(&app, ctx);
     bind_focus_trap(&app);
     nav::bind(&app, ctx);
+    markdown_view::bind(&app);
     screens::bind_all(&app, ctx);
 
     let prefs = ctx.prefs.borrow().clone();
@@ -166,6 +168,10 @@ pub fn set_dark(app: &AppWindow, ctx: &Rc<AppCtx>, dark: bool) {
 
 /// Interactive run.
 pub fn run(ctx: Rc<AppCtx>, start: Page) -> Result<(), slint::PlatformError> {
+    // Wayland and X11 match the window to the installed `apply-nook.desktop` (and its icon).
+    if let Err(e) = slint::set_xdg_app_id("apply-nook") {
+        eprintln!("app: could not set the application id: {e}");
+    }
     let app = create(&ctx, start, nav::no_params())?;
     let _timer = start_refresh_timer(&app, &ctx);
     app.window().set_maximized(true);

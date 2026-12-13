@@ -23,6 +23,7 @@ pub mod descriptions;
 pub mod downloads;
 pub mod events;
 pub mod generation;
+pub mod markdown;
 pub mod mcp;
 pub mod notifications;
 pub mod pdf_engine;

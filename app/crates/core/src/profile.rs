@@ -867,7 +867,8 @@ pub(crate) fn add_bullets_in(ctx: &Ctx<'_>, experience_id: &str, bullets: &[Stri
     let before = find_experience(ctx, experience_id)?;
     let mut merged = before.bullets.clone();
     for b in dedup_lines(bullets.to_vec()) {
-        if !merged.iter().any(|m| m.trim().to_lowercase() == b.to_lowercase()) {
+        let words = |line: &str| crate::markdown::activity_line(line).1.to_lowercase();
+        if !merged.iter().any(|m| words(m) == words(&b)) {
             merged.push(b);
         }
     }

@@ -79,9 +79,13 @@ pub struct DocEntry {
     /// Paragraph (projects).
     #[serde(default)]
     pub text: Option<String>,
-    /// Activities and achievements.
+    /// Activities and achievements, one line each, in order. A list item unless the
+    /// index is in `unmarked`.
     #[serde(default)]
     pub bullets: Vec<String>,
+    /// Indices of `bullets` drawn as plain paragraphs (written without "- ").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked: Vec<usize>,
     /// Skills (the Skills section uses a single entry with tags only).
     #[serde(default)]
     pub tags: Vec<String>,

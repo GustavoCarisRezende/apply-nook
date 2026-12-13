@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Domain rules and SQLite persistence shared by the Apply Nook desktop and MCP service."
 
 [dependencies]
+pulldown-cmark = { workspace = true }
 apply-nook-pdf-model = { workspace = true }
 apply-nook-ats = { workspace = true }
 serde = { workspace = true }

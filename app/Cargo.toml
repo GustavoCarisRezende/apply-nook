@@ -35,6 +35,8 @@ thiserror = "2"
 anyhow = "1"
 unicode-normalization = "0.1.26"
 regex = "1.13"
+# Already part of the tree through Slint.
+pulldown-cmark = { version = "0.13", default-features = false }
 
 slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "accessibility"] }
 slint-build = "1.19.1"

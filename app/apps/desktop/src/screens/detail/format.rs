@@ -306,6 +306,13 @@ pub fn event_texts(
             },
             who,
         ),
+        EventData::DescriptionFormatted { number, .. } => (
+            match lang {
+                Lang::PtBr => format!("Descrição da vaga formatada (versão {number})"),
+                Lang::EnUs => format!("Job description formatted (version {number})"),
+            },
+            who,
+        ),
         EventData::SubmissionRegistered { channel, .. } => (p("Envio registrado", "Submission recorded"), with_channel(channel)),
         EventData::SubmissionPresumed { revision_number, .. } => (
             match lang {

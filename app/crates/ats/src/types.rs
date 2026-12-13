@@ -110,6 +110,8 @@ pub enum ReasonCode {
     Negated,
     /// The computed duration is below the minimum.
     InsufficientDuration,
+    /// Cited only in the skills list: nothing in the resume describes it.
+    ListedOnly,
 }
 
 /// Suggested next action for a finding.
@@ -127,6 +129,8 @@ pub enum ActionCode {
     FixExtraction,
     /// Confirm whether the dependency applies.
     ConfirmDependency,
+    /// Describe the skill in an experience or project.
+    DescribeInItem,
 }
 
 /// Result of comparing one requirement.
@@ -163,6 +167,9 @@ pub struct CompareInput<'a> {
     pub lost_fragments: &'a [String],
     /// Skills confirmed in the profile.
     pub profile_skills: &'a [String],
+    /// Skills the resume mentions outside its skills list. A requirement met only by the
+    /// list is partial. `None` when the text is not split into sections.
+    pub described_skills: Option<&'a [String]>,
 }
 
 /// Status of a requirement against the current resume selection.

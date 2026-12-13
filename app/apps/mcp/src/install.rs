@@ -174,7 +174,7 @@ fn replace_file(from: &Path, to: &Path) -> Result<()> {
 }
 
 fn run(program: &str, args: &[&str]) -> Result<()> {
-    let out = Command::new(program).args(args).stdin(Stdio::null()).output()?;
+    let out = apply_nook_core::util::quiet_command(program).args(args).stdin(Stdio::null()).output()?;
     if !out.status.success() {
         bail!("{program}: {}", String::from_utf8_lossy(&out.stderr).trim());
     }

@@ -24,6 +24,7 @@ use crate::submissions::{self, Submission};
 use crate::util::{new_id, query_opt, query_vec, to_json, ts, RowExt};
 use apply_nook_ats as ats;
 use apply_nook_pdf_model::{
+    ResumeDoc,
     EngineVersions, Extraction, FailureStage, GenerateOutcome, LegibilityReport, LegibilityVerdict,
 };
 use base64::Engine as _;
@@ -177,6 +178,7 @@ pub(crate) fn compute_coverage(
     ctx: &Ctx<'_>,
     description_id: Option<&str>,
     resume_lang: Lang,
+    doc: &ResumeDoc,
     extraction: &Extraction,
     legibility: &LegibilityReport,
 ) -> Result<Coverage> {
@@ -199,8 +201,9 @@ pub(crate) fn compute_coverage(
     let desc = desc.expect("checked");
     let profile = profile::load(ctx)?;
     let vocab = ats::merge_vocab(&profile.vocab());
-    let requirements = ats::extract_requirements(&desc.text, lang.to_ats(), &vocab);
+    let requirements = ats::extract_requirements(&crate::markdown::unformatted(&desc.text), lang.to_ats(), &vocab);
     let profile_skills = profile.skill_names();
+    let described = assist::described_skills(doc, &vocab, lang);
     let findings = ats::compare(&ats::CompareInput {
         requirements: &requirements,
         pdf_text: text,
@@ -208,6 +211,7 @@ pub(crate) fn compute_coverage(
         vocab: &vocab,
         lost_fragments: &legibility.lost_fragments,
         profile_skills: &profile_skills,
+        described_skills: Some(&described),
     });
     Ok(Coverage::Available { lang, findings })
 }
@@ -279,6 +283,7 @@ pub(crate) fn record(ctx: &Ctx<'_>, input: RecordInput<'_>) -> Result<(Generatio
         ctx,
         input.approval.description_id.as_deref(),
         input.approval.lang,
+        &resumes::build_doc(&resumes::approval(ctx, &input.approval.id)?.snapshot, input.approval.lang),
         &input.rendered.extraction,
         &input.rendered.legibility,
     )?;

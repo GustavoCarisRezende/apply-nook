@@ -20,7 +20,7 @@ use typst_layout::PagedDocument;
 pub use world::{ResumeWorld, TEMPLATE};
 
 /// Template identifier recorded with each generation.
-pub const TEMPLATE_VERSION: &str = "classic-1";
+pub const TEMPLATE_VERSION: &str = "classic-2";
 /// Embedded fonts identifier.
 pub const FONTS_VERSION: &str = "inter-4.x";
 /// Typesetting engine identifier.

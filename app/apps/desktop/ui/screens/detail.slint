@@ -3,7 +3,7 @@
 // Two columns 5/8 + 3/8 from 900px of `avail`, stacked below.
 import { Theme } from "../theme.slint";
 import { Nav, Page } from "../nav.slint";
-import { Card, MutedText, SecondaryButton } from "../components/lib.slint";
+import { Card, MutedText, SecondaryButton, SectionTabs } from "../components/lib.slint";
 import { DetailState, DetailStep, DetailDraftStep, DetailEvent, DetailVersion, DetailSubmission, DetailFact } from "detail/state.slint";
 import { DetailTrail, DetailHeader, DetailNotices, NextActionStrip } from "detail/header.slint";
 import { StepsPanel, HistoryPanel, DescriptionPanel } from "detail/main_panels.slint";
@@ -30,34 +30,63 @@ export component DetailScreen inherits VerticalLayout {
     if DetailState.found: DetailNotices { }
     if DetailState.found && !DetailState.archived: NextActionStrip { wide: root.avail >= 720px; }
 
-    if DetailState.found && root.wide: HorizontalLayout {
+    if DetailState.found: SectionTabs {
+        label: @tr("Seções da candidatura");
+        items: [
+            { text: @tr("Vaga"), hide-count: true },
+            { text: @tr("Currículo e histórico"), hide-count: true, pending: DetailState.docs-pending },
+        ];
+        current-index: DetailState.tab;
+        selected(i) => { DetailState.tab = i; }
+    }
+
+    // Vaga: the posting on the left; stages and job details on the right.
+    if DetailState.found && DetailState.tab == 0 && root.wide: HorizontalLayout {
         spacing: root.gap;
         VerticalLayout {
             width: root.main-w;
             alignment: start;
             spacing: root.gap;
-            StepsPanel { }
             DescriptionPanel { }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: root.gap;
+            StepsPanel { }
+            DetailsPanel { }
+        }
+    }
+    if DetailState.found && DetailState.tab == 0 && !root.wide: VerticalLayout {
+        spacing: root.gap;
+        DescriptionPanel { }
+        StepsPanel { }
+        DetailsPanel { }
+    }
+
+    // Currículo e histórico: the resume and what happened; submissions and private notes.
+    if DetailState.found && DetailState.tab == 1 && root.wide: HorizontalLayout {
+        spacing: root.gap;
+        VerticalLayout {
+            width: root.main-w;
+            alignment: start;
+            spacing: root.gap;
+            ResumePanel { }
             HistoryPanel { }
         }
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: start;
             spacing: root.gap;
-            ResumePanel { }
             SubmissionsPanel { }
             NotesPanel { }
-            DetailsPanel { }
         }
     }
-    if DetailState.found && !root.wide: VerticalLayout {
+    if DetailState.found && DetailState.tab == 1 && !root.wide: VerticalLayout {
         spacing: root.gap;
-        StepsPanel { }
-        DescriptionPanel { }
-        HistoryPanel { }
         ResumePanel { }
+        HistoryPanel { }
         SubmissionsPanel { }
         NotesPanel { }
-        DetailsPanel { }
     }
 }

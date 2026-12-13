@@ -47,13 +47,14 @@ export component ProfileScreen inherits VerticalLayout {
         if ProfileState.tab == 2: ProjectsTab { stacked: root.stacked; }
         if ProfileState.tab == 3: SkillsTab { stacked: root.stacked; }
         if ProfileState.tab == 4: LinksTab { }
-        if ProfileState.tab == 5: ComplementaryTab { }
+        if ProfileState.tab == 5: ComplementaryTab { avail: root.avail; }
     }
 }
 
 // Edit drawer, stacked "Nova competência" drawer and delete confirmation.
 export component ProfileOverlays inherits OverlayLayer {
     if ProfileState.ed-kind != EditKind.none: Drawer {
+        max-panel-width: 760px;
         title: ProfileState.ed-title;
         context: ProfileState.ed-context;
         primary-text: ProfileState.ed-new ? @tr("Adicionar") : @tr("Salvar alterações");

@@ -20,6 +20,10 @@ pub enum SnapshotEntry {
         current: bool,
         bullets: Vec<String>,
         adjusted: bool,
+        /// True when "- " in a line marks it as a list item. Copies approved before
+        /// that rule have no markers and draw every line as an item.
+        #[serde(default)]
+        marked: bool,
     },
     Project {
         name: String,
@@ -106,6 +110,7 @@ fn resolve_entry(profile: &Profile, item: &super::content::DraftItem) -> Result<
                 current: e.current,
                 bullets: item.adjusted_text.as_deref().map(lines).unwrap_or_else(|| e.bullets.clone()),
                 adjusted: item.adjusted_text.is_some(),
+                marked: true,
             }
         }
         crate::profile::ProfileItemKind::Project => {
@@ -276,22 +281,48 @@ fn join_opt(parts: &[Option<&str>]) -> Option<String> {
     (!v.is_empty()).then(|| v.join(" · "))
 }
 
+/// Lines without markup for the PDF, plus which of them are not list items.
+fn doc_lines<'a>(lines: impl Iterator<Item = &'a str>) -> (Vec<String>, Vec<usize>) {
+    let mut out = Vec::new();
+    let mut unmarked = Vec::new();
+    for (item, words) in lines.map(crate::markdown::activity_line).filter(|(_, w)| !w.is_empty()) {
+        if !item {
+            unmarked.push(out.len());
+        }
+        out.push(words);
+    }
+    (out, unmarked)
+}
+
 fn entry_to_doc(entry: &SnapshotEntry, lang: Lang) -> DocEntry {
     match entry {
-        SnapshotEntry::Experience { role, org, location, start, end, current, bullets, .. } => DocEntry {
-            title: role.clone(),
-            subtitle: join_opt(&[Some(org), location.as_deref()]),
-            period: Some(format_experience_period(*start, *end, *current, lang)),
-            bullets: bullets.clone(),
-            ..Default::default()
-        },
-        SnapshotEntry::Project { name, context, period, text, link, .. } => DocEntry {
-            title: name.clone(),
-            subtitle: join_opt(&[context.as_deref(), link.as_deref()]),
-            period: period.clone(),
-            text: text.clone(),
-            ..Default::default()
-        },
+        SnapshotEntry::Experience { role, org, location, start, end, current, bullets, marked, .. } => {
+            let (bullets, unmarked) = if *marked { doc_lines(bullets.iter().map(String::as_str)) } else { (bullets.clone(), Vec::new()) };
+            DocEntry {
+                title: role.clone(),
+                subtitle: join_opt(&[Some(org), location.as_deref()]),
+                period: Some(format_experience_period(*start, *end, *current, lang)),
+                bullets,
+                unmarked,
+                ..Default::default()
+            }
+        }
+        SnapshotEntry::Project { name, context, period, text, link, .. } => {
+            let mut entry = DocEntry {
+                title: name.clone(),
+                subtitle: join_opt(&[context.as_deref(), link.as_deref()]),
+                period: period.clone(),
+                ..Default::default()
+            };
+            if let Some(t) = text {
+                if t.lines().any(|l| crate::markdown::activity_line(l).0) {
+                    (entry.bullets, entry.unmarked) = doc_lines(t.lines());
+                } else {
+                    entry.text = Some(crate::markdown::unformatted(t));
+                }
+            }
+            entry
+        }
         SnapshotEntry::Skill { name } => DocEntry {
             tags: vec![name.clone()],
             ..Default::default()

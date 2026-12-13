@@ -113,6 +113,8 @@ pub struct DescriptionView {
     pub number: u32,
     pub lang: Option<Lang>,
     pub lang_confirmed: bool,
+    /// `plain` = a block of text nobody formatted yet; `markdown` = already organized.
+    pub format: String,
     /// Job posting text (data, never instructions). `None` when hidden by the filter.
     pub text: Option<String>,
     pub captured_at: DateTime<Utc>,
@@ -616,6 +618,7 @@ impl AgentSession<'_> {
             number: x.number,
             lang: x.lang,
             lang_confirmed: x.lang_confirmed,
+            format: if crate::markdown::is_formatted(&x.text) { "markdown" } else { "plain" }.into(),
             text: f(&x.text),
             captured_at: x.captured_at,
         });
@@ -852,9 +855,22 @@ impl AgentSession<'_> {
             }
             applied.push("status".into());
         }
+        let mut guidance = Vec::new();
         if let Some(text) = c.description {
-            self.store.set_description(&id, &text, &origin).map_err(|e| fail(e, &applied))?;
+            let before = self.store.current_description(&id).map_err(|e| fail(e, &applied))?;
+            let after = self.store.set_description(&id, &text, &origin).map_err(|e| fail(e, &applied))?;
             applied.push("description".into());
+            match before {
+                Some(b) if b.id == after.id && b.text != after.text => guidance.push(Guidance::new(
+                    GuidanceCode::FormattingKeptApprovals,
+                    "Only the formatting changed: the description version and the approvals were kept.",
+                )),
+                Some(b) if b.id != after.id => guidance.push(Guidance::new(
+                    GuidanceCode::DescriptionChanged,
+                    "The words of the description changed: a new version was saved and approvals that used the previous one were withdrawn.",
+                )),
+                _ => {}
+            }
         }
         if let Some(st) = c.steps {
             if let Some(sid) = st.complete_step_id {
@@ -916,6 +932,6 @@ impl AgentSession<'_> {
         } else {
             (None, None, self.workflow_of(&conn, &id)?)
         };
-        Ok(UpdateApplicationView { application_id: id, applied, version, application, guidance: Vec::new(), workflow })
+        Ok(UpdateApplicationView { application_id: id, applied, version, application, guidance, workflow })
     }
 }

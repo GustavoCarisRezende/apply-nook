@@ -88,6 +88,26 @@ impl Context<'_> {
         }
     }
 
+    /// The skills that only the skills list supports, when the described ones do not
+    /// satisfy the condition on their own.
+    fn listed_only(&self, c: &Condition, covered: &[String]) -> Option<Vec<String>> {
+        let described = self.input.described_skills?;
+        let keys: Vec<String> = described.iter().map(|s| canonical_key(s, self.input.vocab)).collect();
+        let is_described = |s: &str| keys.contains(&canonical_key(s, self.input.vocab));
+        fn met(c: &Condition, has: &dyn Fn(&str) -> bool) -> bool {
+            match c {
+                Condition::Skill(s) => has(s),
+                Condition::All(v) => v.iter().all(|c| met(c, has)),
+                Condition::Any(v) => v.iter().any(|c| met(c, has)),
+                Condition::Unsupported(_) => false,
+            }
+        }
+        if met(c, &is_described) {
+            return None;
+        }
+        Some(covered.iter().filter(|s| !is_described(s)).cloned().collect())
+    }
+
     /// Skills whose evidence satisfies the condition (the covered alternative of an `Any`).
     fn covered_skills(&self, c: &Condition) -> Vec<String> {
         match c {
@@ -231,7 +251,17 @@ fn classify(ctx: &Context, req: &Requirement) -> Finding {
             }
             f
         }
-        State::Covered => finding(req, Classification::Covered),
+        State::Covered => match ctx.listed_only(&req.condition, &covered) {
+            Some(listed) => {
+                let mut f = finding(req, Classification::Partial);
+                f.reason = Some(ReasonCode::ListedOnly);
+                f.action = ActionCode::DescribeInItem;
+                f.action_args = listed.clone();
+                f.missing = listed;
+                f
+            }
+            None => finding(req, Classification::Covered),
+        },
     };
     f.evidence = ctx.evidence(&covered);
     if matches!(state, State::Covered | State::Partial) {

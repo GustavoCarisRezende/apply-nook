@@ -11,9 +11,10 @@ export struct ExpRow {
     period: string,        // "mar 2022 – atual · 3 anos e 10 meses"
     range: string,         // "mar 2022 – atual"
     duration: string,      // "3 anos e 10 meses"
-    bullets: [string],     // activities and achievements, one per line
-    bullets-short: [string], // the first three, shown while the row is collapsed
-    skills: [string],
+    activities: string,    // one per line, in the profile's Markdown
+    activities-short: string, // the first three, shown while the row is collapsed
+    lines: int,
+    skills-text: string,   // "4 competências demonstradas" ("" when none)
 }
 
 export struct EduRow {
@@ -34,17 +35,14 @@ export struct ProjRow {
     description: string,
     url: string,           // opened in the browser
     url-label: string,     // shown without the scheme
-    skills: [string],
+    skills-text: string,   // "2 competências demonstradas" ("" when none)
 }
 
 export struct SkillRow {
     id: string,
     name: string,
     aliases: string,       // "Também: React.js, ReactJS" or "Sem outros nomes"
-    evidence: string,      // "2 evidências" or "Sem evidência"
-    place: string,         // "1 experiência · 1 projeto" or "Ligue a uma experiência ou projeto"
-    has-evidence: bool,
-    where-names: [string], // organisations and projects where it was shown
+    places: string,        // "2 lugares" ("" when nothing shows it)
 }
 
 export struct LinkRow { id: string, title: string, type-label: string, url: string, url-label: string, note: string }
@@ -75,7 +73,8 @@ export global ProfileState {
     in-out property <string> skill-query;
     in property <[SkillRow]> skills-found;
     in property <string> skill-helper;
-    in-out property <int> skill-filter: 0;     // 0 all, 1 only skills without evidence
+    in-out property <int> skill-filter: 0;     // 0 with evidence, 1 without
+    in property <int> skills-shown;            // how many skills have evidence
     in property <int> skills-none;             // how many skills have no evidence
     callback skill-search();
     // One-line summary at the left of each tab's toolbar (text built in Rust, with plurals).

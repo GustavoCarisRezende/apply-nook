@@ -19,11 +19,16 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use super::builder::text::{self, section_from_index, section_index};
 use crate::ctx::AppCtx;
 use crate::i18n::{self, Lang};
-use crate::{AppWindow, Nav, NavParams, Page, ReviewChip, ReviewGap, ReviewItem, ReviewSection, ReviewState};
+use crate::{
+    AppWindow, Nav, NavParams, Page, ReviewChip, ReviewFact, ReviewGap, ReviewItem, ReviewSection, ReviewState, ReviewStep,
+    ReviewStrength,
+};
 
 thread_local! {
     /// Revision shown (id, optimistic version), for the callbacks.
     static CURRENT: RefCell<Option<(String, i64)>> = const { RefCell::new(None) };
+    /// What the draft items on screen were built from.
+    static DRAFT_SHOWN: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 fn current() -> Option<(String, i64)> {
@@ -81,6 +86,22 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
             crate::nav::go(&app, &ctx, Page::Analysis, params, true);
         });
     }
+    {
+        let weak = app.as_weak();
+        let ctx = ctx.clone();
+        st.on_open_version(move || {
+            let Some(app) = weak.upgrade() else { return };
+            let st = app.global::<ReviewState>();
+            let application = st.get_application_id();
+            let Some(latest) = latest_revision(&ctx.store, &application) else { return };
+            let params = NavParams { application_id: application, revision_id: latest.id.into(), ..Default::default() };
+            crate::nav::go(&app, &ctx, Page::Review, params, true);
+        });
+    }
+}
+
+fn latest_revision(store: &Store, application_id: &str) -> Option<Revision> {
+    store.list_revisions(application_id).ok()?.into_iter().next()
 }
 
 /// Navigation into the review: resets the transient UI state, then fills it.
@@ -92,6 +113,9 @@ pub fn enter(app: &AppWindow, ctx: &Rc<AppCtx>, _params: &NavParams) {
     st.set_edit_text("".into());
     st.set_confirm_open(false);
     st.set_action_error("".into());
+    st.set_tab(0);
+    // The version on screen stays on screen: a newer one only shows the banner.
+    CURRENT.with(|c| *c.borrow_mut() = None);
     refresh(app, ctx);
 }
 
@@ -162,6 +186,13 @@ fn load_revision(store: &Store, params: &NavParams) -> apply_nook_core::Result<R
     if !params.revision_id.is_empty() {
         return store.get_revision(params.revision_id.as_str());
     }
+    if let Some((id, _)) = current() {
+        if let Ok(rev) = store.get_revision(&id) {
+            if rev.application_id == params.application_id.as_str() {
+                return Ok(rev);
+            }
+        }
+    }
     store
         .list_revisions(params.application_id.as_str())?
         .into_iter()
@@ -230,23 +261,128 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.set_notice_text(nx.into());
 
     fill_changes(&st, ctx, &rev, &diff, &profile, lang);
-    fill_draft(&st, &rev, &diff, &profile, &stale, lang);
+    // Rebuilding the draft items takes the cursor out of an open text editor, and every
+    // write from another process refreshes (the MCP service beats every 20 s): rebuild only
+    // when what they show changed.
+    let shown = format!("{:?}", (&rev.id, rev.version, &diff, &stale, &profile, lang));
+    if DRAFT_SHOWN.with(|d| d.replace(shown.clone())) != shown {
+        fill_draft(&st, &rev, &diff, &profile, &stale, lang);
+    }
     fill_approval(&st, ctx, &rev, gaps.len(), offset, today, lang);
     fill_gaps(&st, &gaps, comparison.as_ref(), lang);
+    fill_strengths(&st, comparison.as_ref(), lang);
+    fill_newer(&st, ctx, &rev, offset, today, lang);
+    fill_job(&st, ctx, &rev.application_id, lang);
+}
+
+fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(rows))
+}
+
+/// Banner when a later version exists (usually saved by the agent while this one is open).
+fn fill_newer(st: &ReviewState, ctx: &Rc<AppCtx>, rev: &Revision, offset: chrono::FixedOffset, today: chrono::NaiveDate, lang: Lang) {
+    let Some(newer) = latest_revision(&ctx.store, &rev.application_id).filter(|n| !rev.is_latest && n.number > rev.number) else {
+        st.set_newer_number(0);
+        return;
+    };
+    let when = text::when_text(newer.created_at, offset, today, lang);
+    let by_agent = matches!(newer.origin, Origin::Mcp { .. });
+    let n = newer.number;
+    st.set_newer_number(n as i32);
+    st.set_newer_title(
+        match (by_agent, lang) {
+            (true, Lang::PtBr) => format!("O agente salvou a versão {n} {when}."),
+            (true, Lang::EnUs) => format!("The agent saved version {n} {when}."),
+            (false, Lang::PtBr) => format!("A versão {n} foi criada {when}."),
+            (false, Lang::EnUs) => format!("Version {n} was created {when}."),
+        }
+        .into(),
+    );
+    st.set_newer_text(
+        match lang {
+            Lang::PtBr => format!("Você está vendo a versão {}, que fica no histórico: só a mais recente pode ser aprovada. Ajustes no mesmo rascunho aparecem sozinhos.", rev.number),
+            Lang::EnUs => format!("You are viewing version {}, which stays in the history: only the latest one can be approved. Changes to the same draft show up by themselves.", rev.number),
+        }
+        .into(),
+    );
+}
+
+fn fill_strengths(st: &ReviewState, comparison: Option<&RequirementsView>, lang: Lang) {
+    let rows: Vec<ReviewStrength> = match comparison {
+        Some(RequirementsView::Available { requirements, .. }) => requirements
+            .iter()
+            .filter(|r| r.status == SelectionStatus::InSelection)
+            .map(|r| {
+                let mut places: Vec<String> = Vec::new();
+                for e in r.evidence_in.iter().filter(|e| e.source.is_some()) {
+                    if !places.contains(&e.label) {
+                        places.push(e.label.clone());
+                    }
+                }
+                let evidence = if places.is_empty() {
+                    lang.pick("Evidência no texto do currículo.", "Evidence in the resume text.").to_string()
+                } else {
+                    format!("{}: {}", lang.pick("Evidência em", "Evidence in"), text::join_names(&places, lang))
+                };
+                ReviewStrength { kind: text::gap_kind(r.requirement.kind, lang).into(), quote: r.requirement.excerpt.clone().into(), evidence: evidence.into() }
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    st.set_strengths(model(rows));
+}
+
+/// The "Vaga" tab: description, stages and details of the application.
+fn fill_job(st: &ReviewState, ctx: &Rc<AppCtx>, application_id: &str, lang: Lang) {
+    let Ok(d) = ctx.store.application_detail(application_id) else { return };
+    match &d.description {
+        Some(desc) => {
+            st.set_job_meta(
+                match lang {
+                    Lang::PtBr => format!("Versão {} do anúncio · a mesma usada na comparação", desc.number),
+                    Lang::EnUs => format!("Job ad version {} · the one used in the comparison", desc.number),
+                }
+                .into(),
+            );
+            st.set_job_text(desc.text.clone().into());
+        }
+        None => {
+            st.set_job_meta("".into());
+            st.set_job_text("".into());
+        }
+    }
+    let current_step = d.steps.iter().find(|s| !s.done).map(|s| s.id.clone());
+    let steps = d
+        .steps
+        .iter()
+        .map(|s| {
+            let state = if s.done {
+                lang.pick("Concluída", "Done")
+            } else if current_step.as_deref() == Some(s.id.as_str()) {
+                lang.pick("Atual", "Current")
+            } else {
+                lang.pick("Pendente", "Pending")
+            };
+            ReviewStep { name: s.display_title().into(), state: state.into() }
+        })
+        .collect();
+    st.set_job_steps(model(steps));
+    let a = &d.application;
+    let fact = |label: &str, value: Option<String>| {
+        let value = value.filter(|v| !v.trim().is_empty());
+        ReviewFact { label: label.into(), empty: value.is_none(), value: value.unwrap_or_else(|| lang.pick("Não informado", "Not informed").into()).into() }
+    };
+    let benefits = (!a.benefits.is_empty()).then(|| a.benefits.join(", "));
+    st.set_job_facts(model(vec![
+        fact(lang.pick("Local", "Location"), a.location.clone()),
+        fact(lang.pick("Vínculo", "Contract"), a.contract_type.clone()),
+        fact(lang.pick("Faixa salarial", "Salary range"), a.salary.clone()),
+        fact(lang.pick("Benefícios", "Benefits"), benefits),
+    ]));
 }
 
 /// Title and text of the status notice.
 fn notice_texts(rev: &Revision, offset: chrono::FixedOffset, today: chrono::NaiveDate, lang: Lang) -> (String, String) {
-    if !rev.is_latest {
-        return (
-            lang.pick("Existe uma versão mais nova deste currículo.", "There is a newer version of this resume.").into(),
-            lang.pick(
-                "Esta versão fica no histórico, sem alteração. Só a versão mais recente pode ser aprovada.",
-                "This version stays in the history, unchanged. Only the latest version can be approved.",
-            )
-            .into(),
-        );
-    }
     match (&rev.approval, &rev.last_approval) {
         (Some(a), _) => (
             match lang {
@@ -386,10 +522,9 @@ fn fill_changes(st: &ReviewState, ctx: &Rc<AppCtx>, rev: &Revision, diff: &Revis
     st.set_changes_note(note.into());
 }
 
-/// Lines of an item: adjusted text or profile text, one per line.
-fn item_lines(profile: &Profile, source: &SourceRef, adjusted: Option<&String>) -> Vec<String> {
-    let text = adjusted.cloned().or_else(|| profile_text(profile, source)).unwrap_or_default();
-    text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect()
+/// Text of an item: the adjusted one or the profile's.
+fn item_text(profile: &Profile, source: &SourceRef, adjusted: Option<&String>) -> String {
+    adjusted.cloned().or_else(|| profile_text(profile, source)).unwrap_or_default()
 }
 
 /// Title, supporting line and "Fonte" path of a draft item (review wording).
@@ -482,7 +617,7 @@ fn fill_draft(st: &ReviewState, rev: &Revision, diff: &RevisionDiff, profile: &P
                         id: i.source.id.clone().into(),
                         title: title.into(),
                         meta: meta.into(),
-                        lines: strings(item_lines(profile, &i.source, i.adjusted_text.as_ref())),
+                        text: item_text(profile, &i.source, i.adjusted_text.as_ref()).into(),
                         change,
                         can_edit: matches!(s.kind, ResumeSection::Experience | ResumeSection::Projects),
                         source: source.into(),
@@ -568,6 +703,16 @@ fn fill_approval(st: &ReviewState, ctx: &Rc<AppCtx>, rev: &Revision, gap_count: 
 /// Guidance of one gap and which link it offers (1 notifications, 2 profile).
 fn gap_text(g: &Gap, lang: Lang) -> (String, i32) {
     let missing = text::join_names(&g.missing, lang);
+    if g.status == SelectionStatus::Partial && g.missing.is_empty() && !g.listed_only.is_empty() {
+        let listed = text::join_names(&g.listed_only, lang);
+        return (
+            match lang {
+                Lang::PtBr => format!("{listed} só aparece na lista de competências. Descreva como você usou numa experiência ou projeto."),
+                Lang::EnUs => format!("{listed} only appears in the skills list. Describe how you used it in an experience or project."),
+            },
+            2,
+        );
+    }
     if g.agent_suggestion_pending {
         return (
             match lang {
@@ -638,7 +783,13 @@ fn fill_gaps(st: &ReviewState, gaps: &[Gap], comparison: Option<&RequirementsVie
         .iter()
         .map(|g| {
             let (t, link) = gap_text(g, lang);
-            ReviewGap { kind: text::gap_kind(g.requirement.kind, lang).into(), quote: g.requirement.excerpt.clone().into(), text: t.into(), link }
+            ReviewGap {
+                kind: text::gap_kind(g.requirement.kind, lang).into(),
+                quote: g.requirement.excerpt.clone().into(),
+                text: t.into(),
+                link,
+                status: text::selection_status(g.status, lang).1.into(),
+            }
         })
         .collect();
     st.set_gaps(ModelRc::new(VecModel::from(rows)));

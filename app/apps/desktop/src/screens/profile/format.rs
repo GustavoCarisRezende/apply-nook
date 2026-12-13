@@ -94,32 +94,6 @@ pub fn join_dot<I: IntoIterator<Item = String>>(parts: I) -> String {
     parts.into_iter().filter(|p| !p.trim().is_empty()).collect::<Vec<_>>().join(" · ")
 }
 
-/// Evidence summary of a skill: ("2 evidências", "1 experiência · 1 projeto", true), or
-/// ("Sem evidência", "Ligue a uma experiência ou projeto", false).
-pub fn evidence_texts(experiences: usize, projects: usize, lang: Lang) -> (String, String, bool) {
-    let total = (experiences + projects) as i64;
-    if total == 0 {
-        return (
-            lang.pick("Sem evidência", "No evidence").to_owned(),
-            lang.pick("Ligue a uma experiência ou projeto", "Link it to an experience or project").to_owned(),
-            false,
-        );
-    }
-    let evidence = match lang {
-        Lang::PtBr => format!("{total} {}", i18n::plural(total, "evidência", "evidências")),
-        Lang::EnUs => format!("{total} {}", i18n::plural(total, "piece of evidence", "pieces of evidence")),
-    };
-    let (e, p) = (experiences as i64, projects as i64);
-    let mut parts = Vec::new();
-    if e > 0 {
-        parts.push(format!("{e} {}", lang.pick(i18n::plural(e, "experiência", "experiências"), i18n::plural(e, "experience", "experiences"))));
-    }
-    if p > 0 {
-        parts.push(format!("{p} {}", lang.pick(i18n::plural(p, "projeto", "projetos"), i18n::plural(p, "project", "projects"))));
-    }
-    (evidence, parts.join(" · "), true)
-}
-
 /// "Também: React.js, ReactJS" or "Sem outros nomes".
 pub fn aliases_text(aliases: &[String], lang: Lang) -> String {
     if aliases.is_empty() {
@@ -296,14 +270,7 @@ mod tests {
     }
 
     #[test]
-    fn evidence() {
-        assert_eq!(
-            evidence_texts(1, 1, Lang::PtBr),
-            ("2 evidências".into(), "1 experiência · 1 projeto".into(), true)
-        );
-        assert_eq!(evidence_texts(2, 0, Lang::PtBr).1, "2 experiências");
-        assert_eq!(evidence_texts(0, 0, Lang::PtBr).0, "Sem evidência");
-        assert!(!evidence_texts(0, 0, Lang::EnUs).2);
+    fn aliases() {
         assert_eq!(aliases_text(&["React.js".into(), "ReactJS".into()], Lang::PtBr), "Também: React.js, ReactJS");
     }
 

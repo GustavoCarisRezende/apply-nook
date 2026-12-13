@@ -287,7 +287,7 @@ fn run(case: &Case) {
     let reqs = extract_requirements(case.job, case.lang, &vocab);
     let lost: Vec<String> = case.lost.iter().map(|s| s.to_string()).collect();
     let profile: Vec<String> = case.profile.iter().map(|s| s.to_string()).collect();
-    let input = CompareInput { requirements: &reqs, pdf_text: &resume, lang: case.lang, vocab: &vocab, lost_fragments: &lost, profile_skills: &profile };
+    let input = CompareInput { requirements: &reqs, pdf_text: &resume, lang: case.lang, vocab: &vocab, lost_fragments: &lost, profile_skills: &profile, described_skills: None };
     let findings = compare_at(&input, 2026, 12);
 
     let summary: Vec<String> = findings
@@ -353,6 +353,6 @@ fn profile_vocabulary_extends_matching() {
     let vocab = merge_vocab(&[SkillVocab { name: "Camunda".into(), aliases: vec!["Camunda BPM".into()] }]);
     let reqs = extract_requirements("Requisitos\n- Experiência com Camunda", Lang::PtBr, &vocab);
     let text = "Desenvolvedora · 2020 – 2022\n• Orquestrei processos com Camunda BPM.";
-    let input = CompareInput { requirements: &reqs, pdf_text: text, lang: Lang::PtBr, vocab: &vocab, lost_fragments: &[], profile_skills: &[] };
+    let input = CompareInput { requirements: &reqs, pdf_text: text, lang: Lang::PtBr, vocab: &vocab, lost_fragments: &[], profile_skills: &[], described_skills: None };
     assert_eq!(compare_at(&input, 2026, 12)[0].classification, Covered);
 }

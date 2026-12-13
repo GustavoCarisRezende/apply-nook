@@ -266,6 +266,20 @@ macro_rules! str_enum {
     };
 }
 
+/// A child process that never opens a console window (on Windows a console program
+/// started by a windowed one would flash its own window).
+pub fn quiet_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,3 +307,4 @@ mod tests {
         );
     }
 }
+

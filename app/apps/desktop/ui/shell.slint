@@ -115,6 +115,7 @@ export component Sidebar inherits Rectangle {
                 NavItem { icon: Icons.briefcase; text: @tr("Candidaturas"); active: Nav.menu-page == Page.applications; clicked => { Nav.go(Page.applications); } }
                 NavItem { icon: Icons.user; text: @tr("Perfil profissional"); active: Nav.menu-page == Page.profile; clicked => { Nav.go(Page.profile); } }
                 NavItem { icon: Icons.archive; text: @tr("Arquivadas"); active: Nav.menu-page == Page.archived; clicked => { Nav.go(Page.archived); } }
+                NavItem { icon: Icons.lightbulb; text: @tr("Dicas de uso"); active: Nav.menu-page == Page.tips; clicked => { Nav.go(Page.tips); } }
             }
             VerticalLayout {
                 spacing: 2px;
@@ -199,6 +200,7 @@ export component TopBar inherits Rectangle {
             TopItem { icon: Icons.briefcase; text: @tr("Candidaturas"); active: Nav.menu-page == Page.applications; clicked => { Nav.go(Page.applications); } }
             TopItem { icon: Icons.user; text: @tr("Perfil profissional"); active: Nav.menu-page == Page.profile; clicked => { Nav.go(Page.profile); } }
             TopItem { icon: Icons.archive; text: @tr("Arquivadas"); active: Nav.menu-page == Page.archived; clicked => { Nav.go(Page.archived); } }
+            TopItem { icon: Icons.lightbulb; text: @tr("Dicas de uso"); active: Nav.menu-page == Page.tips; clicked => { Nav.go(Page.tips); } }
             TopItem { icon: Icons.plug; text: @tr("Agente e MCP"); active: Nav.menu-page == Page.agent; clicked => { Nav.go(Page.agent); } }
         }
         HorizontalLayout {

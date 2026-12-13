@@ -672,7 +672,8 @@ fn restart() {
     if let Some(db) = crate::arg_value(&args, "--db") {
         keep.extend(["--db".to_string(), db]);
     }
-    if let Ok(exe) = std::env::current_exe() {
+    // From an AppImage the running program is inside a temporary mount: start the file again.
+    if let Some(exe) = crate::service_ctl::appimage().or_else(|| std::env::current_exe().ok()) {
         let mut command = std::process::Command::new(exe);
         command.args(keep);
         #[cfg(unix)]

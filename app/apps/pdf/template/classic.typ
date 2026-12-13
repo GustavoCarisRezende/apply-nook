@@ -52,7 +52,20 @@
     }
   ]
   #if present(entry.text) { par[#entry.text] }
-  #if entry.bullets.len() > 0 { list(..entry.bullets.map(b => [#b])) }
+  // Consecutive list items share one list; a line written without "- " is a paragraph.
+  #{
+    let plain = entry.at("unmarked", default: ())
+    let items = ()
+    for (i, line) in entry.bullets.enumerate() {
+      if i in plain {
+        if items.len() > 0 { list(..items); items = () }
+        par[#line]
+      } else {
+        items.push([#line])
+      }
+    }
+    if items.len() > 0 { list(..items) }
+  }
   #if entry.tags.len() > 0 { par[#entry.tags.join(" · ")] }
 ]
 

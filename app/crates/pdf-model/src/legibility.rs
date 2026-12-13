@@ -154,7 +154,9 @@ fn fragments(doc: &ResumeDoc) -> Vec<Fragment> {
             if let Some(t) = &entry.text {
                 push(t, Role::Text);
             }
-            entry.bullets.iter().for_each(|b| push(b, Role::Bullet));
+            for (i, b) in entry.bullets.iter().enumerate() {
+                push(b, if entry.unmarked.contains(&i) { Role::Text } else { Role::Bullet });
+            }
             entry.tags.iter().for_each(|t| push(t, Role::Tag));
         }
     }

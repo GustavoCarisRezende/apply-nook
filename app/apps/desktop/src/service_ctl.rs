@@ -74,9 +74,50 @@ fn candidates() -> Vec<PathBuf> {
     out
 }
 
+/// The AppImage file this app runs from, if it does. Everything inside it is mounted in a
+/// temporary folder that goes away when the app closes.
+pub fn appimage() -> Option<PathBuf> {
+    std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file())
+}
+
+/// The programs shipped next to the app that are copied to the data folder.
+fn shipped_programs() -> Vec<(PathBuf, PathBuf)> {
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return Vec::new() };
+    let bin = apply_nook_core::db::default_data_dir().join("bin");
+    let pdf = format!("apply-nook-pdf{}", std::env::consts::EXE_SUFFIX);
+    [exe_name().to_string(), pdf]
+        .into_iter()
+        .map(|name| (dir.join(&name), bin.join(&name)))
+        .filter(|(from, _)| from.is_file())
+        .collect()
+}
+
+/// Copies the shipped programs that differ from the copies in the data folder, through a
+/// temporary file so a failure never leaves a truncated program.
+fn copy_shipped() -> std::io::Result<()> {
+    for (from, to) in shipped_programs() {
+        if std::fs::read(&from).ok() == std::fs::read(&to).ok() {
+            continue;
+        }
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = to.with_extension("new");
+        std::fs::copy(&from, &tmp)?;
+        std::fs::rename(&tmp, &to)?;
+    }
+    Ok(())
+}
+
 /// The path shown in the client instructions: the installed copy (it stays put when the app
-/// moves), else the located binary, else its bare name.
+/// moves), else the located binary, else its bare name. From an AppImage the copy is made
+/// first, so an agent is never pointed at the temporary mount.
 pub fn display_path() -> String {
+    if appimage().is_some() {
+        if let Err(e) = copy_shipped() {
+            eprintln!("service: could not copy the programs out of the AppImage: {e}");
+        }
+    }
     let installed = apply_nook_core::db::default_data_dir().join("bin").join(exe_name());
     Some(installed)
         .filter(|p| p.is_file())
@@ -255,7 +296,18 @@ pub fn update_installed(store: std::sync::Arc<apply_nook_core::Store>) {
     use apply_nook_core::mcp::ServiceState;
     use apply_nook_core::db::{default_data_dir, default_db_path};
     let enabled = store.service_status().is_ok_and(|s| matches!(s.state, ServiceState::Active | ServiceState::Unavailable));
-    if store.path() != Some(default_db_path().as_path()) || !enabled {
+    if store.path() != Some(default_db_path().as_path()) {
+        return;
+    }
+    if !enabled {
+        // An agent connected from an AppImage runs the copy: keep it in step with the app.
+        if appimage().is_some() && default_data_dir().join("bin").join(exe_name()).is_file() {
+            std::thread::spawn(|| {
+                if let Err(e) = copy_shipped() {
+                    eprintln!("service: could not update the copied programs: {e}");
+                }
+            });
+        }
         return;
     }
     let installed = default_data_dir().join("bin").join(exe_name());
@@ -290,7 +342,7 @@ pub fn busy() -> bool {
 }
 
 fn run(bin: &Path, action: Action, deliver: &dyn Fn(Event)) -> Result<(), Failure> {
-    let mut child = Command::new(bin)
+    let mut child = apply_nook_core::util::quiet_command(bin)
         .arg(action.arg())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

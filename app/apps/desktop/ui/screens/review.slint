@@ -6,12 +6,12 @@ import { Nav, Page } from "../nav.slint";
 import {
     Icon, CheckBox, PrimaryButton, SecondaryButton, LinkButton, IconButton, Card, Panel, TextArea,
     Badge, BadgeTone, Tag, TagTone, CountPill, CountPillKind, Notice, OverlayLayer, Dialog,
-    CopyableReference, FactRow
+    CopyableReference, FactRow, SectionTabs, MarkdownView, MarkdownArea
 } from "../components/lib.slint";
 import { Breadcrumb } from "builder.slint";
-import { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap } from "review/state.slint";
+import { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap, ReviewStrength, ReviewStep, ReviewFact } from "review/state.slint";
 
-export { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap }
+export { ReviewState, ReviewItem, ReviewChip, ReviewSection, ReviewGap, ReviewStrength, ReviewStep, ReviewFact }
 
 // "Fonte: Perfil › seção › item" (12.5px muted with a link icon).
 component SourceLine inherits HorizontalLayout {
@@ -65,15 +65,7 @@ component DraftItemCard inherits Rectangle {
                 }
             }
         }
-        if !root.editing && root.it.lines.length > 0: VerticalLayout {
-            spacing: 4px;
-            for ln in root.it.lines: HorizontalLayout {
-                spacing: 8px;
-                padding-left: 4px;
-                Text { text: "•"; font-size: 14px; color: Theme.text; vertical-alignment: top; }
-                Text { text: ln; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
-            }
-        }
+        if !root.editing && root.it.text != "": MarkdownView { source: root.it.text; }
         if root.editing: Rectangle {
             border-radius: 8px;
             border-width: 1px;
@@ -82,9 +74,9 @@ component DraftItemCard inherits Rectangle {
             VerticalLayout {
                 padding: 14px;
                 spacing: 10px;
-                TextArea {
-                    label: root.it.kind == 0 ? @tr("Texto desta versão (um item por linha)") : @tr("Texto desta versão");
-                    hint: @tr("Mantenha cargos, datas e resultados como estão no perfil. Ajustar o texto aqui não altera o perfil.");
+                MarkdownArea {
+                    label: @tr("Texto desta versão");
+                    hint: @tr("Mantenha cargos, datas e resultados como estão no perfil. Comece a linha com - para virar tópico. Ajustar o texto aqui não altera o perfil.");
                     min-lines: 5;
                     autofocus: true;
                     text <=> ReviewState.edit-text;
@@ -216,14 +208,26 @@ component ApprovalPanel inherits Panel {
     }
 }
 
+// Gaps are the points to act on: amber, apart from the strengths.
 component GapsPanel inherits Panel {
     spacing: 8px;
+    border-color: Theme.job-border;
     HorizontalLayout {
         spacing: 10px;
-        Text { text: @tr("Lacunas"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
         VerticalLayout {
             alignment: center;
-            CountPill { kind: CountPillKind.fraction; count: ReviewState.gaps.length; hide-zero: false; }
+            Icon { source: Icons.triangle-warning; width: 18px; height: 18px; tint: Theme.job; }
+        }
+        Text { text: @tr("Lacunas"); font-size: 15px; font-weight: 600; color: Theme.job; vertical-alignment: center; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 24px;
+                width: max(24px, n.preferred-width + 14px);
+                border-radius: 12px;
+                background: Theme.job-bg;
+                n := Text { text: ReviewState.gaps.length; font-size: 13px; font-weight: 700; color: Theme.job; }
+            }
         }
     }
     Text { text: ReviewState.gaps-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
@@ -234,7 +238,17 @@ component GapsPanel inherits Panel {
                 padding-top: i == 0 ? 8px : 14px;
                 padding-bottom: 14px;
                 spacing: 6px;
-                Text { text: g.kind; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: g.kind; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    Rectangle {
+                        height: 22px;
+                        width: chip.preferred-width + 16px;
+                        border-radius: 11px;
+                        background: Theme.job-bg;
+                        chip := Text { text: g.status; font-size: 12px; font-weight: 600; color: Theme.job; }
+                    }
+                }
                 Text { text: "“" + g.quote + "”"; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
                 Text { text: g.text; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
                 if g.link == 1: HorizontalLayout {
@@ -250,13 +264,83 @@ component GapsPanel inherits Panel {
     }
 }
 
+component StrengthsPanel inherits Panel {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.check-circle; width: 18px; height: 18px; tint: Theme.ok; }
+        }
+        Text { text: @tr("Pontos fortes"); font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            CountPill { kind: CountPillKind.fraction; count: ReviewState.strengths.length; hide-zero: false; }
+        }
+    }
+    Text { text: @tr("Pontos da vaga que este rascunho comprova."); font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+    VerticalLayout {
+        for g[i] in ReviewState.strengths: VerticalLayout {
+            if i > 0: Rectangle { height: 1px; background: Theme.border; }
+            VerticalLayout {
+                padding-top: i == 0 ? 8px : 14px;
+                padding-bottom: 14px;
+                spacing: 6px;
+                Text { text: g.kind; font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; color: Theme.muted; }
+                Text { text: "“" + g.quote + "”"; font-size: 14px; font-weight: 500; color: Theme.text; wrap: word-wrap; }
+                Text { text: g.evidence; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
 component SideColumn inherits VerticalLayout {
     spacing: 16px;
     alignment: start;
     accessible-role: groupbox;
-    accessible-label: @tr("Aprovação e lacunas");
+    accessible-label: @tr("Aprovação, lacunas e pontos fortes");
     ApprovalPanel { }
     GapsPanel { }
+    if ReviewState.strengths.length > 0: StrengthsPanel { }
+}
+
+// "Vaga" tab: the posting the comparison used, its stages and details.
+component JobPanel inherits Panel {
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text { text: @tr("Descrição da vaga"); font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            if ReviewState.job-meta != "": Text { text: ReviewState.job-meta; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: start;
+            SecondaryButton { text: @tr("Abrir a candidatura"); button-height: 36px; clicked => { Nav.open-application(ReviewState.application-id, false); } }
+        }
+    }
+    if ReviewState.job-text != "": MarkdownView { source: ReviewState.job-text; }
+    if ReviewState.job-text == "": Text { text: @tr("Sem descrição cadastrada"); font-size: 14px; font-italic: true; color: Theme.muted; }
+}
+
+component JobSide inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Panel {
+        title: @tr("Etapas do processo");
+        spacing: 10px;
+        if ReviewState.job-steps.length == 0: Text { text: @tr("Nenhuma etapa cadastrada."); font-size: 13.5px; font-italic: true; color: Theme.muted; wrap: word-wrap; }
+        for e in ReviewState.job-steps: HorizontalLayout {
+            spacing: 12px;
+            Text { text: e.name; font-size: 14px; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+            Text { text: e.state; font-size: 13px; color: Theme.muted; horizontal-alignment: right; }
+        }
+    }
+    Panel {
+        title: @tr("Detalhes da vaga");
+        spacing: 10px;
+        for f in ReviewState.job-facts: FactRow { label: f.label; value: f.value; empty: f.empty; label-width: 120px; }
+    }
 }
 
 component MainColumn inherits VerticalLayout {
@@ -339,21 +423,47 @@ export component ReviewScreen inherits VerticalLayout {
             }
         }
     }
-    if ReviewState.ready: Notice {
+    if ReviewState.ready && ReviewState.newer-number > 0: Notice {
+        title: ReviewState.newer-title;
+        text: ReviewState.newer-text;
+        SecondaryButton { text: @tr("Ver a versão {}", ReviewState.newer-number); clicked => { ReviewState.open-version(); } }
+    }
+    if ReviewState.ready && ReviewState.newer-number == 0: Notice {
         title: ReviewState.notice-title;
         text: ReviewState.notice-text;
         icon: ReviewState.state == 2 ? Icons.check-circle : Icons.info;
     }
-    if ReviewState.ready && root.two-cols: HorizontalLayout {
+    if ReviewState.ready: SectionTabs {
+        label: @tr("Seções da revisão");
+        items: [ { text: @tr("Currículo"), hide-count: true }, { text: @tr("Vaga"), hide-count: true } ];
+        current-index: ReviewState.tab;
+        selected(i) => { ReviewState.tab = i; }
+    }
+    if ReviewState.ready && ReviewState.tab == 0 && root.two-cols: HorizontalLayout {
         spacing: 20px;
         alignment: start;
         MainColumn { width: root.main-w; }
         SideColumn { width: root.side-w; }
     }
-    if ReviewState.ready && !root.two-cols: VerticalLayout {
+    if ReviewState.ready && ReviewState.tab == 0 && !root.two-cols: VerticalLayout {
         spacing: 16px;
         MainColumn { }
         SideColumn { }
+    }
+    if ReviewState.ready && ReviewState.tab == 1 && root.two-cols: HorizontalLayout {
+        spacing: 20px;
+        alignment: start;
+        VerticalLayout {
+            width: root.main-w;
+            alignment: start;
+            JobPanel { }
+        }
+        JobSide { width: root.side-w; }
+    }
+    if ReviewState.ready && ReviewState.tab == 1 && !root.two-cols: VerticalLayout {
+        spacing: 16px;
+        JobPanel { }
+        JobSide { }
     }
 }
 

@@ -16,7 +16,7 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import {
-    Field, TextArea, DateField, Select, CheckBox, SearchField, FieldLabel, SelectableTag,
+    Field, TextArea, DateField, Select, CheckBox, SearchField, FieldLabel, SelectableTag, MarkdownArea,
     SelectableTagKind, MutedText, Notice, NoticeTone, LinkButton, Drawer, FormGroup
 } from "../../components/lib.slint";
 import { ProfileState, EditKind } from "state.slint";
@@ -148,11 +148,11 @@ component ExperienceFields inherits VerticalLayout {
     }
     FormGroup {
         title: @tr("ATIVIDADES E REALIZAÇÕES");
-        TextArea {
+        MarkdownArea {
             label: @tr("Atividades e realizações");
             hide-label: true;
-            hint: @tr("Uma por linha. Resultados ajudam o comparador a ligar sua experiência aos requisitos da vaga.");
-            min-lines: 6;
+            hint: @tr("Uma por linha; comece com - para virar tópico. **Negrito** e *itálico* não saem no PDF. Resultados ajudam o comparador.");
+            min-lines: 8;
             text <=> ProfileState.f5;
         }
     }
@@ -214,7 +214,7 @@ component ProjectFields inherits VerticalLayout {
     }
     FormGroup {
         title: @tr("DESCRIÇÃO");
-        TextArea { label: @tr("Descrição e contribuição"); hide-label: true; min-lines: 5; text <=> ProfileState.f3; }
+        MarkdownArea { label: @tr("Descrição e contribuição"); hide-label: true; min-lines: 6; hint: @tr("Markdown: **negrito**, *itálico*, listas com - ou 1. No PDF o texto sai sem negrito e itálico."); text <=> ProfileState.f3; }
         Field { label: @tr("Link"); placeholder: @tr("Endereço do projeto"); text <=> ProfileState.f4; }
     }
     FormGroup {

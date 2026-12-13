@@ -75,6 +75,8 @@ pub enum EventData {
     ActionCompleted { action_id: String, description: String },
     /// The job description was edited (new version `number`).
     DescriptionEdited { description_id: String, number: u32 },
+    /// Only the formatting of a description changed; approvals were kept.
+    DescriptionFormatted { description_id: String, number: u32 },
     /// A submission was declared by the person or the agent.
     SubmissionRegistered {
         submission_id: String,

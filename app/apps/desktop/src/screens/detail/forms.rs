@@ -75,7 +75,7 @@ fn opt(text: slint::SharedString) -> Option<String> {
 fn open_url(_app: &AppWindow, _ctx: &Rc<AppCtx>) {
     let Some(url) = with_detail(|d| d.application.url.clone()).flatten().filter(|u| is_web_url(u)) else { return };
     #[cfg(target_os = "windows")]
-    let r = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    let r = apply_nook_core::util::quiet_command("cmd").args(["/C", "start", "", &url]).spawn();
     #[cfg(target_os = "macos")]
     let r = std::process::Command::new("open").arg(&url).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -322,9 +322,13 @@ fn save_desc(app: &AppWindow, ctx: &Rc<AppCtx>) {
     if unchanged {
         return;
     }
+    let previous = with_detail(|d| d.description.as_ref().map(|x| x.number)).flatten();
     match ctx.store.set_description(&app_id(), &text, &Origin::Ui) {
         Ok(desc) => {
             let t = match lang {
+                _ if previous == Some(desc.number) => {
+                    lang.pick("Formatação salva. As aprovações continuam valendo.", "Formatting saved. The approvals are still valid.").to_string()
+                }
                 Lang::PtBr => format!("Descrição salva como versão {} do anúncio.", desc.number),
                 Lang::EnUs => format!("Description saved as ad version {}.", desc.number),
             };

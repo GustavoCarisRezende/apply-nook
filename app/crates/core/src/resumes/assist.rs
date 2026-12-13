@@ -9,6 +9,7 @@ use crate::error::Result;
 use crate::model::Lang;
 use crate::profile::{self, Profile, ProfileItemKind, SourceRef};
 use apply_nook_ats::{self as ats, Condition, ItemSkills, Requirement, SelectionStatus};
+use apply_nook_pdf_model::{ResumeDoc, SectionKind};
 use serde::{Deserialize, Serialize};
 
 /// Minimum number of job skills an item must share to be suggested by the pilot.
@@ -48,6 +49,8 @@ pub struct RequirementView {
     pub out_of_selection: Vec<String>,
     /// Skills without evidence in the profile.
     pub no_evidence: Vec<String>,
+    /// Selected skills that only the skills list cites; the requirement is partial.
+    pub listed_only: Vec<String>,
     pub evidence_in: Vec<EvidenceLocation>,
     /// What "Incluir na seleção" selects: each missing skill and the first item linked to it.
     pub include: Vec<SourceRef>,
@@ -100,6 +103,9 @@ pub struct Gap {
     pub requirement: Requirement,
     pub status: SelectionStatus,
     pub missing: Vec<String>,
+    /// Skills the resume only lists, without describing them anywhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed_only: Vec<String>,
     pub agent_suggestion_pending: bool,
 }
 
@@ -155,7 +161,7 @@ fn selected_skill_names(profile: &Profile, content: &DraftContent) -> Vec<String
 fn job_skill_ids(profile: &Profile, text: &str, lang: Lang) -> Vec<String> {
     let vocab = ats::merge_vocab(&profile.vocab());
     let mut out = Vec::new();
-    for m in ats::find_mentions(text, lang.to_ats(), &vocab) {
+    for m in ats::find_mentions(&crate::markdown::unformatted(text), lang.to_ats(), &vocab) {
         if m.negated {
             continue;
         }
@@ -213,21 +219,60 @@ fn evidence_locations(profile: &Profile, content: &DraftContent, skill: &str) ->
     out
 }
 
+/// Skills the document mentions outside its skills section.
+pub(crate) fn described_skills(doc: &ResumeDoc, vocab: &[ats::SkillVocab], lang: Lang) -> Vec<String> {
+    let mut text: Vec<&str> = doc.headline.iter().map(String::as_str).collect();
+    for section in doc.sections.iter().filter(|s| s.kind != SectionKind::Skills) {
+        for e in &section.entries {
+            text.push(&e.title);
+            text.extend(e.subtitle.as_deref());
+            text.extend(e.text.as_deref());
+            text.extend(e.bullets.iter().chain(&e.tags).map(String::as_str));
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for m in ats::find_mentions(&text.join("\n"), lang.to_ats(), vocab) {
+        if !m.negated && !out.contains(&m.skill) {
+            out.push(m.skill);
+        }
+    }
+    out
+}
+
 fn requirement_view(
     profile: &Profile,
     content: &DraftContent,
     req: Requirement,
     selected: &[String],
+    described: &[String],
     pending_agent: &[String],
 ) -> RequirementView {
     let profile_skills = profile.skill_names();
-    let status = ats::selection_status(&req, selected, &profile_skills);
+    let mut status = ats::selection_status(&req, selected, &profile_skills);
     let skills = condition_skills(&req.condition);
+    let mut listed_only = Vec::new();
+    if status == SelectionStatus::InSelection
+        && ats::selection_status(&req, described, &profile_skills) != SelectionStatus::InSelection
+    {
+        status = SelectionStatus::Partial;
+        listed_only = skills
+            .iter()
+            .filter(|s| {
+                let one = |names: &[String]| {
+                    let single = Requirement { condition: Condition::Skill((*s).clone()), ..req.clone() };
+                    ats::selection_status(&single, names, &[]) == SelectionStatus::InSelection
+                };
+                one(selected) && !one(described)
+            })
+            .cloned()
+            .collect();
+    }
     let mut view = RequirementView {
         status,
         in_selection: Vec::new(),
         out_of_selection: Vec::new(),
         no_evidence: Vec::new(),
+        listed_only,
         evidence_in: Vec::new(),
         include: Vec::new(),
         agent_suggestion_pending: false,
@@ -273,9 +318,12 @@ pub(crate) fn requirements_in(
     let vocab = ats::merge_vocab(&profile.vocab());
     let selected = selected_skill_names(&profile, content);
     let pending = crate::notifications::pending_skill_suggestion_names(ctx)?;
-    let requirements: Vec<RequirementView> = ats::extract_requirements(&desc.text, job_lang.to_ats(), &vocab)
+    let kept = super::prune_missing(content.clone(), &profile);
+    let doc = super::build_doc(&super::snapshot::resolve(&profile, &kept)?, lang);
+    let described = described_skills(&doc, &vocab, job_lang);
+    let requirements: Vec<RequirementView> = ats::extract_requirements(&crate::markdown::unformatted(&desc.text), job_lang.to_ats(), &vocab)
         .into_iter()
-        .map(|r| requirement_view(&profile, content, r, &selected, &pending))
+        .map(|r| requirement_view(&profile, content, r, &selected, &described, &pending))
         .collect();
     Ok(RequirementsView::Available {
         lang: job_lang,
@@ -372,6 +420,7 @@ pub(crate) fn gaps_in(ctx: &Ctx<'_>, rev: &Revision) -> Result<Vec<Gap>> {
                     .chain(r.no_evidence.iter())
                     .cloned()
                     .collect(),
+                listed_only: r.listed_only,
                 agent_suggestion_pending: r.agent_suggestion_pending,
                 status: r.status,
                 requirement: r.requirement,

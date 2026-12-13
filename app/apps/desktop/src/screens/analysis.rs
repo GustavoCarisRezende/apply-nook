@@ -435,6 +435,10 @@ fn reason_text(r: ReasonCode, lang: Lang) -> &'static str {
             "Tempo de experiência abaixo do mínimo pedido pela vaga.",
             "Experience below the minimum the job asks for.",
         ),
+        ReasonCode::ListedOnly => lang.pick(
+            "O PDF só cita a competência na lista de competências: nenhuma experiência ou projeto a descreve.",
+            "The PDF only cites the skill in the skills list: no experience or project describes it.",
+        ),
     }
 }
 
@@ -463,6 +467,8 @@ fn action_text(f: &Finding, pending: &[String], lang: Lang) -> (String, bool) {
     }
     let text = match (f.action, lang) {
         (ActionCode::None, _) => String::new(),
+        (ActionCode::DescribeInItem, Lang::PtBr) => format!("Descreva como você usou {args} numa experiência ou projeto e inclua numa nova versão."),
+        (ActionCode::DescribeInItem, Lang::EnUs) => format!("Describe how you used {args} in an experience or project and include it in a new version."),
         (ActionCode::AddFromProfile, Lang::PtBr) => format!("{args} está confirmado no perfil e não aparece neste PDF. Inclua numa nova versão."),
         (ActionCode::AddFromProfile, Lang::EnUs) => format!("{args} is confirmed in the profile and does not appear in this PDF. Include it in a new version."),
         (ActionCode::ConfirmInProfile, Lang::PtBr) => format!("Se você tem experiência com {args}, registre no perfil e inclua numa nova versão."),

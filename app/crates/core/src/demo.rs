@@ -37,12 +37,12 @@ pub struct DemoSummary {
 
 const ROTA_JOB: &str = "A Rota Fintech procura uma pessoa desenvolvedora front-end sênior para o time de pagamentos.\n\
 \n\
-Requisitos:\n\
+**Requisitos:**\n\
 - Experiência com React e TypeScript\n\
 - Conhecimento de acessibilidade (WCAG)\n\
 - Experiência com design systems\n\
 \n\
-Diferenciais:\n\
+**Diferenciais:**\n\
 - Testes automatizados com Jest ou Testing Library\n\
 - Experiência com GraphQL\n\
 - Experiência com produtos financeiros\n\
@@ -123,9 +123,9 @@ fn seed_profile(store: &Store) -> Result<Profile> {
             start: YearMonth::new(2022, 3),
             current: true,
             bullets: vec![
-                "Liderei a migração do checkout para React e TypeScript, usada por 2 milhões de clientes".into(),
-                "Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)".into(),
-                "Reduzi o tempo de carregamento do painel em 38% com divisão de código".into(),
+                "- Liderei a migração do checkout para **React** e **TypeScript**, usada por 2 milhões de clientes".into(),
+                "- Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)".into(),
+                "- Reduzi o tempo de carregamento do painel em 38% com divisão de código".into(),
             ],
             skill_ids: ids(&["React", "TypeScript", "Acessibilidade", "Design systems"]),
             ..Default::default()
@@ -139,8 +139,8 @@ fn seed_profile(store: &Store) -> Result<Profile> {
             start: YearMonth::new(2020, 2),
             end: YearMonth::new(2022, 2),
             bullets: vec![
-                "Desenvolvi telas de um app de reservas em Vue.js".into(),
-                "Implantei testes automatizados que cobriram 70% dos fluxos críticos".into(),
+                "- Desenvolvi telas de um app de reservas em Vue.js".into(),
+                "- Implantei testes automatizados que cobriram 70% dos fluxos críticos".into(),
             ],
             skill_ids: ids(&["Vue.js", "JavaScript", "Testes automatizados", "CSS"]),
             ..Default::default()
@@ -153,7 +153,7 @@ fn seed_profile(store: &Store) -> Result<Profile> {
             location: Some("Recife · Presencial".into()),
             start: YearMonth::new(2019, 1),
             end: YearMonth::new(2020, 1),
-            bullets: vec!["Construí sites institucionais responsivos para 12 clientes".into()],
+            bullets: vec!["- Construí sites institucionais responsivos para 12 clientes".into()],
             skill_ids: ids(&["JavaScript", "CSS"]),
             ..Default::default()
         })?
@@ -484,9 +484,9 @@ pub fn seed_demo(store: &Store, clock: &dyn Clock) -> Result<DemoSummary> {
     store.approve_revision(&v1.id, None, &UI)?;
     let mut c2 = content(&p, &[&p.vela, &p.ondas], &[&p.lib], &["React", "TypeScript", "Acessibilidade", "Design systems"]);
     c2.sections[0].items[0].adjusted_text = Some(
-        "Liderei a migração do checkout para React e TypeScript, usada por 2 milhões de clientes\n\
-         Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)\n\
-         Reduzi o tempo de carregamento do painel em 38% com divisão de código e cache"
+        "- Liderei a migração do checkout para **React** e **TypeScript**, usada por 2 milhões de clientes\n\
+         - Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)\n\
+         - Reduzi o tempo de carregamento do painel em 38% com divisão de código e cache"
             .into(),
     );
     let v2 = store.create_resume_version(&rota, DraftInput { content: c2, lang: None, ignored_suggestions: vec![] }, &UI)?;
@@ -516,10 +516,10 @@ pub fn seed_demo(store: &Store, clock: &dyn Clock) -> Result<DemoSummary> {
         &["React", "TypeScript", "Acessibilidade", "Design systems", "Testes automatizados", "GraphQL"],
     );
     c3.sections[0].items[0].adjusted_text = Some(
-        "Liderei a migração do checkout para React e TypeScript, usada por 2 milhões de clientes\n\
-         Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)\n\
-         Reduzi o tempo de carregamento do painel em 38% com divisão de código e cache\n\
-         Mentorei 3 pessoas desenvolvedoras no time de pagamentos"
+        "- Liderei a migração do checkout para **React** e **TypeScript**, usada por 2 milhões de clientes\n\
+         - Criei o design system da empresa com 40 componentes acessíveis (WCAG 2.1 AA)\n\
+         - Reduzi o tempo de carregamento do painel em 38% com divisão de código e cache\n\
+         - Mentorei 3 pessoas desenvolvedoras no time de pagamentos"
             .into(),
     );
     let v3 = store.create_resume_version(&rota, DraftInput { content: c3, lang: None, ignored_suggestions: vec![] }, &UI)?;

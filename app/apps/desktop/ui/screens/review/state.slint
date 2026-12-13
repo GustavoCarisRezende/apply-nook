@@ -6,7 +6,7 @@ export struct ReviewItem {
     id: string,
     title: string,
     meta: string,
-    lines: [string],      // bullets or paragraph lines
+    text: string,         // activities or description, in the profile's Markdown
     change: int,          // 0 none, 1 "Novo nesta versão", 2 "Texto ajustado"
     can-edit: bool,
     source: string,       // "Perfil › Experiências › Vela Pagamentos"
@@ -30,6 +30,25 @@ export struct ReviewGap {
     quote: string,
     text: string,
     link: int,            // 0 none, 1 "Ver nas notificações", 2 "Atualizar o perfil"
+    status: string,       // "Em parte", "Sem evidência no perfil"…
+}
+
+// A point of the job the draft supports.
+export struct ReviewStrength {
+    kind: string,
+    quote: string,
+    evidence: string,
+}
+
+export struct ReviewStep {
+    name: string,
+    state: string,
+}
+
+export struct ReviewFact {
+    label: string,
+    value: string,
+    empty: bool,
 }
 
 export global ReviewState {
@@ -77,6 +96,20 @@ export global ReviewState {
     // gaps
     in property <[ReviewGap]> gaps;
     in property <string> gaps-note;
+    in property <[ReviewStrength]> strengths;
+
+    in-out property <int> tab;            // 0 Currículo, 1 Vaga
+
+    // a newer version than the one shown (0 = this is the latest)
+    in property <int> newer-number;
+    in property <string> newer-title;
+    in property <string> newer-text;
+
+    // job tab
+    in property <string> job-meta;
+    in property <string> job-text;
+    in property <[ReviewStep]> job-steps;
+    in property <[ReviewFact]> job-facts;
 
     // confirmation
     in-out property <bool> confirm-open;
@@ -88,4 +121,5 @@ export global ReviewState {
     callback approve();
     callback go-builder();
     callback generate();
+    callback open-version();               // the newer one
 }

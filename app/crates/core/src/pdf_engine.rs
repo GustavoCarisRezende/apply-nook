@@ -9,7 +9,7 @@ use apply_nook_pdf_model::{
 use base64::Engine as _;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -110,7 +110,7 @@ impl HelperEngine {
 
     /// `apply-nook-pdf --version`.
     pub fn versions(&self) -> Result<EngineVersions> {
-        let out = Command::new(&self.path).arg("--version").output()?;
+        let out = crate::util::quiet_command(&self.path).arg("--version").output()?;
         if !out.status.success() {
             return Err(CoreError::Engine(String::from_utf8_lossy(&out.stderr).into_owned()));
         }
@@ -124,7 +124,7 @@ impl PdfEngine for HelperEngine {
             doc: doc.clone(),
             extraction_timeout_ms: self.extraction_timeout_ms,
         })?;
-        let mut child = Command::new(&self.path)
+        let mut child = crate::util::quiet_command(&self.path)
             .arg("generate")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -216,7 +216,7 @@ impl FakeEngine {
     pub fn versions(variant: u32) -> EngineVersions {
         EngineVersions {
             engine: format!("fake-engine {variant}"),
-            template: "classic-1".into(),
+            template: "classic-2".into(),
             fonts: "inter-4".into(),
             extractor: "fake-extract 1".into(),
             rules: apply_nook_pdf_model::RULES_VERSION.into(),

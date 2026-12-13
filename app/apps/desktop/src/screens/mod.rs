@@ -69,6 +69,7 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>, page: Page) {
         Page::Archived => archived::refresh(app, ctx),
         Page::Agent => agent::refresh(app, ctx),
         Page::Settings => settings::refresh(app, ctx),
+        Page::Tips => {} // static content
         Page::Catalog => catalog::refresh(app, ctx),
     }
 }

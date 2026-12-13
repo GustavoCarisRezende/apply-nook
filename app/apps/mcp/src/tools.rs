@@ -59,7 +59,7 @@ pub struct CreateApplicationParams {
     /// Where the posting was found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    /// Full job posting text (stored as data).
+    /// Full job posting text (stored as data), formatted in Markdown: keep every word of the posting and only mark its structure. Section titles in bold on their own line (**Requirements**), list items starting with "- " or "1. " (a line without the marker is shown as a plain paragraph), a blank line between sections. Only bold, italic, "- " and "1. " are drawn; no tables, code blocks or HTML.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,7 +200,7 @@ pub struct ChangesParams {
     pub details: Option<DetailsParams>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusChangeParams>,
-    /// New version of the job posting text (the previous version is kept; approvals that used it are withdrawn).
+    /// Job posting text in Markdown (same subset as in create_application: bold titles, "- " and "1. " lists). Changing only the formatting (same words, same lines) keeps the approvals; changing the words saves a new version and withdraws the approvals that used the previous one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -283,7 +283,7 @@ pub struct ProfileReviewParams {
 pub struct SuggestBulletsParams {
     /// Experience id from query_profile.
     pub experience_id: String,
-    /// What the person told you, in their words: one activity or result per bullet, 1 to 5 bullets of at most 300 characters. Never add facts, numbers or technologies the person did not state.
+    /// What the person told you, in their words: one activity or result per line, 1 to 5 lines of at most 300 characters. Start a line with "- " to make it a list item (the usual case); a line without it is a plain paragraph. **bold** and *italic* show in the app only. Never add facts, numbers or technologies the person did not state.
     pub bullets: Vec<String>,
     /// Existing skill ids (from query_profile) that these bullets show; they are linked to the experience on confirm.
     #[serde(default)]
@@ -334,7 +334,7 @@ pub struct SuggestAliasesParams {
 pub struct DraftItemParams {
     /// Profile item id from query_profile (its kind comes from the section).
     pub id: String,
-    /// Proposed wording: bullets (one per line) for an experience or description for a project. Omit to use the profile text.
+    /// Proposed wording: one activity per line for an experience (start a list item with "- ", as the profile text does; a line without it is a plain paragraph) or the description of a project. Omit to use the profile text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposed_text: Option<String>,
 }

@@ -407,7 +407,13 @@ fn card(ctx: &AppCtx, n: &Notification, changed: bool) -> NotifCard {
         }
         NotificationPayload::ProfileBulletsSuggestion { experience_label, bullets, skill_labels, .. } => {
             c.title = format!("{} {experience_label}", lang.pick("Novos itens para", "New bullets for")).into();
-            let list: Vec<String> = bullets.iter().map(|b| format!("• {b}")).collect();
+            let list: Vec<String> = bullets
+                .iter()
+                .map(|b| match apply_nook_core::markdown::activity_line(b) {
+                    (true, words) => format!("• {words}"),
+                    (false, words) => words,
+                })
+                .collect();
             let skills = if skill_labels.is_empty() {
                 String::new()
             } else {

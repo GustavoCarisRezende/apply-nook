@@ -275,6 +275,10 @@ str_enum! {
         ExperiencesAllReturned => "experiences_all_returned",
         /// `get_profile_review`: how to run the profile interview.
         ProfileInterview => "profile_interview",
+        /// Only the formatting of the description changed: approvals were kept.
+        FormattingKeptApprovals => "formatting_kept_approvals",
+        /// The words of the description changed: approvals that used it were withdrawn.
+        DescriptionChanged => "description_changed",
     }
 }
 

@@ -11,6 +11,7 @@ import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Nav, Page, NavParams } from "nav.slint";
 import { L10n, Locale, Util } from "l10n.slint";
+import { Markdown, MdBlock } from "components/markdown.slint";
 import { InputMask, AppStatus, WhenTone, PieSlice, LineSeries } from "types.slint";
 import { Shell, ServiceTone, Sidebar, TopBar } from "shell.slint";
 
@@ -26,11 +27,13 @@ import { ReviewScreen, ReviewState, ReviewOverlays } from "screens/review.slint"
 import { AnalysisScreen, AnalysisState, AnalysisOverlays, AnBanner, AnCheck, AnFilter, AnFinding, AnFact } from "screens/analysis.slint";
 import { ArchivedScreen, ArchivedState, ArchivedOverlays, ArchivedRow } from "screens/archived.slint";
 import { AgentScreen, AgentState, AgentOverlays } from "screens/agent.slint";
+import { TipsScreen } from "screens/tips.slint";
 import { SettingsScreen, SettingsState, SettingsOverlays, BackupCheck } from "screens/settings.slint";
 import { CatalogScreen, CatalogState, CatalogOverlays } from "screens/catalog.slint";
 
 // Everything Rust needs to reach.
 export { FocusTrap, Theme, Icons, Nav, Page, NavParams, L10n, Locale, Util, InputMask, AppStatus, WhenTone, PieSlice, LineSeries, Shell, ServiceTone }
+export { Markdown, MdBlock }
 export { FirstRunState, HomeState, NotificationsState, ApplicationsState, AppRow, DupItem, DetailState, ProfileState }
 export { BuilderState, ReviewState, AnalysisState, ArchivedState, ArchivedRow, AgentState, SettingsState, BackupCheck, CatalogState }
 export { NotifCard, NotifAction }
@@ -38,6 +41,7 @@ export { AnBanner, AnCheck, AnFilter, AnFinding, AnFact }
 
 export component AppWindow inherits Window {
     title: "Apply Nook";
+    icon: @image-url("../assets/icon-256.png");
     preferred-width: 1440px;
     preferred-height: 960px;
     min-width: 600px;
@@ -96,6 +100,7 @@ export component AppWindow inherits Window {
                     if Nav.page == Page.analysis: AnalysisScreen { avail: sv.avail; }
                     if Nav.page == Page.archived: ArchivedScreen { avail: sv.avail; }
                     if Nav.page == Page.agent: AgentScreen { avail: sv.avail; }
+                    if Nav.page == Page.tips: TipsScreen { avail: sv.avail; }
                     if Nav.page == Page.settings: SettingsScreen { avail: sv.avail; }
                     if Nav.page == Page.catalog: CatalogScreen { avail: sv.avail; }
                 }

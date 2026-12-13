@@ -137,8 +137,8 @@ export global DetailState {
     in property <string> desc-meta;
     in property <string> desc-text;
     in property <bool> desc-lang-unknown;
-    in-out property <bool> desc-expanded;
-    in-out property <bool> desc-view-open;  // read-only drawer opened from the next action
+    in-out property <int> tab;              // 0 Vaga, 1 Currículo e histórico
+    in property <int> docs-pending;         // submissions without the document sent
     in-out property <bool> desc-edit-open;
     in-out property <string> desc-edit-text;
     in property <bool> desc-has-approvals;

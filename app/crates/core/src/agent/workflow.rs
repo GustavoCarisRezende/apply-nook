@@ -180,8 +180,10 @@ fn registration_gaps(d: &ApplicationDetail) -> Vec<String> {
     let a = &d.application;
     let mut gaps = Vec::new();
     let blank = |v: &Option<String>| v.as_deref().is_none_or(|s| s.trim().is_empty());
-    if d.description.is_none() {
-        gaps.push("description".to_owned());
+    match &d.description {
+        None => gaps.push("description".to_owned()),
+        Some(x) if !crate::markdown::is_formatted(&x.text) => gaps.push("description_format".to_owned()),
+        Some(_) => {}
     }
     if d.steps.is_empty() {
         gaps.push("steps".to_owned());

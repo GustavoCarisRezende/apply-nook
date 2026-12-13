@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Apply Nook
+Comment=Job applications and resumes, on your computer
+Comment[pt_BR]=Candidaturas e currículos, no seu computador
+Exec=apply-nook
+Icon=apply-nook
+Categories=Office;
+Terminal=false
+StartupWMClass=apply-nook

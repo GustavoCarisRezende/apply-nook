@@ -163,7 +163,7 @@ fn cli_generate_and_version() {
     let out = Command::new(bin).arg("--version").output().unwrap();
     assert!(out.status.success());
     let versions: apply_nook_pdf_model::EngineVersions = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(versions.template, "classic-1");
+    assert_eq!(versions.template, "classic-2");
 
     let req = GenerateRequest { doc: fixture("resume-en-US.json"), extraction_timeout_ms: 20_000 };
     let mut child = Command::new(bin).arg("generate").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
@@ -182,9 +182,36 @@ fn ats_comparison_on_real_extracted_text() {
                - C++ ou Go\n\nDiferenciais\n- Experiência com Terraform";
     let vocab = merge_vocab(&[]);
     let reqs = extract_requirements(job, Lang::PtBr, &vocab);
-    let input = CompareInput { requirements: &reqs, pdf_text: &g.text, lang: Lang::PtBr, vocab: &vocab, lost_fragments: &[], profile_skills: &[] };
+    let input = CompareInput { requirements: &reqs, pdf_text: &g.text, lang: Lang::PtBr, vocab: &vocab, lost_fragments: &[], profile_skills: &[], described_skills: None };
     let classes: Vec<Classification> = compare_at(&input, 2026, 12).into_iter().map(|f| f.classification).collect();
     // Java: jan 2021 – atual (6 years); Kotlin+PostgreSQL in the 2018–2020 entry;
     // C++ in the first entry; Terraform absent.
     assert_eq!(classes, vec![Classification::Covered, Classification::Covered, Classification::Covered, Classification::Missing]);
+}
+
+#[test]
+fn only_marked_lines_get_a_bullet() {
+    let doc = ResumeDoc {
+        lang: apply_nook_pdf_model::DocLang::EnUs,
+        name: "Ana Prado".into(),
+        headline: None,
+        contact: vec!["ana@example.com".into()],
+        sections: vec![DocSection {
+            kind: SectionKind::Experience,
+            title: "Experience".into(),
+            entries: vec![DocEntry {
+                title: "Developer".into(),
+                bullets: vec!["Payments team.".into(), "Built the checkout".into(), "Payments again.".into()],
+                unmarked: vec![0, 2],
+                ..Default::default()
+            }],
+        }],
+    };
+    let g = run(doc);
+    assert_eq!(g.legibility.verdict, LegibilityVerdict::Legible, "{:#?}\n{}", g.legibility, g.text);
+    let line = |words: &str| g.text.lines().find(|l| l.contains(words)).unwrap_or_else(|| panic!("{words:?} in:\n{}", g.text)).trim().to_owned();
+    assert_eq!(line("Payments team."), "Payments team.");
+    assert!(line("Built the checkout").starts_with('•'), "{}", g.text);
+    // A plain line right after a list item does not join it.
+    assert_eq!(line("Payments again."), "Payments again.");
 }

@@ -398,7 +398,7 @@ fn proposal(ctx: &Ctx<'_>, application_id: &str) -> Result<NewVersionProposal> {
 }
 
 /// Removes items whose source no longer exists in the profile.
-fn prune_missing(mut content: DraftContent, profile: &profile::Profile) -> DraftContent {
+pub(crate) fn prune_missing(mut content: DraftContent, profile: &profile::Profile) -> DraftContent {
     content
         .contact
         .link_ids

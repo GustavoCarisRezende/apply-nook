@@ -143,7 +143,7 @@ impl AgentSession<'_> {
                 if let Some(d) = self.store.current_description(app_id).agent(&conn)? {
                     if let Some(lang) = d.lang {
                         let vocab = ats::merge_vocab(&p.vocab());
-                        for q in ats::extract_requirements(&d.text, lang.to_ats(), &vocab) {
+                        for q in ats::extract_requirements(&crate::markdown::unformatted(&d.text), lang.to_ats(), &vocab) {
                             let required = matches!(q.kind, ats::ReqKind::Required);
                             for s in condition_skills(&q.condition) {
                                 match job.iter_mut().find(|(n, _)| normalize(n) == normalize(&s)) {

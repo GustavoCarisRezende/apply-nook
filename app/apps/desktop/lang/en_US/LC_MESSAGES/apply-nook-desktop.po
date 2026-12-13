@@ -102,14 +102,8 @@ msgstr "Invalid date. Use the format {}."
 msgid "Descrição e link podem ser completados depois."
 msgstr "Description and link can be added later."
 
-msgid "Detalhe da candidatura"
-msgstr "Application details"
-
 msgid "em andamento"
 msgstr "in progress"
-
-msgid "Em construção"
-msgstr "Under construction"
 
 msgid "Em preparação"
 msgstr "Preparing"
@@ -186,9 +180,6 @@ msgstr "Applications list"
 msgid "Menu principal"
 msgstr "Main menu"
 
-msgid "Montagem de currículo"
-msgstr "Resume builder"
-
 msgid "Muda os textos do app e a apresentação dos relatórios. Não muda o idioma dos currículos nem os trechos citados das vagas."
 msgstr "Changes the app's texts and how reports are presented. It does not change the language of your resumes or the quoted job ad excerpts."
 
@@ -251,9 +242,6 @@ msgstr "Any"
 
 msgid "Registros"
 msgstr "Records"
-
-msgid "Revisão de currículo"
-msgstr "Resume review"
 
 msgid "Salva"
 msgstr "Saved"
@@ -525,10 +513,6 @@ msgid "Concluir"
 msgstr "Done"
 
 #: ui/screens/agent.slint
-msgid "Teste a conexão. Uma conexão nova começa sem permissões: depois do teste, escolha o que o agente pode acessar."
-msgstr "Test the connection. A new connection starts without permissions: after the test, choose what the agent may access."
-
-#: ui/screens/agent.slint
 msgid "Desativar o serviço MCP?"
 msgstr "Disable the MCP service?"
 
@@ -567,10 +551,6 @@ msgstr "The command and the snippet include this connection's credential, shown 
 #: ui/screens/agent_parts.slint
 msgid "Aguardando a conexão…"
 msgstr "Waiting for the connection…"
-
-#: ui/screens/agent_parts.slint
-msgid "Testar a conexão"
-msgstr "Test the connection"
 
 #: ui/screens/analysis.slint
 msgid "No PDF"
@@ -873,10 +853,6 @@ msgid "Descrição e contribuição neste currículo"
 msgstr "Description and contribution in this resume"
 
 #: ui/screens/builder.slint
-msgid "Um item por linha. Ajustar o texto aqui não altera o perfil."
-msgstr "One item per line. Adjusting the text here doesn't change the profile."
-
-#: ui/screens/builder.slint
 msgid "Ajustar o texto aqui não altera o perfil."
 msgstr "Adjusting the text here doesn't change the profile."
 
@@ -1093,10 +1069,6 @@ msgid "Arquivar"
 msgstr "Archive"
 
 #: ui/screens/detail/header.slint
-msgid "etapas concluídas"
-msgstr "steps completed"
-
-#: ui/screens/detail/header.slint
 msgid "Ela não aparece na lista nem no Início, e as próximas ações não geram lembretes. O histórico, as versões e os envios continuam aqui."
 msgstr "It doesn't appear in the list or on Home, and next actions don't create reminders. History, versions and submissions are still here."
 
@@ -1185,10 +1157,6 @@ msgid "Mostrar menos"
 msgstr "Show less"
 
 #: ui/screens/detail/main_panels.slint
-msgid "Mostrar descrição completa"
-msgstr "Show full description"
-
-#: ui/screens/detail/main_panels.slint
 msgid "Esta candidatura ainda não tem a descrição da vaga. Cole o anúncio para guardar uma cópia, mesmo que o link expire, e comparar o currículo com a vaga."
 msgstr "This application has no job description yet. Paste the posting to keep a copy, even if the link expires, and to compare the resume with the job."
 
@@ -1275,18 +1243,6 @@ msgstr "Edit description"
 #: ui/screens/detail/overlays.slint
 msgid "Salvar descrição"
 msgstr "Save description"
-
-#: ui/screens/detail/overlays.slint
-msgid "As aprovações que usam a descrição atual serão retiradas"
-msgstr "Approvals that use the current description will be withdrawn"
-
-#: ui/screens/detail/overlays.slint
-msgid "Salvar cria uma nova versão do anúncio e guarda a anterior. As versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo."
-msgstr "Saving creates a new version of the posting and keeps the previous one. Resume versions approved with the current description need to be reviewed again."
-
-#: ui/screens/detail/overlays.slint
-msgid "Salvar cria uma nova versão do anúncio. A versão anterior fica guardada."
-msgstr "Saving creates a new version of the posting. The previous version is kept."
 
 #: ui/screens/detail/overlays.slint
 msgid "Texto do anúncio"
@@ -1541,10 +1497,6 @@ msgid "Criar currículo para esta vaga"
 msgstr "Create resume for this job"
 
 #: ui/screens/detail/side_panels.slint
-msgid "Criar nova versão"
-msgstr "Create new version"
-
-#: ui/screens/detail/side_panels.slint
 msgid "Envios"
 msgstr "Submissions"
 
@@ -1635,10 +1587,6 @@ msgstr "The service is installed and running. Choose the client to see how to co
 #: ui/screens/first_run.slint
 msgid "Cliente de IA"
 msgstr "AI client"
-
-#: ui/screens/first_run.slint
-msgid "Teste a conexão. Ela começa sem permissões: você escolhe o que o agente pode acessar."
-msgstr "Test the connection. It starts without permissions: you choose what the agent may access."
 
 #: ui/screens/first_run.slint
 msgid "Continuar"
@@ -1819,10 +1767,6 @@ msgid "Atividades e realizações"
 msgstr "Activities and achievements"
 
 #: ui/screens/profile/editor.slint
-msgid "Uma por linha. Resultados ajudam o comparador a ligar sua experiência aos requisitos da vaga."
-msgstr "One per line. Results help the comparator link your experience to the job requirements."
-
-#: ui/screens/profile/editor.slint
 msgid "Competências demonstradas"
 msgstr "Skills demonstrated"
 
@@ -1841,10 +1785,6 @@ msgstr "Start year"
 #: ui/screens/profile/editor.slint
 msgid "Ex.: 2014"
 msgstr "E.g. 2014"
-
-#: ui/screens/profile/editor.slint
-msgid "Ano de conclusão ou previsão"
-msgstr "Completion or expected year"
 
 #: ui/screens/profile/editor.slint
 msgid "Ex.: 2018"
@@ -1873,10 +1813,6 @@ msgstr "Project name"
 #: ui/screens/profile/editor.slint
 msgid "Contexto"
 msgstr "Context"
-
-#: ui/screens/profile/editor.slint
-msgid "Ex.: Projeto pessoal, Freelance, Pesquisa"
-msgstr "E.g. Personal project, Freelance, Research"
 
 #: ui/screens/profile/editor.slint
 msgid "Ano ou período"
@@ -2075,24 +2011,12 @@ msgid "Nenhum projeto cadastrado."
 msgstr "No projects yet."
 
 #: ui/screens/profile/sections.slint
-msgid "Cada competência mostra onde ela foi demonstrada. Os currículos usam essas evidências."
-msgstr "Each skill shows where it was demonstrated. Resumes use this evidence."
-
-#: ui/screens/profile/sections.slint
 msgid "Adicionar competência"
 msgstr "Add skill"
 
 #: ui/screens/profile/sections.slint
-msgid "Competências do perfil"
-msgstr "Profile skills"
-
-#: ui/screens/profile/sections.slint
 msgid "COMPETÊNCIA"
 msgstr "SKILL"
-
-#: ui/screens/profile/sections.slint
-msgid "EVIDÊNCIAS"
-msgstr "EVIDENCE"
 
 #: ui/screens/profile/sections.slint
 msgid "Editar competência {}"
@@ -2117,10 +2041,6 @@ msgstr "Edit link {}"
 #: ui/screens/profile/sections.slint
 msgid "Nenhum link cadastrado."
 msgstr "No links yet."
-
-#: ui/screens/profile/sections.slint
-msgid "Informações complementares"
-msgstr "Additional information"
 
 #: ui/screens/profile/sections.slint
 msgid "Idiomas"
@@ -2179,16 +2099,8 @@ msgid "Fechar o ajuste do texto de {}"
 msgstr "Close the text adjustment of {}"
 
 #: ui/screens/review.slint
-msgid "Texto desta versão (um item por linha)"
-msgstr "Text of this version (one item per line)"
-
-#: ui/screens/review.slint
 msgid "Texto desta versão"
 msgstr "Text of this version"
-
-#: ui/screens/review.slint
-msgid "Mantenha cargos, datas e resultados como estão no perfil. Ajustar o texto aqui não altera o perfil."
-msgstr "Keep roles, dates and results as they are in the profile. Adjusting the text here doesn't change the profile."
 
 #: ui/screens/review.slint
 msgid "Salvar ajuste"
@@ -2261,10 +2173,6 @@ msgstr "View in notifications"
 #: ui/screens/review.slint
 msgid "Atualizar o perfil"
 msgstr "Update the profile"
-
-#: ui/screens/review.slint
-msgid "Aprovação e lacunas"
-msgstr "Approval and gaps"
 
 #: ui/screens/review.slint
 msgid "Revisão da versão {}"
@@ -2771,17 +2679,11 @@ msgstr "PROJECT"
 msgid "Sem evidência"
 msgstr "No evidence"
 
-msgid "Sem evidência · ligar a uma experiência ou projeto"
-msgstr "No evidence · link to an experience or project"
-
 msgid "Sem período"
 msgstr "No period"
 
 msgid "Telefone não informado"
 msgstr "No phone provided"
-
-msgid "Todas"
-msgstr "All"
 
 msgid "Ver mais {}"
 msgstr "Show {} more"
@@ -2853,3 +2755,174 @@ msgstr "One per line. The AI agent fills them in from the job description, and y
 #: ui/screens/agent_parts.slint
 msgid "O que o agente poderá ler pode ser processado fora do seu computador, pelo provedor do cliente de IA. Ele receberá as cinco permissões; você pode desmarcar qualquer uma depois que ele conectar."
 msgstr "What the agent can read may be processed outside your computer, by the AI client's provider. It will receive all five permissions; you can uncheck any of them after it connects."
+
+msgid "Markdown: **negrito**, *itálico*, listas com - ou 1."
+msgstr "Markdown: **bold**, *italic*, lists with - or 1."
+
+msgid "Nada para mostrar."
+msgstr "Nothing to show."
+
+msgid "Lacunas ({})"
+msgstr "Gaps ({})"
+
+msgid "Pontos fortes ({})"
+msgstr "Strengths ({})"
+
+msgid "Mudar o texto retira as aprovações que usam a descrição atual"
+msgstr "Changing the text withdraws the approvals that use the current description"
+
+msgid "Mudar só a formatação as mantém. Mudando o texto, as versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo."
+msgstr "Changing only the formatting keeps them. If the text changes, resume versions approved with the current description need to be reviewed again."
+
+msgid "Mudar o texto cria uma nova versão do anúncio. A versão anterior fica guardada."
+msgstr "Changing the text creates a new ad version. The previous one is kept."
+
+msgid "Seções da candidatura"
+msgstr "Application sections"
+
+msgid "Vaga"
+msgstr "Job"
+
+msgid "Currículo e histórico"
+msgstr "Resume and history"
+
+msgid "Sugestões para o perfil neste pacote"
+msgstr "Profile suggestions in this batch"
+
+msgid "início do período"
+msgstr "start of the period"
+
+msgid "Uma por linha; comece com - para virar tópico. **Negrito** e *itálico* não saem no PDF. Resultados ajudam o comparador."
+msgstr "One per line; start with - to make it a bullet. **Bold** and *italic* do not appear in the PDF. Results help the comparator."
+
+msgid "Markdown: **negrito**, *itálico*, listas com - ou 1. No PDF o texto sai sem negrito e itálico."
+msgstr "Markdown: **bold**, *italic*, lists with - or 1. The PDF prints the text without bold and italic."
+
+msgid "Ligar a uma experiência ou projeto"
+msgstr "Link to an experience or project"
+
+msgid "Com evidência"
+msgstr "With evidence"
+
+msgid "Editar trabalho voluntário"
+msgstr "Edit volunteer work"
+
+msgid "Mantenha cargos, datas e resultados como estão no perfil. Comece a linha com - para virar tópico. Ajustar o texto aqui não altera o perfil."
+msgstr "Keep roles, dates and results as they are in the profile. Start a line with - to make it a bullet. Adjusting the text here does not change the profile."
+
+msgid "Pontos fortes"
+msgstr "Strengths"
+
+msgid "Pontos da vaga que este rascunho comprova."
+msgstr "Points of the job this draft supports."
+
+msgid "Aprovação, lacunas e pontos fortes"
+msgstr "Approval, gaps and strengths"
+
+msgid "Abrir a candidatura"
+msgstr "Open the application"
+
+msgid "Sem descrição cadastrada"
+msgstr "No description registered"
+
+msgid "Nenhuma etapa cadastrada."
+msgstr "No stage registered."
+
+msgid "Ver a versão {}"
+msgstr "See version {}"
+
+msgid "Seções da revisão"
+msgstr "Review sections"
+
+msgid "Currículo"
+msgstr "Resume"
+
+msgid "Copiar prompt"
+msgstr "Copy prompt"
+
+msgid "Cadastrar uma vaga"
+msgstr "Register a job"
+
+msgid "Envie o texto do anúncio. O agente cadastra a candidatura com os detalhes, os benefícios e as etapas, e formata a descrição."
+msgstr "Send the ad text. The agent registers the application with its details, benefits and stages, and formats the description."
+
+msgid "No Apply Nook, cadastre a vaga abaixo com cargo, empresa, local, modalidade, vínculo, faixa salarial, benefícios e etapas do processo que o anúncio informar. Formate a descrição em markdown. Não invente nada que não esteja no anúncio.\n\n[cole a vaga aqui]"
+msgstr "In Apply Nook, register the job below with the role, company, location, work mode, contract type, salary range, benefits and process stages the ad states. Format the description in markdown. Do not make up anything that is not in the ad.\n\n[paste the job here]"
+
+msgid "Montar o currículo para a vaga"
+msgstr "Build the resume for the job"
+
+msgid "O agente escolhe no seu perfil o que sustenta a vaga, grava o rascunho e conta o que ficou sem evidência."
+msgstr "The agent picks from your profile what supports the job, saves the draft and tells you what has no evidence."
+
+msgid "No Apply Nook, monte o currículo para a vaga de [cargo] na [empresa]. Use só fatos confirmados no meu perfil, inclua toda a minha formação e me diga quais requisitos ficaram como lacuna."
+msgstr "In Apply Nook, build the resume for the [role] job at [company]. Use only facts confirmed in my profile, include all my education and tell me which requirements remain as gaps."
+
+msgid "Revisar o perfil profissional"
+msgstr "Review the professional profile"
+
+msgid "O agente procura o que está pouco detalhado e entrevista você. O que ele escrever chega como sugestão para você aceitar."
+msgstr "The agent looks for what lacks detail and interviews you. What it writes arrives as a suggestion for you to accept."
+
+msgid "No Apply Nook, faça uma revisão do meu perfil profissional. Me entreviste sobre o que está pouco detalhado, uma pergunta por vez, e me mostre o texto antes de sugerir qualquer mudança."
+msgstr "In Apply Nook, review my professional profile. Interview me about what lacks detail, one question at a time, and show me the text before suggesting any change."
+
+msgid "Registrar o que aconteceu"
+msgstr "Record what happened"
+
+msgid "Conte a novidade em uma frase. O agente registra o retorno, ajusta a etapa e marca a próxima ação."
+msgstr "Tell the news in one sentence. The agent records the reply, adjusts the stage and sets the next action."
+
+msgid "No Apply Nook, atualize a candidatura da [empresa]: [o que aconteceu]. Registre o retorno, ajuste a etapa atual e defina a próxima ação com data."
+msgstr "In Apply Nook, update the [company] application: [what happened]. Record the reply, adjust the current stage and set the next action with a date."
+
+msgid "Preparar para a entrevista"
+msgstr "Prepare for the interview"
+
+msgid "Um roteiro a partir da vaga e do currículo que você enviou."
+msgstr "A script based on the job and the resume you sent."
+
+msgid "No Apply Nook, leia a candidatura da [empresa] e o currículo aprovado. Monte um roteiro para a entrevista: o que a vaga pede, onde o meu histórico comprova, quais são as lacunas e que perguntas esperar."
+msgstr "In Apply Nook, read the [company] application and the approved resume. Write an interview script: what the job asks for, where my history backs it up, what the gaps are and which questions to expect."
+
+msgid "Formatar vagas antigas"
+msgstr "Format old job ads"
+
+msgid "Para vagas cadastradas como um bloco de texto. Só muda a formatação, então as aprovações continuam valendo."
+msgstr "For jobs registered as one block of text. Only the formatting changes, so approvals stay valid."
+
+msgid "No Apply Nook, veja as minhas candidaturas cuja descrição não está formatada em markdown e formate, sem mudar o conteúdo."
+msgstr "In Apply Nook, check my applications whose description is not formatted in markdown and format it, without changing the content."
+
+msgid "Resumo da semana"
+msgstr "Week summary"
+
+msgid "O que está vencido, o que é para hoje e o que vem a seguir."
+msgstr "What is overdue, what is due today and what comes next."
+
+msgid "No Apply Nook, liste as minhas candidaturas ativas e me diga o que está vencido, o que é para hoje e o que vem nos próximos 7 dias."
+msgstr "In Apply Nook, list my active applications and tell me what is overdue, what is due today and what comes in the next 7 days."
+
+msgid "Gerar o PDF aprovado"
+msgstr "Generate the approved PDF"
+
+msgid "Depois de aprovar a versão, o agente pede a geração e traz o resultado da análise."
+msgstr "After you approve the version, the agent requests the generation and brings back the analysis result."
+
+msgid "No Apply Nook, gere o PDF da versão aprovada do currículo da vaga na [empresa] e me avise o resultado da análise."
+msgstr "In Apply Nook, generate the PDF of the approved resume version for the job at [company] and tell me the analysis result."
+
+msgid "Dicas de uso"
+msgstr "Usage tips"
+
+msgid "Pedidos prontos para o seu agente de IA. Copie, troque o que está entre colchetes e cole na conversa."
+msgstr "Ready-made requests for your AI agent. Copy one, replace what is in brackets and paste it into the conversation."
+
+msgid "Ainda não conectou um agente?"
+msgstr "Have not connected an agent yet?"
+
+msgid "Abrir Agente e MCP"
+msgstr "Open Agent and MCP"
+
+msgid "Uma por linha; comece com - para virar tópico. Ajustar o texto aqui não altera o perfil."
+msgstr "One per line; start with - to make it a bullet. Adjusting the text here does not change the profile."

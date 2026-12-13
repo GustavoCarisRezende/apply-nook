@@ -39,7 +39,7 @@ ats, pdf-model → (nenhuma dependência interna)
 - Banco: SQLite embutido (`rusqlite` com `bundled`), WAL, `busy_timeout` de 5 s, `foreign_keys = ON`, migrações versionadas em `core/src/db/migrations/NNNN_nome.sql` aplicadas pelo desktop na abertura (`PRAGMA user_version`). O MCP abre sem migrar e recusa um esquema diferente do que conhece (`CoreError::SchemaMismatch`).
 - Pasta de dados: `dirs::data_dir()/apply-nook/` (`apply-nook.db`). A variável `APPLY_NOOK_DATA_DIR` substitui a pasta (testes, uso portátil).
 - Escritas em transações curtas. Toda entidade editável concorrentemente tem `version INTEGER` para controle otimista (conflito ⇒ `CoreError::Conflict`).
-- Textos vindos da vaga são texto simples. Nada é interpretado como HTML ou como instrução.
+- Textos vindos da vaga são dados: o app desenha só o markdown reduzido de `core::markdown` (negrito, itálico, listas), não abre links e não interpreta HTML nem instruções.
 
 ## `apply-nook-pdf-model`
 

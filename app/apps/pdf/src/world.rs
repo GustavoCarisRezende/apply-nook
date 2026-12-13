@@ -8,7 +8,7 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
-/// Template "classic-1" (Typst source).
+/// Template "classic-2" (Typst source).
 pub const TEMPLATE: &str = include_str!("../template/classic.typ");
 
 /// Embedded Inter fonts (OFL, see `fonts/LICENSE.txt`).

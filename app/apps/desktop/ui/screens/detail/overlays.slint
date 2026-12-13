@@ -5,7 +5,7 @@ import { L10n } from "../../l10n.slint";
 import { AppStatus } from "../../types.slint";
 import {
     Icon, ButtonBase, OverlayLayer, Dialog, Drawer, Field, TextArea, DateField, Select, CheckBox,
-    RadioButton, IconButton, AddButton, StepCircle, StepState, MutedText, Notice, FieldMessage, FormGroup, Overline
+    RadioButton, IconButton, AddButton, StepCircle, StepState, MutedText, Notice, FieldMessage, FormGroup, Overline, MarkdownArea
 } from "../../components/lib.slint";
 import { DetailState, DetailDraftStep } from "state.slint";
 
@@ -131,15 +131,6 @@ export component DetailOverlays inherits OverlayLayer {
         AddButton { text: @tr("Adicionar etapa"); clicked => { DetailState.draft-add(); } }
     }
 
-    if DetailState.desc-view-open: Drawer {
-        left-edge: root.edge;
-        title: @tr("Descrição da vaga");
-        context: DetailState.desc-meta;
-        show-footer: false;
-        closed => { DetailState.desc-view-open = false; }
-        Text { text: DetailState.desc-text; font-size: 14px; color: Theme.text; wrap: word-wrap; }
-    }
-
     if DetailState.desc-edit-open: Drawer {
         left-edge: root.edge;
         title: DetailState.has-description ? @tr("Editar descrição") : @tr("Colar a descrição");
@@ -148,14 +139,14 @@ export component DetailOverlays inherits OverlayLayer {
         closed => { DetailState.desc-edit-open = false; }
         primary => { DetailState.save-description(); }
         if DetailState.desc-has-approvals: Notice {
-            title: @tr("As aprovações que usam a descrição atual serão retiradas");
-            text: @tr("Salvar cria uma nova versão do anúncio e guarda a anterior. As versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo.");
+            title: @tr("Mudar o texto retira as aprovações que usam a descrição atual");
+            text: @tr("Mudar só a formatação as mantém. Mudando o texto, as versões do currículo aprovadas com a descrição atual precisam ser revisadas de novo.");
         }
-        if !DetailState.desc-has-approvals: MutedText { text: @tr("Salvar cria uma nova versão do anúncio. A versão anterior fica guardada."); }
+        if !DetailState.desc-has-approvals: MutedText { text: @tr("Mudar o texto cria uma nova versão do anúncio. A versão anterior fica guardada."); }
         FormGroup {
             first: true;
             title: @tr("TEXTO DO ANÚNCIO");
-            TextArea {
+            MarkdownArea {
                 label: @tr("Texto do anúncio");
                 hide-label: true;
                 required: true;

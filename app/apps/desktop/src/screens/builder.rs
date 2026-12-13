@@ -22,7 +22,7 @@ use crate::ctx::AppCtx;
 use crate::i18n::Lang;
 use crate::{
     AppWindow, BuilderChip, BuilderContact, BuilderItem, BuilderReq, BuilderSection, BuilderState, Nav, NavParams,
-    Page, PreviewEntry, PreviewSection,
+    Page, PreviewEntry, PreviewLine, PreviewSection,
 };
 use text::{section_from_index, section_index};
 
@@ -59,7 +59,8 @@ struct Models {
     sections: Rc<VecModel<BuilderSection>>,
     items: [Rc<VecModel<BuilderItem>>; 5],
     chips: Rc<VecModel<BuilderChip>>,
-    reqs: Rc<VecModel<BuilderReq>>,
+    req_gaps: Rc<VecModel<BuilderReq>>,
+    req_strengths: Rc<VecModel<BuilderReq>>,
 }
 
 impl Models {
@@ -69,7 +70,8 @@ impl Models {
             sections: Rc::new(VecModel::default()),
             items: std::array::from_fn(|_| Rc::new(VecModel::default())),
             chips: Rc::new(VecModel::default()),
-            reqs: Rc::new(VecModel::default()),
+            req_gaps: Rc::new(VecModel::default()),
+            req_strengths: Rc::new(VecModel::default()),
         }
     }
 }
@@ -221,7 +223,8 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
         st.set_contact(ModelRc::from(m.contact.clone()));
         st.set_sections(ModelRc::from(m.sections.clone()));
         st.set_chips(ModelRc::from(m.chips.clone()));
-        st.set_reqs(ModelRc::from(m.reqs.clone()));
+        st.set_req_gaps(ModelRc::from(m.req_gaps.clone()));
+        st.set_req_strengths(ModelRc::from(m.req_strengths.clone()));
     });
 
     // Callback that mutates the session, clears the save error and re-renders.
@@ -1024,6 +1027,13 @@ fn requirement_detail(r: &RequirementView, lang: Lang) -> (String, String) {
                     .collect();
                 (format!("{} {}", lang.pick("Evidência em:", "Evidence in:"), j(&places)), String::new())
             }
+            SelectionStatus::Partial if !r.listed_only.is_empty() && r.out_of_selection.is_empty() && r.no_evidence.is_empty() => (
+                match lang {
+                    Lang::PtBr => format!("{} só aparece na lista de competências. Descreva como você usou numa experiência ou projeto.", j(&r.listed_only)),
+                    Lang::EnUs => format!("{} only appears in the skills list. Describe how you used it in an experience or project.", j(&r.listed_only)),
+                },
+                String::new(),
+            ),
             SelectionStatus::Partial => {
                 let mut d = vec![format!("{} {}.", lang.pick("Na seleção:", "In the selection:"), j(&r.in_selection))];
                 if !r.out_of_selection.is_empty() {
@@ -1081,8 +1091,8 @@ fn fill_requirements(st: &BuilderState, lang: Lang, view: Option<&RequirementsVi
             );
             st.set_req_note(
                 lang.pick(
-                    "Prévia pela seleção, a partir das competências ligadas a cada item. A análise definitiva é feita no texto do PDF gerado.",
-                    "Preview from the selection, based on the skills linked to each item. The definitive analysis is made on the text of the generated PDF.",
+                    "Prévia pela seleção. Uma competência que só aparece na lista conta como em parte. A análise definitiva é feita no texto do PDF gerado.",
+                    "Preview from the selection. A skill that only appears in the list counts as partly met. The definitive analysis is made on the text of the generated PDF.",
                 )
                 .into(),
             );
@@ -1120,11 +1130,12 @@ fn fill_requirements(st: &BuilderState, lang: Lang, view: Option<&RequirementsVi
             Vec::new()
         }
     };
-    MODELS.with(|m| sync(&m.reqs, rows));
-}
-
-fn strings(v: Vec<String>) -> ModelRc<SharedString> {
-    ModelRc::new(VecModel::from(v.into_iter().map(SharedString::from).collect::<Vec<_>>()))
+    // Status 0 = fully covered in the selection: a strength. Everything else is a gap.
+    let (strengths, gaps): (Vec<BuilderReq>, Vec<BuilderReq>) = rows.into_iter().partition(|r| r.status == 0);
+    MODELS.with(|m| {
+        sync(&m.req_gaps, gaps);
+        sync(&m.req_strengths, strengths);
+    });
 }
 
 /// "Prévia": the document built by the core from the live profile, in the resume language.
@@ -1149,7 +1160,13 @@ fn fill_preview(st: &BuilderState, ctx: &Rc<AppCtx>, content: &DraftContent, lan
                             (None, false) => e.tags.join(", "),
                             (None, true) => String::new(),
                         };
-                        PreviewEntry { title: e.title.clone().into(), sub: sub.into(), text: text.into(), bullets: strings(e.bullets.clone()) }
+                        PreviewEntry { title: e.title.clone().into(), sub: sub.into(), text: text.into(), bullets: ModelRc::new(VecModel::from(
+                            e.bullets
+                                .iter()
+                                .enumerate()
+                                .map(|(i, b)| PreviewLine { item: !e.unmarked.contains(&i), text: b.clone().into() })
+                                .collect::<Vec<_>>(),
+                        )) }
                     })
                     .collect::<Vec<_>>(),
             )),

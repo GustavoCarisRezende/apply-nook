@@ -9,7 +9,7 @@ pub mod setup;
 use std::rc::Rc;
 
 use apply_nook_core::profile::{education_level_text, experience_duration, Profile};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::ctx::AppCtx;
 use crate::i18n::Lang;
@@ -61,8 +61,12 @@ pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
     st.set_experiences(model(experience_rows(&profile, ctx.today(), lang)));
     st.set_education(model(education_rows(&profile, lang)));
     st.set_projects(model(project_rows(&profile, lang)));
-    st.set_skills(model(skill_rows(&profile, lang, "", false)));
-    st.set_skills_none(profile.skills.iter().filter(|s| s.experience_ids.is_empty() && s.project_ids.is_empty()).count() as i32);
+    let mut all = skill_rows(&profile, lang, "", false);
+    all.extend(skill_rows(&profile, lang, "", true));
+    st.set_skills(model(all));
+    let without = profile.skills.iter().filter(|s| s.experience_ids.is_empty() && s.project_ids.is_empty()).count();
+    st.set_skills_none(without as i32);
+    st.set_skills_shown((profile.skills.len() - without) as i32);
     set_summaries(&st, &profile, lang);
     search_skills(app, &profile, lang);
     st.set_links(model(link_rows(&profile, lang)));
@@ -166,10 +170,6 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
-fn strings(v: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
-    model(v.into_iter().map(SharedString::from).collect())
-}
-
 fn year(y: Option<i32>) -> String {
     y.map(|y| y.to_string()).unwrap_or_default()
 }
@@ -178,9 +178,14 @@ fn mini(id: &str, title: &str, meta: String) -> MiniRow {
     MiniRow { id: id.into(), title: title.into(), meta: meta.into() }
 }
 
-/// Names of the skills with these ids, in the given order (unknown ids are skipped).
-fn skill_names(profile: &Profile, ids: &[String]) -> ModelRc<SharedString> {
-    strings(ids.iter().filter_map(|id| profile.skill(id)).map(|s| s.name.clone()))
+/// "3 competências demonstradas" ("" when the item shows none).
+fn skills_text(profile: &Profile, ids: &[String], lang: Lang) -> String {
+    let n = ids.iter().filter(|id| profile.skill(id).is_some()).count() as i64;
+    match (n, lang) {
+        (0, _) => String::new(),
+        (_, Lang::PtBr) => format!("{n} {}", crate::i18n::plural(n, "competência demonstrada", "competências demonstradas")),
+        (_, Lang::EnUs) => format!("{n} {}", crate::i18n::plural(n, "skill shown", "skills shown")),
+    }
 }
 
 fn experience_rows(profile: &Profile, today: chrono::NaiveDate, lang: Lang) -> Vec<ExpRow> {
@@ -194,9 +199,10 @@ fn experience_rows(profile: &Profile, today: chrono::NaiveDate, lang: Lang) -> V
             period: format::experience_period(e.start, e.end, e.current, experience_duration(e, today), lang).into(),
             range: format::experience_range(e.start, e.end, e.current, lang).into(),
             duration: format::duration_text(experience_duration(e, today), lang).into(),
-            bullets: strings(e.bullets.iter().cloned()),
-            bullets_short: strings(e.bullets.iter().take(3).cloned()),
-            skills: skill_names(profile, &e.skill_ids),
+            activities: e.bullets.join("\n").into(),
+            activities_short: e.bullets.iter().take(3).cloned().collect::<Vec<_>>().join("\n").into(),
+            lines: e.bullets.len() as i32,
+            skills_text: skills_text(profile, &e.skill_ids, lang).into(),
         })
         .collect()
 }
@@ -226,7 +232,7 @@ fn education_rows(profile: &Profile, lang: Lang) -> Vec<EduRow> {
         .collect()
 }
 
-fn project_rows(profile: &Profile, _lang: Lang) -> Vec<ProjRow> {
+fn project_rows(profile: &Profile, lang: Lang) -> Vec<ProjRow> {
     profile
         .projects
         .iter()
@@ -241,7 +247,7 @@ fn project_rows(profile: &Profile, _lang: Lang) -> Vec<ProjRow> {
                 description: p.description.clone().unwrap_or_default().into(),
                 url_label: format::display_url(&url).into(),
                 url: url.into(),
-                skills: skill_names(profile, &p.skill_ids),
+                skills_text: skills_text(profile, &p.skill_ids, lang).into(),
             }
         })
         .collect()
@@ -252,7 +258,8 @@ fn search_skills(app: &AppWindow, profile: &Profile, lang: Lang) {
     let st = app.global::<ProfileState>();
     let query = st.get_skill_query().trim().to_owned();
     let found = skill_rows(profile, lang, &query, st.get_skill_filter() == 1);
-    st.set_skill_helper(search_text(found.len(), profile.skills.len(), &query, lang).into());
+    let in_tab = skill_rows(profile, lang, "", st.get_skill_filter() == 1).len();
+    st.set_skill_helper(search_text(found.len(), in_tab, &query, lang).into());
     st.set_skills_found(model(found));
 }
 
@@ -267,38 +274,27 @@ fn search_text(found: usize, total: usize, query: &str, lang: Lang) -> String {
     }
 }
 
-/// Names of the experiences (organisation) and projects where a skill was shown, without repeats.
-fn evidence_names(profile: &Profile, s: &apply_nook_core::profile::Skill) -> ModelRc<SharedString> {
-    let mut names: Vec<String> = Vec::new();
-    let from_experiences = s.experience_ids.iter().filter_map(|id| profile.experience(id)).map(|e| e.org.clone());
-    let from_projects = s.project_ids.iter().filter_map(|id| profile.project(id)).map(|p| p.name.clone());
-    for n in from_experiences.chain(from_projects) {
-        if !names.contains(&n) {
-            names.push(n);
-        }
-    }
-    strings(names)
-}
-
-/// Skills whose name or other names match `query` (ignoring case and accents; "" = all).
-/// `only_without` keeps just the skills with no evidence.
-fn skill_rows(profile: &Profile, lang: Lang, query: &str, only_without: bool) -> Vec<SkillRow> {
-    profile
+/// Skills of one tab (with or without evidence) whose name or other names match `query`
+/// (ignoring case and accents; "" = all), the most shown first, then by name.
+fn skill_rows(profile: &Profile, lang: Lang, query: &str, without: bool) -> Vec<SkillRow> {
+    let places = |s: &apply_nook_core::profile::Skill| s.experience_ids.len() + s.project_ids.len();
+    let mut skills: Vec<_> = profile
         .skills
         .iter()
         .filter(|s| crate::screens::builder::text::skill_matches(&s.name, &s.aliases, query))
-        .filter(|s| !only_without || (s.experience_ids.is_empty() && s.project_ids.is_empty()))
+        .filter(|s| (places(s) == 0) == without)
+        .collect();
+    skills.sort_by_key(|s| (std::cmp::Reverse(places(s)), crate::screens::builder::text::fold(&s.name)));
+    skills
+        .into_iter()
         .map(|s| {
-            let (evidence, place, has) = format::evidence_texts(s.experience_ids.len(), s.project_ids.len(), lang);
-            SkillRow {
-                where_names: evidence_names(profile, s),
-                id: s.id.clone().into(),
-                name: s.name.clone().into(),
-                aliases: format::aliases_text(&s.aliases, lang).into(),
-                evidence: evidence.into(),
-                place: place.into(),
-                has_evidence: has,
-            }
+            let n = places(s) as i64;
+            let text = match (n, lang) {
+                (0, _) => String::new(),
+                (_, Lang::PtBr) => format!("{n} {}", crate::i18n::plural(n, "lugar", "lugares")),
+                (_, Lang::EnUs) => format!("{n} {}", crate::i18n::plural(n, "place", "places")),
+            };
+            SkillRow { id: s.id.clone().into(), name: s.name.clone().into(), aliases: format::aliases_text(&s.aliases, lang).into(), places: text.into() }
         })
         .collect()
 }

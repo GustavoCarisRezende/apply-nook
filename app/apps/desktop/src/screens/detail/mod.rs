@@ -99,12 +99,11 @@ fn reset_transient(app: &AppWindow) {
     st.set_strip_title("".into());
     st.set_strip_text("".into());
     st.set_error_text("".into());
-    st.set_desc_expanded(false);
+    st.set_tab(app.global::<Nav>().get_params().tab);
     for close in [
         DetailState::set_comment_open,
         DetailState::set_steps_open,
         DetailState::set_fb_open,
-        DetailState::set_desc_view_open,
         DetailState::set_desc_edit_open,
         DetailState::set_sub_open,
         DetailState::set_det_open,

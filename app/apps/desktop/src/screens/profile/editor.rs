@@ -732,10 +732,16 @@ fn write(st: &ProfileState, ctx: &AppCtx, ed: &Editor, kind: EditKind) -> Result
                 experience_ids: selected_ids(ed, "e:"),
                 project_ids: selected_ids(ed, "p:"),
             };
-            match id {
+            // The saved skill stays visible: show the tab it now belongs to.
+            let without = input.experience_ids.is_empty() && input.project_ids.is_empty();
+            let saved = match id {
                 Some(id) => store.update_skill(id, input, rev).map(drop),
                 None => store.add_skill(input).map(drop),
+            };
+            if saved.is_ok() {
+                st.set_skill_filter(i32::from(without));
             }
+            saved
         }
         EditKind::Link => {
             let link_type = format::at_index(&format::LINK_TYPES, st.get_ed_choice()).unwrap_or(format::LINK_TYPES[0]);

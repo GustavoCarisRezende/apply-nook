@@ -1,5 +1,6 @@
-//! Versioned job descriptions. Editing keeps the previous version and withdraws
-//! approvals that used it.
+//! Versioned job descriptions, written as plain text or the Markdown subset of
+//! [`crate::markdown`]. Changing the words keeps the previous version and withdraws the
+//! approvals that used it; changing only the formatting rewrites the current version.
 
 use crate::applications;
 use crate::db::{Ctx, Store};
@@ -12,7 +13,8 @@ use chrono::{DateTime, Utc};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
-/// One version of the job description (plain text, never interpreted).
+/// One version of the job description (text and formatting only; nothing in it is
+/// followed or executed).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Description {
     pub id: String,
@@ -126,6 +128,26 @@ fn after_new_version(ctx: &Ctx<'_>, desc: &Description, origin: &Origin) -> Resu
     Ok(())
 }
 
+/// Same words and same requirements: only the formatting changed. Line breaks matter to
+/// the requirement reader, so comparing words alone is not enough.
+fn is_reformat(ctx: &Ctx<'_>, current: &Description, text: &str) -> Result<bool> {
+    use crate::markdown::{fingerprint, unformatted};
+    if fingerprint(&current.text) != fingerprint(text) {
+        return Ok(false);
+    }
+    let Some(lang) = current.lang else {
+        return Ok(true);
+    };
+    let vocab = apply_nook_ats::merge_vocab(&crate::profile::load(ctx)?.vocab());
+    let read = |t: &str| -> Vec<_> {
+        apply_nook_ats::extract_requirements(&unformatted(t), lang.to_ats(), &vocab)
+            .into_iter()
+            .map(|r| (r.kind, r.condition, r.min_years))
+            .collect()
+    };
+    Ok(read(&current.text) == read(text))
+}
+
 fn is_used(ctx: &Ctx<'_>, description_id: &str) -> Result<bool> {
     let n: i64 = ctx.query_row(
         "SELECT (SELECT COUNT(*) FROM approvals WHERE description_id = ?1)
@@ -139,7 +161,8 @@ fn is_used(ctx: &Ctx<'_>, description_id: &str) -> Result<bool> {
 impl Store {
     /// Saves a new description text for the application. The previous version is kept;
     /// approvals of this application are withdrawn (they used the old text).
-    /// Saving the same text again is a no-op.
+    /// Saving the same text again is a no-op, and a change of formatting only (same
+    /// words) rewrites the current version and keeps the approvals.
     pub fn set_description(
         &self,
         application_id: &str,
@@ -152,6 +175,17 @@ impl Store {
             if let Some(cur) = current(ctx, application_id)? {
                 if cur.text == text {
                     return Ok(cur);
+                }
+                if is_reformat(ctx, &cur, &text)? {
+                    ctx.execute("UPDATE descriptions SET text = ?2 WHERE id = ?1", params![cur.id, text])?;
+                    applications::touch(ctx, application_id)?;
+                    events::record(
+                        ctx,
+                        application_id,
+                        origin,
+                        &EventData::DescriptionFormatted { description_id: cur.id.clone(), number: cur.number },
+                    )?;
+                    return get(ctx, &cur.id);
                 }
             }
             let desc = insert_row(ctx, application_id, &text, detect_lang(&text), false, origin)?;

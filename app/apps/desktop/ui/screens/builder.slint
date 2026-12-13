@@ -5,15 +5,15 @@ import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
 import {
     Icon, ButtonBase, FocusRing, PrimaryButton, SecondaryButton, LinkButton, IconButton, Card, Panel,
-    Select, SearchField, TextArea, SectionTabs, SelectableTag, SelectableTagKind, Badge, BadgeTone,
+    Select, SearchField, MarkdownArea, SectionTabs, SelectableTag, SelectableTagKind, Badge, BadgeTone,
     Notice, OverlayLayer, Dialog, HelpButton, HelpTone, Overline, MutedText
 } from "../components/lib.slint";
 import {
     BuilderState, BuilderContact, BuilderItem, BuilderSection, BuilderChip, BuilderReq,
-    PreviewEntry, PreviewSection
+    PreviewEntry, PreviewLine, PreviewSection
 } from "builder/state.slint";
 
-export { BuilderState, BuilderContact, BuilderItem, BuilderSection, BuilderChip, BuilderReq, PreviewEntry, PreviewSection }
+export { BuilderState, BuilderContact, BuilderItem, BuilderSection, BuilderChip, BuilderReq, PreviewEntry, PreviewLine, PreviewSection }
 
 // "Candidaturas / cargo / atual" trail (also used by the review screen).
 export component Breadcrumb inherits HorizontalLayout {
@@ -229,9 +229,9 @@ component ItemRow inherits Rectangle {
                             wrap: word-wrap;
                         }
                     }
-                    TextArea {
+                    MarkdownArea {
                         label: root.it.kind == 0 ? @tr("Atividades e realizações neste currículo") : @tr("Descrição e contribuição neste currículo");
-                        hint: root.it.kind == 0 ? @tr("Um item por linha. Ajustar o texto aqui não altera o perfil.") : @tr("Ajustar o texto aqui não altera o perfil.");
+                        hint: root.it.kind == 0 ? @tr("Uma por linha; comece com - para virar tópico. Ajustar o texto aqui não altera o perfil.") : @tr("Ajustar o texto aqui não altera o perfil.");
                         min-lines: 5;
                         autofocus: true;
                         text <=> BuilderState.edit-text;
@@ -494,8 +494,8 @@ component PreviewSheet inherits Rectangle {
                     for b in pe.bullets: HorizontalLayout {
                         spacing: 6px;
                         padding-left: 4px;
-                        Text { text: "•"; font-size: 12px; color: #16181D; vertical-alignment: top; }
-                        Text { text: b; font-size: 12px; color: #16181D; wrap: word-wrap; horizontal-stretch: 1; }
+                        if b.item: Text { text: "•"; font-size: 12px; color: #16181D; vertical-alignment: top; }
+                        Text { text: b.text; font-size: 12px; color: #16181D; wrap: word-wrap; horizontal-stretch: 1; }
                     }
                 }
             }
@@ -530,8 +530,19 @@ component SideColumn inherits Card {
                 Text { text: BuilderState.req-title; font-size: 15px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
                 Text { text: BuilderState.req-note; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
             }
-            if BuilderState.req-available: VerticalLayout {
-                for r[i] in BuilderState.reqs: ReqRow { r: r; first: i == 0; }
+            if BuilderState.req-available && BuilderState.req-gaps.length > 0: VerticalLayout {
+                spacing: 6px;
+                Text { text: @tr("Lacunas ({})", BuilderState.req-gaps.length); font-size: 13px; font-weight: 700; color: Theme.job; }
+                VerticalLayout {
+                    for r[i] in BuilderState.req-gaps: ReqRow { r: r; first: i == 0; }
+                }
+            }
+            if BuilderState.req-available && BuilderState.req-strengths.length > 0: VerticalLayout {
+                spacing: 6px;
+                Text { text: @tr("Pontos fortes ({})", BuilderState.req-strengths.length); font-size: 13px; font-weight: 700; color: Theme.text; }
+                VerticalLayout {
+                    for r[i] in BuilderState.req-strengths: ReqRow { r: r; first: i == 0; }
+                }
             }
         }
         if BuilderState.side-tab == 1: VerticalLayout {

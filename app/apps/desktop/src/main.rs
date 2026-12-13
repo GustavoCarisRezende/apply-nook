@@ -8,6 +8,8 @@
 //!   apply-nook --db <file>             use another database file
 //!   apply-nook --screenshot <page> <out.png> [--light] [--lang en-US] [--width N] [--height N]
 //!              [--scale F] [--hover X,Y] [--click X,Y] [--type TEXT] [--key enter]   headless render
+// Release builds are a windowed program on Windows, without a console behind the app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 slint::include_modules!();
 
@@ -15,6 +17,7 @@ mod app;
 mod charts;
 mod ctx;
 mod i18n;
+mod markdown_view;
 mod mask;
 mod nav;
 mod screens;

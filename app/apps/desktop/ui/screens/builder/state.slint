@@ -61,11 +61,17 @@ export struct BuilderReq {
     notif: bool,
 }
 
+// An activity line of the preview: a list item only when written with "- ".
+export struct PreviewLine {
+    item: bool,
+    text: string,
+}
+
 export struct PreviewEntry {
     title: string,
     sub: string,
     text: string,
-    bullets: [string],
+    bullets: [PreviewLine],
 }
 
 export struct PreviewSection {
@@ -122,7 +128,8 @@ export global BuilderState {
     in property <bool> req-available;
     in property <string> req-title;
     in property <string> req-note;
-    in property <[BuilderReq]> reqs;
+    in property <[BuilderReq]> req-gaps;       // everything not fully covered
+    in property <[BuilderReq]> req-strengths;
     in property <string> preview-name;
     in property <string> preview-headline;
     in property <string> preview-contact;

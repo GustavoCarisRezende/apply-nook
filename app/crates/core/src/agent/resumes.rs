@@ -65,6 +65,9 @@ pub struct GapView {
     pub excerpt: Option<String>,
     pub status: SelectionStatus,
     pub missing: Vec<String>,
+    /// Skills cited only in the skills list: an experience or project should describe them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed_only: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -300,6 +303,7 @@ impl AgentSession<'_> {
                     excerpt: r.filter(&g.requirement.excerpt),
                     status: g.status,
                     missing: g.missing.clone(),
+                    listed_only: g.listed_only.clone(),
                 })
                 .collect()
         });
