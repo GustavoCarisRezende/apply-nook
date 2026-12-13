@@ -49,6 +49,7 @@ A line is a list item **only** when it starts with `- ` (or `1. `). Bold and ita
 
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. The `APPLY_NOOK_DATA_DIR` variable changes it.
 - **Settings → Backup & restore** writes one file with everything, and restores it after checking it. Keep a copy outside the computer.
+- If the app cannot open the data (a damaged file, or one written by a newer version), it says why and where the file is.
 - **Settings → Backup & restore → Restore factory defaults** erases all data on this computer and opens the welcome again; it can make a copy first. PDFs you saved stay.
 - A newer version of the app may update the database, after which older versions can no longer open it. Back up before updating.
 - To try the app without touching your data, start it with `--memory --demo`. The MCP service of the computer is left alone in this mode.

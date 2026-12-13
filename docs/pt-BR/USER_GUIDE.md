@@ -49,6 +49,7 @@ Uma linha só é item de lista quando começa com `- ` (ou `1. `). Negrito e it�
 
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. A variável `APPLY_NOOK_DATA_DIR` troca a pasta.
 - **Configurações → Backup e restauração** grava um arquivo com tudo e restaura depois de conferir. Guarde uma cópia fora do computador.
+- Se o app não conseguir abrir os dados (arquivo danificado ou gravado por uma versão mais nova), ele diz o motivo e onde o arquivo está.
 - **Configurações → Backup e restauração → Restaurar padrão de fábrica** apaga todos os dados deste computador e abre as boas-vindas de novo; pode fazer uma cópia antes. Os PDFs que você salvou permanecem.
 - Uma versão nova do app pode atualizar o banco, e então as versões antigas não o abrem mais. Faça um backup antes de atualizar.
 - Para experimentar sem tocar nos seus dados, abra o app com `--memory --demo`. Nesse modo o serviço MCP do computador não é alterado.

@@ -1,5 +1,5 @@
-//! Versioned logical backup (JSON) and restore with validation, preparation in a
-//! temporary database next to the live one, atomic swap and rollback.
+//! Versioned logical backup (JSON) and restore: validation, preparation in a separate
+//! in-memory database and one atomic copy into the live file.
 //!
 //! The backup holds the person's data and history. Operational state — generation
 //! queue, MCP connections and scopes, idempotency keys, intake requests,
@@ -11,11 +11,13 @@ use crate::events::InvalidationReason;
 use crate::settings::{self, LastBackup};
 use crate::util::{new_id, sha256_hex};
 use chrono::{DateTime, Utc};
+use rusqlite::backup::{Backup, StepResult};
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// Identifier written in every backup file.
 pub const BACKUP_FORMAT: &str = "apply-nook-backup";
@@ -124,20 +126,34 @@ pub struct RestoreOutcome {
     pub approvals_made_historical: usize,
 }
 
-/// Replaces the live database file by the prepared one. Injectable for tests.
-pub trait DbSwapper {
-    /// Moves `live` to `displaced`, then `prepared` to `live`.
-    fn swap(&self, prepared: &Path, live: &Path, displaced: &Path) -> std::io::Result<()>;
+/// Writes the prepared database over the live one. Injectable for tests.
+pub trait DbReplacer {
+    /// Makes `live` hold the content of `prepared`, or leaves it as it was.
+    fn replace(&self, prepared: &Connection, live: &mut Connection) -> Result<()>;
 }
 
-/// Default swapper: two renames on the same volume.
+/// Default replacer: SQLite's online backup in a single step, which is one write transaction
+/// on the live database. The file is never renamed or removed, so it works while the MCP
+/// service or an adapter has it open (Windows does not allow renaming such a file), and an
+/// interruption at any point leaves either the previous content or the restored one.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct RenameSwapper;
+pub struct OnlineCopy;
 
-impl DbSwapper for RenameSwapper {
-    fn swap(&self, prepared: &Path, live: &Path, displaced: &Path) -> std::io::Result<()> {
-        std::fs::rename(live, displaced)?;
-        std::fs::rename(prepared, live)
+/// How long a restore waits for other processes to finish writing.
+const BUSY_WAIT: Duration = Duration::from_secs(10);
+
+impl DbReplacer for OnlineCopy {
+    fn replace(&self, prepared: &Connection, live: &mut Connection) -> Result<()> {
+        let copy = Backup::new(prepared, live)?;
+        let deadline = Instant::now() + BUSY_WAIT;
+        loop {
+            match copy.step(-1)? {
+                StepResult::Done => return Ok(()),
+                StepResult::More => {}
+                _ if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+                _ => return Err(CoreError::rule(Code::RestoreSwapFailed)),
+            }
+        }
     }
 }
 
@@ -336,14 +352,6 @@ fn copy_installation_state(from: &Connection, to: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn remove_sidecars(path: &Path) {
-    for suffix in ["-wal", "-shm", "-journal"] {
-        let mut p = path.as_os_str().to_owned();
-        p.push(suffix);
-        let _ = std::fs::remove_file(PathBuf::from(p));
-    }
-}
-
 impl Store {
     /// Writes a backup of the current data to `path` (consistent read, atomic write)
     /// and remembers it as the last backup.
@@ -396,23 +404,24 @@ impl Store {
         })
     }
 
-    /// Restores a backup: optional backup of the current data, validation, preparation
-    /// of a new database in a temporary file next to the live one, then — holding the
-    /// store lock so this process pauses its writes — an atomic swap. Any failure keeps
-    /// (or puts back) the previous database. Afterwards the queue is empty, MCP
-    /// connections are gone (agents must reconnect) and approvals are kept as history.
+    /// Restores a backup: optional backup of the current data, validation, preparation of
+    /// a new database apart from the live one, then — holding the store lock so this
+    /// process pauses its writes — one atomic copy into the live file. Any failure keeps
+    /// the previous data. Afterwards the queue is empty, MCP connections are gone (agents
+    /// must reconnect) and approvals are kept as history.
     ///
-    /// Other processes must reopen their store ([`Store::is_stale`]).
+    /// Processes that already have the database open see the restored data; they do not
+    /// need to reopen it.
     pub fn restore_backup(&self, path: &Path, options: &RestoreOptions) -> Result<RestoreOutcome> {
-        self.restore_backup_with(path, options, &RenameSwapper)
+        self.restore_backup_with(path, options, &OnlineCopy)
     }
 
-    /// [`Store::restore_backup`] with an injected swap step (tests simulate failures).
+    /// [`Store::restore_backup`] with an injected copy step (tests simulate failures).
     pub fn restore_backup_with(
         &self,
         path: &Path,
         options: &RestoreOptions,
-        swapper: &dyn DbSwapper,
+        replacer: &dyn DbReplacer,
     ) -> Result<RestoreOutcome> {
         let live = self.path().ok_or_else(|| CoreError::invalid("store"))?.to_owned();
         let pre_restore_backup = match &options.pre_restore_backup_dir {
@@ -423,22 +432,7 @@ impl Store {
             None => None,
         };
         let file = read_backup_file(path)?;
-        let prepared = live.with_file_name(format!(
-            "{}.restore-{}.tmp",
-            live.file_name().unwrap_or_default().to_string_lossy(),
-            new_id()
-        ));
-        let displaced = live.with_file_name(format!(
-            "{}.before-restore-{}",
-            live.file_name().unwrap_or_default().to_string_lossy(),
-            new_id()
-        ));
-        let result = self.prepare_and_swap(&file, &live, &prepared, &displaced, swapper);
-        let _ = std::fs::remove_file(&prepared);
-        remove_sidecars(&prepared);
-        let (cancelled_jobs, approvals) = result?;
-        let _ = std::fs::remove_file(&displaced);
-        remove_sidecars(&displaced);
+        let (cancelled_jobs, approvals) = self.prepare_and_replace(&file, &live, replacer)?;
         Ok(RestoreOutcome {
             pre_restore_backup,
             counts: counts_of(&file.data),
@@ -447,66 +441,42 @@ impl Store {
         })
     }
 
-    fn prepare_and_swap(
+    fn prepare_and_replace(
         &self,
         file: &BackupFile,
         live: &Path,
-        prepared: &Path,
-        displaced: &Path,
-        swapper: &dyn DbSwapper,
+        replacer: &dyn DbReplacer,
     ) -> Result<(usize, usize)> {
-        let mut guard = self.lock();
+        let guard = self.lock();
         let cancelled_jobs: i64 = guard.query_row(
             "SELECT COUNT(*) FROM generation_jobs WHERE state IN ('pending', 'running')",
             [],
             |r| r.get(0),
         )?;
-        let approvals = {
-            let mut conn = Connection::open(prepared)?;
-            load_into(&mut conn, file)?;
-            migrations::ensure_defaults(&conn, self.clock().now())?;
-            copy_installation_state(&guard, &conn)?;
-            let n = crate::resumes::invalidate_all_approvals(
-                &Ctx::new(&conn, self.clock()),
-                InvalidationReason::Restored,
-            )?;
-            conn.pragma_update(None, "journal_mode", "DELETE")?;
-            n
-        };
-        guard.pragma_update(None, "wal_checkpoint", "TRUNCATE").ok();
-        let placeholder = Connection::open_in_memory()?;
-        let old = std::mem::replace(&mut *guard, placeholder);
-        drop(old);
+        let mut prepared = Connection::open_in_memory()?;
+        // A database in WAL mode only accepts a copy with its own page size.
+        let page_size: i64 = guard.query_row("PRAGMA page_size", [], |r| r.get(0))?;
+        prepared.pragma_update(None, "page_size", page_size)?;
+        load_into(&mut prepared, file)?;
+        migrations::ensure_defaults(&prepared, self.clock().now())?;
+        copy_installation_state(&guard, &prepared)?;
+        let approvals = crate::resumes::invalidate_all_approvals(
+            &Ctx::new(&prepared, self.clock()),
+            InvalidationReason::Restored,
+        )?;
 
-        let reopen = |p: &Path| -> Result<Connection> {
-            let c = Connection::open(p)?;
-            db::configure(&c, true)?;
-            Ok(c)
-        };
-        match swapper.swap(prepared, live, displaced) {
-            Ok(()) => {
-                remove_sidecars(live);
-                match reopen(live) {
-                    Ok(conn) => {
-                        *guard = conn;
-                        Ok((cancelled_jobs as usize, approvals))
-                    }
-                    Err(e) => {
-                        let _ = std::fs::rename(live, prepared);
-                        let _ = std::fs::rename(displaced, live);
-                        *guard = reopen(live)?;
-                        Err(e)
-                    }
-                }
-            }
-            Err(_) => {
-                if !live.exists() && displaced.exists() {
-                    std::fs::rename(displaced, live)?;
-                }
-                *guard = reopen(live)?;
-                Err(CoreError::rule(Code::RestoreSwapFailed))
-            }
-        }
+        // A second connection, so that `change_token` sees the restore as a new change.
+        let mut target = Connection::open(live)?;
+        db::configure(&target, true)?;
+        // The restore reports success only once it is on disk.
+        target.pragma_update(None, "synchronous", "FULL")?;
+        replacer
+            .replace(&prepared, &mut target)
+            .map_err(|_| CoreError::rule(Code::RestoreSwapFailed))?;
+        // Best effort, without keeping the person waiting on a process that is reading:
+        // keeps the replaced content from lingering in the journal file.
+        let _ = target.busy_timeout(Duration::from_millis(200));
+        let _ = target.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        Ok((cancelled_jobs as usize, approvals))
     }
 }
-

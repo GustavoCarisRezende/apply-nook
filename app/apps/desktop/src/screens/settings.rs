@@ -3,9 +3,9 @@
 //! (16-backup-e-restauracao.md).
 //!
 //! Backups and restores run on worker threads with a clone of the `Arc<Store>`; results
-//! come back with `upgrade_in_event_loop`. The restore swaps the database file *inside*
-//! the shared `Store` (core reopens its own connection under the store lock), so every
-//! screen keeps using `ctx.store` unchanged afterwards.
+//! come back with `upgrade_in_event_loop`. The restore writes into the database file
+//! under the lock of the shared `Store`, so every screen keeps using `ctx.store`
+//! unchanged afterwards.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -495,7 +495,7 @@ fn stage_text(s: Stage, lang: Lang) -> &'static str {
         Stage::Copy => lang.pick("Copiar os dados atuais", "Copy the current data"),
         Stage::Validate => lang.pick("Validar a cópia escolhida", "Validate the chosen backup"),
         Stage::Prepare => lang.pick("Preparar e atualizar a base numa área separada", "Prepare and upgrade the database in a separate area"),
-        Stage::Pause => lang.pick("Pausar as alterações e fechar as conexões MCP", "Pause changes and close the MCP connections"),
+        Stage::Pause => lang.pick("Pausar as alterações e desconectar os agentes", "Pause changes and disconnect the agents"),
         Stage::Swap => lang.pick("Trocar a base", "Swap the database"),
         Stage::Resume => lang.pick("Retomar com a fila vazia", "Resume with an empty queue"),
     }

@@ -23,6 +23,7 @@ mod mask;
 mod nav;
 mod screens;
 mod service_ctl;
+mod startup_error;
 mod updates;
 #[cfg(feature = "software")]
 mod screenshot;
@@ -58,7 +59,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ctx::StoreSource::Default
     };
     let demo = args.iter().any(|a| a == "--demo");
-    let ctx = Rc::new(ctx::AppCtx::open(source, demo)?);
+    let db_path = match &source {
+        ctx::StoreSource::Memory => None,
+        ctx::StoreSource::File(path) => Some(path.clone()),
+        ctx::StoreSource::Default => Some(apply_nook_core::db::default_db_path()),
+    };
+    let ctx = match ctx::AppCtx::open(source, demo) {
+        Ok(ctx) => Rc::new(ctx),
+        Err(e) => {
+            if let Some(path) = &db_path {
+                if let Err(ui) = startup_error::show(&args, path, &e) {
+                    eprintln!("startup: could not show the error window: {ui}");
+                }
+            }
+            return Err(e.into());
+        }
+    };
     {
         let mut prefs = ctx.prefs.borrow_mut();
         if args.iter().any(|a| a == "--light") {

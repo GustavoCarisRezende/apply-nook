@@ -6,7 +6,7 @@
 //!
 //! <page>: first-run (first-run-2|install|fail|client|done|skip), home, notifications, applications, detail, profile, builder, review,
 //! analysis, archived, agent (agent-none|installing|unavailable|disabled|queue|connect|info|revoke|disable), settings, settings-backup, components, components-dialog,
-//! components-drawer, components-drawer2. Coordinates are logical pixels. Set
+//! components-drawer, components-drawer2, startup-error-<newer|damaged|unreadable>. Coordinates are logical pixels. Set
 //! `APPLY_NOOK_TODAY=YYYY-MM-DD` for a fixed "today".
 
 use std::rc::Rc;
@@ -17,6 +17,8 @@ use slint::platform::{Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, Rgb8Pixel};
 
 use apply_nook_core::dashboard::ListQuery;
+use apply_nook_core::db::LATEST_SCHEMA_VERSION;
+use apply_nook_core::CoreError;
 use apply_nook_core::pdf_engine::{FakeBehavior, FakeEngine, HelperEngine};
 
 use crate::ctx::{AppCtx, StoreSource};
@@ -53,6 +55,25 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
     let (pw, ph) = ((width as f32 * scale) as u32, (height as f32 * scale) as u32);
     window.set_size(PhysicalSize::new(pw, ph));
+
+    // startup-error-<newer|damaged|unreadable>: the window shown instead of the app.
+    if let Some(kind) = page_name.strip_prefix("startup-error-") {
+        let lang = arg_value(args, "--lang").map(|l| Lang::from_code(&l)).unwrap_or_default();
+        let error = match kind {
+            "newer" => CoreError::SchemaMismatch { found: LATEST_SCHEMA_VERSION + 1, expected: LATEST_SCHEMA_VERSION },
+            "damaged" => CoreError::Corrupt("file is not a database".into()),
+            "unreadable" => CoreError::Io(std::io::ErrorKind::PermissionDenied.into()),
+            _ => return Err(format!("unknown page '{page_name}'").into()),
+        };
+        let path = std::path::Path::new("/home/marina/.local/share/apply-nook/apply-nook.db");
+        let ui = crate::startup_error::build(lang, path, &error)?;
+        ui.set_can_open(true); // the made-up folder does not exist
+        ui.global::<crate::Theme>().set_dark(!args.iter().any(|a| a == "--light"));
+        ui.show()?;
+        let mut buffer = vec![Rgb8Pixel::default(); (pw * ph) as usize];
+        render(&window, &mut buffer, pw, 6);
+        return save(out, &buffer, pw, ph);
+    }
 
     // Screenshots always use a throw-away in-memory database with the demo data, so they
     // are reproducible (set APPLY_NOOK_TODAY for a fixed "today").
@@ -127,15 +148,7 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     ui.show()?;
 
     let mut buffer = vec![Rgb8Pixel::default(); (pw * ph) as usize];
-    let mut frame = |n: usize| {
-        for _ in 0..n {
-            slint::platform::update_timers_and_animations();
-            window.draw_if_needed(|renderer| {
-                renderer.render(&mut buffer, pw as usize);
-            });
-            std::thread::sleep(Duration::from_millis(30));
-        }
-    };
+    let mut frame = |n: usize| render(&window, &mut buffer, pw, n);
     frame(4);
 
     // Pointer and keyboard actions, in command-line order.
@@ -185,6 +198,23 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     window.request_redraw();
     frame(1);
 
+    save(out, &buffer, pw, ph)?;
+    drop(ui);
+    Ok(())
+}
+
+/// Draws `n` frames, letting timers and animations advance in between.
+fn render(window: &MinimalSoftwareWindow, buffer: &mut [Rgb8Pixel], width: u32, n: usize) {
+    for _ in 0..n {
+        slint::platform::update_timers_and_animations();
+        window.draw_if_needed(|renderer| {
+            renderer.render(buffer, width as usize);
+        });
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+fn save(out: &str, buffer: &[Rgb8Pixel], pw: u32, ph: u32) -> Result<(), Box<dyn std::error::Error>> {
     let bytes: Vec<u8> = buffer.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     let file = std::fs::File::create(out)?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), pw, ph);
@@ -192,7 +222,6 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
     enc.set_depth(png::BitDepth::Eight);
     enc.write_header()?.write_image_data(&bytes)?;
     eprintln!("saved {out} ({pw}x{ph})");
-    drop(ui);
     Ok(())
 }
 
