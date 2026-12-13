@@ -67,10 +67,15 @@ fn icon_path(data: &Path, size: u32) -> PathBuf {
 }
 
 fn install(data: &Path, program: &Path) -> std::io::Result<()> {
+    // An entry the app did not write is the person's (or a script's): it stays, with its icons.
+    let desktop = data.join("applications/apply-nook.desktop");
+    if desktop.exists() && !fs::read_to_string(&desktop).is_ok_and(|text| text.contains(MARKER)) {
+        return Ok(());
+    }
     for (size, png) in ICONS {
         write_if_changed(&icon_path(data, size), png)?;
     }
-    write_if_changed(&data.join("applications/apply-nook.desktop"), entry(program).as_bytes())
+    write_if_changed(&desktop, entry(program).as_bytes())
 }
 
 fn remove(data: &Path) {
@@ -121,6 +126,9 @@ mod tests {
         fs::write(&desktop, "[Desktop Entry]\nName=Mine\n").unwrap();
         remove(&data);
         assert!(desktop.exists());
+        install(&data, Path::new("/opt/Apply Nook.AppImage")).unwrap();
+        assert_eq!(fs::read_to_string(&desktop).unwrap(), "[Desktop Entry]\nName=Mine\n", "not overwritten");
+        assert!(!icon_path(&data, 256).exists());
         fs::remove_dir_all(data).unwrap();
     }
 }
