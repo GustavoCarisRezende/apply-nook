@@ -49,6 +49,31 @@ pub fn default_db_path() -> PathBuf {
     default_data_dir().join(DB_FILE_NAME)
 }
 
+/// Why a database could not be opened, by what the person can do about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenFailure {
+    /// Written by a newer version of the app: update the app.
+    NewerVersion,
+    /// Not a database, or damaged: restore a backup.
+    Damaged,
+    /// Permissions, disk space, another program…
+    Unreadable,
+}
+
+impl OpenFailure {
+    pub fn of(error: &CoreError) -> Self {
+        use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+        match error {
+            CoreError::SchemaMismatch { found, expected } if found > expected => Self::NewerVersion,
+            CoreError::Corrupt(_) | CoreError::Json(_) => Self::Damaged,
+            CoreError::Db(rusqlite::Error::SqliteFailure(f, _)) if matches!(f.code, DatabaseCorrupt | NotADatabase) => {
+                Self::Damaged
+            }
+            _ => Self::Unreadable,
+        }
+    }
+}
+
 /// Handle to the Apply Nook database. All services are methods on `Store`.
 pub struct Store {
     path: Option<PathBuf>,
@@ -106,6 +131,12 @@ impl Store {
             std::fs::create_dir_all(parent)?;
         }
         let mut conn = Connection::open(path)?;
+        // Before the pragmas: a database from a newer version is left exactly as it is.
+        conn.busy_timeout(Duration::from_secs(5))?;
+        let found = migrations::schema_version(&conn)?;
+        if found > LATEST_SCHEMA_VERSION {
+            return Err(CoreError::SchemaMismatch { found, expected: LATEST_SCHEMA_VERSION });
+        }
         configure(&conn, true)?;
         migrations::migrate(&mut conn, LATEST_SCHEMA_VERSION)?;
         migrations::ensure_defaults(&conn, clock.now())?;
@@ -247,7 +278,7 @@ pub(crate) fn configure(conn: &Connection, wal: bool) -> Result<()> {
     if wal {
         let mode: String = conn.pragma_update_and_check(None, "journal_mode", "WAL", |r| r.get(0))?;
         if !mode.eq_ignore_ascii_case("wal") {
-            return Err(CoreError::Corrupt(format!("journal_mode is {mode}")));
+            return Err(std::io::Error::other(format!("journal_mode is {mode}")).into());
         }
         conn.pragma_update(None, "synchronous", "NORMAL")?;
     }
@@ -291,6 +322,37 @@ mod tests {
         Connection::open(&path).unwrap().pragma_update(None, "user_version", LATEST_SCHEMA_VERSION + 1).unwrap();
         assert!(service.is_stale().unwrap());
         assert!(matches!(Store::open_no_migrate(&path), Err(CoreError::SchemaMismatch { .. })));
+    }
+
+    #[test]
+    fn open_failures_are_told_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.db");
+        let failure = |p: &Path| OpenFailure::of(&Store::open(p).unwrap_err());
+
+        // Not in WAL mode, so that any pragma written on the way would show.
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", LATEST_SCHEMA_VERSION + 1).unwrap();
+        drop(conn);
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(failure(&path), OpenFailure::NewerVersion);
+        assert_eq!(std::fs::read(&path).unwrap(), before, "left as it was");
+
+        let garbage = dir.path().join("garbage.db");
+        std::fs::write(&garbage, "not a database ".repeat(1000)).unwrap();
+        assert_eq!(failure(&garbage), OpenFailure::Damaged);
+        assert_eq!(std::fs::read_to_string(&garbage).unwrap(), "not a database ".repeat(1000), "left as it was");
+
+        // A valid header over damaged pages.
+        let damaged = dir.path().join("damaged.db");
+        Store::open(&damaged).unwrap();
+        let mut bytes = std::fs::read(&damaged).unwrap();
+        bytes[100..].fill(0xAB);
+        std::fs::write(&damaged, bytes).unwrap();
+        assert_eq!(failure(&damaged), OpenFailure::Damaged);
+
+        // A folder where the file should be.
+        assert_eq!(failure(dir.path()), OpenFailure::Unreadable);
     }
 
     #[test]

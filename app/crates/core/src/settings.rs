@@ -79,6 +79,16 @@ pub(crate) fn record_backup(ctx: &Ctx<'_>, info: &LastBackup) -> Result<()> {
     set_raw(ctx, KEY_LAST_BACKUP, &serde_json::to_string(info)?)
 }
 
+/// The language saved in the database at `path`, read without opening it as a [`Store`]:
+/// for the message shown when this version cannot open it.
+pub fn saved_ui_language(path: &std::path::Path) -> Option<Lang> {
+    let conn = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let value: String = conn
+        .query_row("SELECT value FROM settings WHERE key = ?1", [KEY_UI_LANG], |r| r.get(0))
+        .ok()?;
+    value.parse().ok()
+}
+
 impl Store {
     /// All preferences (with defaults).
     pub fn settings(&self) -> Result<Settings> {

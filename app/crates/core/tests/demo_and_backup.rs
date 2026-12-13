@@ -349,3 +349,16 @@ fn the_demo_never_touches_a_filled_database() {
     assert_eq!(s.get_profile().unwrap(), before);
     assert!(s.list_connections().unwrap().is_empty());
 }
+
+#[test]
+fn the_language_is_read_from_a_database_this_version_cannot_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("apply-nook.db");
+    let (s, _) = file_store(dir.path());
+    s.set_ui_language(Lang::EnUs).unwrap();
+    rusqlite::Connection::open(&path).unwrap().pragma_update(None, "user_version", 99).unwrap();
+    assert!(Store::open(&path).is_err());
+    assert_eq!(settings::saved_ui_language(&path), Some(Lang::EnUs));
+    assert_eq!(settings::saved_ui_language(&dir.path().join("missing.db")), None);
+    assert!(!dir.path().join("missing.db").exists());
+}

@@ -1,0 +1,54 @@
+// Shown instead of the app when the database cannot be opened (src/startup_error.rs). Every
+// text comes from Rust: the language saved in the database may not be readable.
+import { Theme } from "theme.slint";
+import { PrimaryButton, SecondaryButton } from "components/lib.slint";
+
+export component StartupErrorWindow inherits Window {
+    in property <string> heading;
+    in property <string> message;
+    in property <string> path-label;
+    in property <string> path;
+    in property <string> detail;
+    in property <string> open-label;
+    in property <string> close-label;
+    in property <bool> can-open: true;
+    callback open-folder();
+    callback dismiss();
+
+    title: "Apply Nook";
+    icon: @image-url("../assets/icon-256.png");
+    preferred-width: 620px;
+    preferred-height: 460px;
+    min-width: 480px;
+    min-height: 420px;
+    default-font-family: "Inter";
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding: 28px;
+        spacing: 16px;
+        Text { text: root.heading; font-size: 20px; font-weight: 700; color: Theme.text; wrap: word-wrap; accessible-role: text; }
+        Text { text: root.message; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        Rectangle {
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            border-radius: Theme.radius-control;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                Text { text: root.path-label; font-size: 12px; font-weight: 600; color: Theme.faint; }
+                // Read-only input so the path can be selected and copied.
+                TextInput { text: root.path; read-only: true; single-line: false; wrap: char-wrap; font-size: 13px; color: Theme.text; selection-background-color: Theme.primary; selection-foreground-color: Theme.on-primary; accessible-label: root.path-label; }
+            }
+        }
+        Text { text: root.detail; font-size: 12px; color: Theme.faint; wrap: word-wrap; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            if root.can-open: SecondaryButton { text: root.open-label; button-height: 44px; clicked => { root.open-folder(); } }
+            PrimaryButton { text: root.close-label; clicked => { root.dismiss(); } }
+        }
+    }
+}
