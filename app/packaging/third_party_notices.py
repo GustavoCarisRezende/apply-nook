@@ -19,6 +19,8 @@ BUNDLED = [
     ("libpng (inside Skia)", "libpng.txt"),
     ("libjpeg-turbo (inside Skia)", "libjpeg-turbo.txt"),
     ("Expat (inside Skia)", "expat.txt"),
+    ("Wuffs (inside Skia)", "wuffs.txt"),
+    ("zlib (inside Skia)", "zlib.txt"),
     ("AppImage type2-runtime (starts the Linux AppImage)", "appimage-runtime.txt"),
 ]
 MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

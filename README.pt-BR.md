@@ -83,7 +83,7 @@ Para conhecer com dados de exemplo, sem gravar nada:
 
 ```bash
 # instalado no Linux
-./ApplyNook-<version>-x86_64.AppImage --memory --demo
+./ApplyNook-<versão>-x86_64.AppImage --memory --demo
 # a partir do código
 app/scripts/dev.sh run --memory --demo
 ```
