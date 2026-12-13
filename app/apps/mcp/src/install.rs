@@ -169,8 +169,26 @@ fn replace_file(from: &Path, to: &Path) -> Result<()> {
     }
     let tmp = to.with_extension("new");
     fs::copy(from, &tmp).with_context(|| format!("could not copy {}", from.display()))?;
+    // Windows cannot replace a program that is running (an AI client may hold the adapter
+    // open), but it can rename it out of the way.
+    if cfg!(windows) && to.exists() {
+        let old = to.with_extension(format!("old{}", std::process::id()));
+        fs::rename(to, &old).with_context(|| format!("could not move {}", to.display()))?;
+    }
     fs::rename(&tmp, to).with_context(|| format!("could not replace {}", to.display()))?;
+    remove_old_copies(to);
     Ok(())
+}
+
+/// Deletes the copies moved aside by earlier updates, once nothing runs them anymore.
+fn remove_old_copies(current: &Path) {
+    let (Some(dir), Some(stem)) = (current.parent(), current.file_stem()) else { return };
+    let prefix = format!("{}.old", stem.to_string_lossy());
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&prefix) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn run(program: &str, args: &[&str]) -> Result<()> {

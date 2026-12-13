@@ -43,7 +43,23 @@ fn stdio(args: &[String]) -> Result<()> {
     tokio::runtime::Runtime::new()?.block_on(server::serve_stdio(handle, token))
 }
 
+/// The logon task starts this console program in the person's session: let the window go.
+/// The other commands keep it, so `stdio` still talks through the pipes of the AI client.
+#[cfg(windows)]
+fn close_console() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn FreeConsole() -> i32;
+    }
+    // SAFETY: no arguments and no memory involved; failing only leaves the window open.
+    unsafe {
+        FreeConsole();
+    }
+}
+
 fn service() -> Result<()> {
+    #[cfg(windows)]
+    close_console();
     // Kept until the process ends: a second instance leaves at once.
     let Some(_lock) = install::acquire_instance_lock()? else {
         return Ok(());
