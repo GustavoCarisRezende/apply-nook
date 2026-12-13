@@ -190,8 +190,9 @@ impl Store {
         self.read(|ctx| migrations::instance_id(ctx))
     }
 
-    /// True when the file on disk was replaced (e.g. restored by the desktop) since
-    /// this store opened it. Long-lived MCP processes should reopen when this is true.
+    /// True when the file on disk was replaced (e.g. restored by the desktop) or migrated
+    /// by another version since this store opened it. Long-lived MCP processes should reopen
+    /// when this is true: opening again fails on a schema this binary does not know.
     pub fn is_stale(&self) -> Result<bool> {
         let Some(path) = &self.path else {
             return Ok(false);
@@ -199,6 +200,9 @@ impl Store {
         let mine = self.instance_id()?;
         let fresh = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         fresh.busy_timeout(Duration::from_secs(5))?;
+        if migrations::schema_version(&fresh)? != LATEST_SCHEMA_VERSION {
+            return Ok(true);
+        }
         Ok(migrations::instance_id(&fresh)? != mine)
     }
 
@@ -275,6 +279,17 @@ mod tests {
         let store = Store::open_no_migrate(&path).unwrap();
         assert_eq!(store.schema_version().unwrap(), LATEST_SCHEMA_VERSION);
         assert!(!store.is_stale().unwrap());
+    }
+
+    #[test]
+    fn an_open_store_is_stale_after_another_version_migrates() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.db");
+        Store::open(&path).unwrap();
+        let service = Store::open_no_migrate(&path).unwrap();
+        Connection::open(&path).unwrap().pragma_update(None, "user_version", LATEST_SCHEMA_VERSION + 1).unwrap();
+        assert!(service.is_stale().unwrap());
+        assert!(matches!(Store::open_no_migrate(&path), Err(CoreError::SchemaMismatch { .. })));
     }
 
     #[test]

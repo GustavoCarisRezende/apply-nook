@@ -21,15 +21,21 @@ A new connection has all five; untick any of them at any time.
 
 | Permission | Lets the agent |
 |---|---|
-| Read applications | See applications, descriptions, stages, history and versions |
+| Read applications | See applications, descriptions, stages, replies, submissions and versions |
 | Edit applications | Register and update jobs, stages, replies, next actions and reported submissions |
-| Read profile | Query confirmed professional facts |
+| Read profile | Query confirmed professional facts and suggest profile changes, which wait for your confirmation |
 | Prepare resumes | Save resume drafts from those facts |
 | Generate PDF | Request the PDF of an **approved** version (also needs *Edit applications*) |
 
 ## Never given to an agent
 
-Contact details, private notes, the PDF itself and where it was saved. An agent cannot approve a version, confirm its own suggestion, grant itself permissions, archive or delete.
+Contact details, private notes, the PDF itself and where it was saved. An agent cannot approve a version, confirm its own suggestion, grant itself permissions, archive or delete, or change an archived application.
+
+Free texts are filtered before they reach the agent: e-mail addresses, phone numbers and your profile links show as `[protected]`, and an excerpt that still names you is hidden.
+
+- In **the job's own texts** (description, requirements, stages) places are kept, even your city, and an excerpt is hidden only when two parts of your name stand together.
+- In **texts about you** (profile, resume wording, replies, comments, next actions) your city is replaced too, and your first name alone hides the excerpt. A surname alone does not.
+- A write that carries `[protected]` is refused, so filtered text never replaces what you saved.
 
 What the agent is allowed to read may be processed by its provider, outside your computer.
 

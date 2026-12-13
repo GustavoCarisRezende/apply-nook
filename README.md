@@ -82,7 +82,15 @@ Download from [Releases](https://github.com/GustavoCarisRezende/apply-nook/relea
 To look around with sample data, without saving anything:
 
 ```bash
-apply-nook --memory --demo
+# installed on Linux
+./ApplyNook-<version>-x86_64.AppImage --memory --demo
+# from the source
+app/scripts/dev.sh run --memory --demo
+```
+
+```powershell
+# installed on Windows (PowerShell)
+& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo
 ```
 
 The interface is available in English and Portuguese, in dark and light themes. *Screenshots use fictional data; the sample postings and texts are in Portuguese.*

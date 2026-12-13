@@ -24,6 +24,15 @@ pub const MCP_BIN_ENV: &str = "APPLY_NOOK_MCP_BIN";
 /// Only one install/uninstall runs at a time (both screens share it).
 static BUSY: AtomicBool = AtomicBool::new(false);
 
+/// Set when the app is not on the person's own database (`--memory`, `--db`). The service
+/// of this computer belongs to that database, so nothing here runs or copies it.
+static ISOLATED: AtomicBool = AtomicBool::new(false);
+
+/// Tells whether the open database is the person's own. Call before any screen exists.
+pub fn set_isolated(isolated: bool) {
+    ISOLATED.store(isolated, Ordering::SeqCst);
+}
+
 /// File name of the service binary on this OS.
 pub fn exe_name() -> &'static str {
     if cfg!(windows) {
@@ -118,7 +127,7 @@ fn copy_shipped() -> std::io::Result<()> {
 /// moves), else the located binary, else its bare name. From an AppImage the copy is made
 /// first, so an agent is never pointed at the temporary mount.
 pub fn display_path() -> String {
-    if appimage().is_some() {
+    if appimage().is_some() && !ISOLATED.load(Ordering::SeqCst) {
         if let Err(e) = copy_shipped() {
             eprintln!("service: could not copy the programs out of the AppImage: {e}");
         }
@@ -250,6 +259,8 @@ pub enum Failure {
     NotFound,
     /// Another install/uninstall is running.
     Busy,
+    /// A demonstration or another database: the computer's service is left alone.
+    Isolated,
     /// The process could not start or exited with an error (technical detail kept for logs).
     Failed { step: Option<Step>, detail: String },
 }
@@ -272,6 +283,10 @@ where
         let f = on_event.clone();
         let _ = slint::invoke_from_event_loop(move || f(e));
     };
+    if ISOLATED.load(Ordering::SeqCst) {
+        deliver(Event::Finished(Err(Failure::Isolated)));
+        return;
+    }
     let exclusive = action != Action::Status;
     if exclusive && BUSY.swap(true, Ordering::SeqCst) {
         deliver(Event::Finished(Err(Failure::Busy)));
@@ -332,6 +347,9 @@ pub fn update_installed(store: std::sync::Arc<apply_nook_core::Store>) {
 /// Removes the service and waits for it (call from a worker thread). Nothing to do when the
 /// binary is not part of this installation.
 pub fn uninstall_blocking() -> Result<(), Failure> {
+    if ISOLATED.load(Ordering::SeqCst) {
+        return Err(Failure::Isolated);
+    }
     let Some(bin) = locate() else { return Ok(()) };
     if BUSY.swap(true, Ordering::SeqCst) {
         return Err(Failure::Busy);
@@ -463,6 +481,14 @@ mod tests {
         assert_eq!(p.message.as_deref(), Some("ok"));
         assert!(parse_progress("installing...").is_none());
         assert!(parse_progress(r#"{"step":"other","status":"done"}"#).is_none());
+    }
+
+    #[test]
+    fn an_isolated_database_never_runs_the_service_program() {
+        set_isolated(true);
+        let result = uninstall_blocking();
+        set_isolated(false);
+        assert_eq!(result, Err(Failure::Isolated));
     }
 
     #[test]

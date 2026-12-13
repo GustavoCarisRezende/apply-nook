@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Rust 1.89 or newer (CI uses 1.99.1).
+- Rust 1.96 or newer (CI uses 1.99.1).
 - Linux: `libfontconfig1-dev libfreetype-dev libxkbcommon-dev pkg-config` (or your distribution's equivalents).
 - Windows: the MSVC build tools.
 
@@ -38,7 +38,7 @@ cargo test --workspace
 python3 scripts/check-translations.py
 ```
 
-CI runs both on Linux and Windows, checks the MCP handshake and renders the main screens.
+CI runs the tests on Linux and Windows and the translation check on Linux, checks the MCP handshake and renders the main screens.
 
 ## Screenshots
 

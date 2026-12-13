@@ -1,0 +1,2 @@
+Copyright (C) 1995 Jean-loup Gailly and Mark Adler. https://zlib.net
+Distributed under the zlib license: https://zlib.net/zlib_license.html

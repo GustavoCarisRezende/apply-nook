@@ -343,6 +343,43 @@ impl<T> CoreResultExt<T> for crate::error::Result<T> {
     }
 }
 
+/// Refuses a write that carries the marker of hidden content: an agent sending back what it
+/// read would replace the person's real text with it. Call before the first write.
+pub(crate) fn refuse_redacted<T: Serialize>(input: &T) -> AgentResult<()> {
+    fn find(v: &serde_json::Value, path: String) -> Option<String> {
+        use serde_json::Value;
+        match v {
+            Value::String(s) => s.to_lowercase().contains(filter::REDACTED).then_some(path),
+            Value::Array(items) => items.iter().enumerate().find_map(|(i, v)| find(v, format!("{path}[{i}]"))),
+            Value::Object(map) => map.iter().find_map(|(k, v)| {
+                find(v, if path.is_empty() { k.clone() } else { format!("{path}.{k}") })
+            }),
+            _ => None,
+        }
+    }
+    let value = serde_json::to_value(input).map_err(|e| AgentError::from_core(e.into(), None))?;
+    match find(&value, String::new()) {
+        None => Ok(()),
+        Some(field) => {
+            let mut e = AgentError::new(
+                ErrorCode::InvalidInput,
+                format!("The field `{field}` contains `{}`, which stands for content Apply Nook hid from you.", filter::REDACTED),
+                "Never write the marker back. Leave that field out of the request, so its saved text stays as it is; if it must change, ask the person to edit it in the desktop. Nothing was changed.",
+            );
+            e.field = Some(field);
+            Err(e)
+        }
+    }
+}
+
+/// Agents do not change archived applications; the person restores them in the desktop.
+pub(crate) fn refuse_archived(app: &crate::applications::Application, conn: &Connection) -> AgentResult<()> {
+    if app.archived_at.is_some() {
+        return Err(AgentError::from_core(CoreError::rule(crate::Code::ApplicationArchived), Some(conn)));
+    }
+    Ok(())
+}
+
 pub(crate) fn require_key(key: &str, field: &str) -> AgentResult<String> {
     let k = key.trim();
     if k.is_empty() {

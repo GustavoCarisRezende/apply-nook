@@ -82,7 +82,15 @@ Baixe em [Releases](https://github.com/GustavoCarisRezende/apply-nook/releases):
 Para conhecer com dados de exemplo, sem gravar nada:
 
 ```bash
-apply-nook --memory --demo
+# instalado no Linux
+./ApplyNook-<versão>-x86_64.AppImage --memory --demo
+# a partir do código
+app/scripts/dev.sh run --memory --demo
+```
+
+```powershell
+# instalado no Windows (PowerShell)
+& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo
 ```
 
 A interface existe em português e inglês, nos temas escuro e claro. *As capturas usam dados fictícios.*

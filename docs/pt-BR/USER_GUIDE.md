@@ -35,6 +35,7 @@ Na primeira abertura, uma apresentação curta oferece instalar o serviço MCP l
 - Situação: **Salva → Em preparação → Enviada → Em processo → Oferta → Encerrada** (com motivo).
 - As **etapas do processo** são uma lista própria de cada vaga, concluídas em ordem e mostradas como X/Y.
 - A **próxima ação** com data é o que leva uma candidatura ao Início.
+- Editar a descrição mantém as versões anteriores no banco, mas nenhuma tela as mostra ainda.
 - **Arquivar** esconde e preserva o histórico; **Recuperar** traz de volta. Excluir pede confirmação e remove os dados; os PDFs salvos continuam onde você os salvou.
 - O primeiro PDF apto para download de uma candidatura ativa registra um **envio presumido** e a move para *Enviada*. Confirme os detalhes ou descarte.
 
@@ -48,8 +49,12 @@ Uma linha só é item de lista quando começa com `- ` (ou `1. `). Negrito e it�
 
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. A variável `APPLY_NOOK_DATA_DIR` troca a pasta.
 - **Configurações → Backup e restauração** grava um arquivo com tudo e restaura depois de conferir. Guarde uma cópia fora do computador.
+- **Configurações → Backup e restauração → Restaurar padrão de fábrica** apaga todos os dados deste computador e abre as boas-vindas de novo; pode fazer uma cópia antes. Os PDFs que você salvou permanecem.
 - Uma versão nova do app pode atualizar o banco, e então as versões antigas não o abrem mais. Faça um backup antes de atualizar.
-- Para experimentar sem tocar nos seus dados: `apply-nook --memory --demo`.
+- Para experimentar sem tocar nos seus dados, abra o app com `--memory --demo`. Nesse modo o serviço MCP do computador não é alterado.
+  - Linux: `./ApplyNook-<versão>-x86_64.AppImage --memory --demo`
+  - Windows (PowerShell): `& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo`
+  - A partir do código: `app/scripts/dev.sh run --memory --demo`
 
 ## Atualizações
 

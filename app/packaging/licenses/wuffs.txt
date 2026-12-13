@@ -1,0 +1,2 @@
+Copyright The Wuffs Authors. https://github.com/google/wuffs
+Licensed under the Apache License, Version 2.0: the same text as the LICENSE shipped with Apply Nook.

@@ -19,6 +19,7 @@ pub const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Create the window, bind every global and show `start` (not yet running the event loop).
 pub fn create(ctx: &Rc<AppCtx>, start: Page, params: NavParams) -> Result<AppWindow, slint::PlatformError> {
+    crate::service_ctl::set_isolated(ctx.store.path() != Some(apply_nook_core::db::default_db_path().as_path()));
     let app = AppWindow::new()?;
     i18n::bind_util(&app, ctx);
     bind_focus_trap(&app);

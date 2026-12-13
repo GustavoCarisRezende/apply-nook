@@ -4,7 +4,7 @@
 
 ## Requisitos
 
-- Rust 1.89 ou mais novo (o CI usa 1.99.1).
+- Rust 1.96 ou mais novo (o CI usa 1.99.1).
 - Linux: `libfontconfig1-dev libfreetype-dev libxkbcommon-dev pkg-config` (ou os equivalentes da sua distribuição).
 - Windows: as ferramentas de compilação MSVC.
 
@@ -38,7 +38,7 @@ cargo test --workspace
 python3 scripts/check-translations.py
 ```
 
-O CI roda os dois no Linux e no Windows, confere a conexão MCP e desenha as telas principais.
+O CI roda os testes no Linux e no Windows e a checagem de traduções no Linux, confere a conexão inicial do MCP e renderiza as telas principais.
 
 ## Capturas de tela
 

@@ -21,15 +21,21 @@ Uma conexão nova tem as cinco; desmarque qualquer uma quando quiser.
 
 | Permissão | O agente pode |
 |---|---|
-| Ler candidaturas | Ver candidaturas, descrições, etapas, histórico e versões |
+| Ler candidaturas | Ver candidaturas, descrições, etapas, retornos, envios e versões |
 | Editar candidaturas | Cadastrar e atualizar vagas, etapas, retornos, próximas ações e envios informados |
-| Ler perfil | Consultar fatos profissionais confirmados |
+| Ler perfil | Consultar fatos profissionais confirmados e sugerir mudanças no perfil, que esperam a sua confirmação |
 | Preparar currículos | Salvar rascunhos de currículo com esses fatos |
 | Gerar PDF | Pedir o PDF de uma versão **aprovada** (também exige *Editar candidaturas*) |
 
 ## O que o agente nunca recebe
 
-Dados de contato, notas privadas, o PDF e onde ele foi salvo. Um agente não aprova versões, não confirma a própria sugestão, não se dá permissões, não arquiva nem exclui.
+Dados de contato, notas privadas, o PDF em si e onde ele foi salvo. Um agente não aprova versão, não confirma a própria sugestão, não se dá permissões, não arquiva nem exclui e não altera candidatura arquivada.
+
+Os textos livres são filtrados antes de chegar ao agente: e-mails, telefones e os links do seu perfil aparecem como `[protected]`, e um trecho que ainda cite você é escondido.
+
+- Nos **textos da própria vaga** (descrição, requisitos, etapas) os lugares são mantidos, inclusive a sua cidade, e um trecho só é escondido quando duas partes do seu nome aparecem juntas.
+- Nos **textos sobre você** (perfil, redação do currículo, retornos, comentários, próximas ações) a sua cidade também é substituída, e o seu primeiro nome sozinho esconde o trecho. Um sobrenome sozinho, não.
+- Uma escrita que carregue `[protected]` é recusada, para que o texto filtrado nunca substitua o que você salvou.
 
 O que o agente tiver permissão de ler pode ser processado pelo fornecedor dele, fora do seu computador.
 

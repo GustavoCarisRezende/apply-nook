@@ -1,7 +1,10 @@
 //! Profile facts (confirmed professional facts only) and profile suggestions.
 
-use super::{AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, GuidanceCode, Redactor};
-use crate::mcp::Scope;
+use super::{
+    refuse_archived, refuse_redacted, AgentError, AgentResult, AgentSession, CoreResultExt, Guidance, GuidanceCode,
+    Redactor,
+};
+use crate::mcp::{Connection, Scope};
 use crate::model::{Lang, YearMonth};
 use crate::notifications::NotificationState;
 use crate::profile::{EducationLevel, EducationStatus, LanguageLevel, Profile, ProfileItemKind, SourceRef};
@@ -321,7 +324,7 @@ impl AgentSession<'_> {
                                     job_skills.push(s.clone());
                                 }
                             }
-                            let excerpt = r.filter(&q.excerpt);
+                            let excerpt = r.filter_job(&q.excerpt);
                             if excerpt.is_none() {
                                 out.hidden_excerpts += 1;
                             }
@@ -542,10 +545,20 @@ impl AgentSession<'_> {
         Ok(out)
     }
 
+    /// A suggestion tied to an application is a write on it.
+    fn refuse_archived_application(&self, conn: &Connection, application_id: &Option<String>) -> AgentResult<()> {
+        match application_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(id) => refuse_archived(&self.store.get_application(id).agent(conn)?, conn),
+            None => Ok(()),
+        }
+    }
+
     /// Suggests a new skill for the profile (`read_profile`). It stays pending in
     /// Notificações until the person confirms; the profile is not changed.
     pub fn suggest_profile_skill(&self, input: SuggestSkillInput) -> AgentResult<SuggestionView> {
         let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        refuse_redacted(&input)?;
+        self.refuse_archived_application(&conn, &input.application_id)?;
         let application_id = input.application_id.clone();
         if input.skill_name.trim().is_empty() {
             return Err(AgentError::missing("skill_name"));
@@ -572,6 +585,8 @@ impl AgentSession<'_> {
     /// Suggests an experience/project as evidence of an existing skill (`read_profile`).
     pub fn suggest_profile_evidence(&self, input: SuggestEvidenceInput) -> AgentResult<SuggestionView> {
         let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        refuse_redacted(&input)?;
+        self.refuse_archived_application(&conn, &input.application_id)?;
         let application_id = input.application_id.clone();
         if !matches!(input.source.kind, ProfileItemKind::Experience | ProfileItemKind::Project) {
             return Err(AgentError::new(
@@ -590,6 +605,8 @@ impl AgentSession<'_> {
     /// Suggests other names for existing skills (`read_profile`), all in one card.
     pub fn suggest_profile_aliases(&self, input: SuggestAliasesInput) -> AgentResult<SuggestionView> {
         let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        refuse_redacted(&input)?;
+        self.refuse_archived_application(&conn, &input.application_id)?;
         let application_id = input.application_id.clone();
         if input.skills.is_empty() {
             return Err(AgentError::missing("skills"));
@@ -612,6 +629,8 @@ impl AgentSession<'_> {
     /// resume withdraws that approval.
     pub fn suggest_profile_bullets(&self, input: SuggestBulletsInput) -> AgentResult<SuggestionView> {
         let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        refuse_redacted(&input)?;
+        self.refuse_archived_application(&conn, &input.application_id)?;
         let bullets: Vec<String> = input.bullets.iter().map(|b| b.trim().to_owned()).filter(|b| !b.is_empty()).collect();
         if input.experience_id.trim().is_empty() {
             return Err(AgentError::missing("experience_id"));
@@ -636,6 +655,8 @@ impl AgentSession<'_> {
     /// Suggests a project (`read_profile`; `read_applications` with an application).
     pub fn suggest_profile_project(&self, input: SuggestProjectInput) -> AgentResult<SuggestionView> {
         let conn = self.connect(&suggest_scopes(&input.application_id))?;
+        refuse_redacted(&input)?;
+        self.refuse_archived_application(&conn, &input.application_id)?;
         if input.name.trim().is_empty() {
             return Err(AgentError::missing("name"));
         }

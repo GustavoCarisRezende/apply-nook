@@ -1,6 +1,6 @@
 # Arquitetura do código
 
-Implementação da especificação em [`docs/planning`](../docs/planning/README.md). Este documento é o contrato entre os módulos: tipos, fronteiras e convenções. Os detalhes de regra de negócio estão na especificação; quando houver divergência, a especificação vale e este arquivo deve ser corrigido.
+Implementação da especificação em [`docs/planning`](../docs/planning/README.md). Este documento é o contrato entre os módulos: tipos, fronteiras e convenções. A especificação é o registro do design da primeira versão; quando ela ou este arquivo discordarem do código, vale o código, e o texto deve ser corrigido.
 
 ## Workspace
 

@@ -178,6 +178,14 @@ fn step_text(lang: Lang, step: Step) -> &'static str {
     }
 }
 
+/// Why nothing happened to the service in a demonstration or with another database.
+fn isolated_text(lang: Lang) -> &'static str {
+    lang.pick(
+        "Modo de demonstração ou outro banco de dados: o serviço deste computador não é alterado.",
+        "Demonstration mode or another database: the service of this computer is left unchanged.",
+    )
+}
+
 /// Explanation of an install failure (03-primeiro-uso.md, 2a).
 pub(crate) fn install_failure_text(lang: Lang, f: &Failure) -> String {
     let again = lang.pick(
@@ -190,6 +198,7 @@ pub(crate) fn install_failure_text(lang: Lang, f: &Failure) -> String {
             "The MCP service component was not found in this Apply Nook installation.",
         ),
         Failure::Busy => lang.pick("Outra instalação já está em andamento. Aguarde e tente de novo.", "Another installation is already running. Wait and try again."),
+        Failure::Isolated => isolated_text(lang),
         Failure::Failed { step: Some(Step::Download | Step::Verify), .. } => lang.pick(
             "Não foi possível obter um pacote do serviço confiável.",
             "A trusted service package could not be obtained.",
@@ -523,6 +532,7 @@ fn test_service(app: &AppWindow, _ctx: &Rc<AppCtx>) {
         let active = ctx.store.service_status().map(|s| s.effective_state(now) == ServiceState::Active).unwrap_or(false);
         let (text, danger) = match result {
             Ok(()) if active => (lang.pick("Teste concluído agora: o serviço respondeu.", "Test finished just now: the service responded."), false),
+            Err(Failure::Isolated) => (isolated_text(lang), false),
             Err(Failure::NotFound) => (
                 lang.pick("O componente do serviço não foi encontrado. Reinstale o serviço.", "The service component was not found. Reinstall the service."),
                 true,
@@ -562,8 +572,9 @@ fn disable_service(app: &AppWindow, ctx: &Rc<AppCtx>) {
         local(|l| {
             l.busy = false;
             if let Err(f) = result {
-                l.message_danger = true;
+                l.message_danger = f != Failure::Isolated;
                 l.message = match f {
+                    Failure::Isolated => isolated_text(lang),
                     Failure::NotFound => lang.pick(
                         "O serviço foi desativado aqui, mas o componente não foi encontrado para encerrá-lo.",
                         "The service was disabled here, but its component was not found to stop it.",
