@@ -18,10 +18,12 @@ mod charts;
 mod ctx;
 mod i18n;
 mod markdown_view;
+mod menu_entry;
 mod mask;
 mod nav;
 mod screens;
 mod service_ctl;
+mod updates;
 #[cfg(feature = "software")]
 mod screenshot;
 

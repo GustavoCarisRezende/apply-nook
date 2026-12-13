@@ -24,6 +24,7 @@ pub fn create(ctx: &Rc<AppCtx>, start: Page, params: NavParams) -> Result<AppWin
     bind_focus_trap(&app);
     nav::bind(&app, ctx);
     markdown_view::bind(&app);
+    crate::updates::bind(&app, ctx);
     screens::bind_all(&app, ctx);
 
     let prefs = ctx.prefs.borrow().clone();
@@ -177,5 +178,9 @@ pub fn run(ctx: Rc<AppCtx>, start: Page) -> Result<(), slint::PlatformError> {
     let _timer = start_refresh_timer(&app, &ctx);
     app.window().set_maximized(true);
     crate::service_ctl::update_installed(ctx.store.clone());
+    if ctx.store.path() == Some(apply_nook_core::db::default_db_path().as_path()) {
+        crate::menu_entry::sync(ctx.store.settings().is_ok_and(|s| s.menu_shortcut));
+    }
+    crate::updates::check(&app, &ctx);
     app.run()
 }

@@ -77,7 +77,12 @@ fn candidates() -> Vec<PathBuf> {
 /// The AppImage file this app runs from, if it does. Everything inside it is mounted in a
 /// temporary folder that goes away when the app closes.
 pub fn appimage() -> Option<PathBuf> {
-    std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file())
+    // Both variables are inherited by child processes (an app started from another
+    // AppImage sees them), so they only count when this program runs from that mount.
+    let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
+    let mount = PathBuf::from(std::env::var_os("APPDIR")?).canonicalize().ok()?;
+    let exe = std::env::current_exe().ok()?;
+    (image.is_file() && exe.starts_with(mount)).then_some(image)
 }
 
 /// The programs shipped next to the app that are copied to the data folder.

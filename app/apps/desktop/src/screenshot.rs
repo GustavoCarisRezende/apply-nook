@@ -2,7 +2,7 @@
 //!
 //!   apply-nook --screenshot <page> <out.png> [--light] [--lang en-US] [--width N] [--height N]
 //!              [--scale F] [--hover X,Y]... [--click X,Y]... [--type TEXT]... [--key enter|tab|esc|space|up|down|left|right]...
-//!              [--pie N] [--week N]
+//!              [--pie N] [--week N] [--update VERSION] [--appimage]
 //!
 //! <page>: first-run (first-run-2|install|fail|client|done|skip), home, notifications, applications, detail, profile, builder, review,
 //! analysis, archived, agent (agent-none|installing|unavailable|disabled|queue|connect|info|revoke|disable), settings, settings-backup, components, components-dialog,
@@ -76,6 +76,14 @@ pub fn run(page_name: &str, out: &str, args: &[String]) -> Result<(), Box<dyn st
         params.tab = 1;
     }
     let ui = app::create(&ctx, page, params)?;
+    // --update VERSION: the notice as if that version had been published.
+    if let Some(version) = arg_value(args, "--update") {
+        crate::updates::show(&ui, Some(crate::updates::Release { version, url: String::new() }));
+    }
+    // --appimage: the menu entry option, which only shows when running from one.
+    if args.iter().any(|a| a == "--appimage") {
+        ui.global::<crate::SettingsState>().set_from_appimage(true);
+    }
     // settings-backup-<chosen|invalid|running|done|failed|copied>
     if let Some(state) = variant.strip_prefix("backup-").filter(|_| page == Page::Settings) {
         crate::screens::settings::screenshot_state(&ui, &ctx, state);

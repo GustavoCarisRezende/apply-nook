@@ -2965,3 +2965,33 @@ msgstr "Check the description in the Job tab of each application."
 
 msgid "Escolha o que você quer fazer, copie o pedido e cole na conversa com o seu agente de IA."
 msgstr "Choose what you want to do, copy the request and paste it into the conversation with your AI agent."
+
+msgid "Versão {} disponível"
+msgstr "Version {} available"
+
+msgid "Abrir a página de download"
+msgstr "Open the download page"
+
+msgid "Atualizações"
+msgstr "Updates"
+
+msgid "Você usa a versão {}."
+msgstr "You are on version {}."
+
+msgid "Você usa a versão {}. A versão {} está disponível."
+msgstr "You are on version {}. Version {} is available."
+
+msgid "Verificar se há versão nova ao abrir o app"
+msgstr "Check for a new version when the app opens"
+
+msgid "É a única conexão que o app faz sozinho: ele lê um arquivo no GitHub do projeto e não envia nenhum dado seu. Nada é baixado nem instalado sem você."
+msgstr "It is the only connection the app makes on its own: it reads a file on the project's GitHub and sends none of your data. Nothing is downloaded or installed without you."
+
+msgid "Atalho e ícone"
+msgstr "Menu entry and icon"
+
+msgid "Manter o Apply Nook no menu de aplicativos, com o ícone"
+msgstr "Keep Apply Nook in the application menu, with its icon"
+
+msgid "O app cria o atalho na sua pasta, sem pedir senha. É dele que a barra de tarefas tira o ícone. Desmarque para remover."
+msgstr "The app writes the entry in your folder, without asking for a password. The taskbar takes the icon from it. Clear the box to remove it."

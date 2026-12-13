@@ -21,6 +21,8 @@ str_enum! {
 const KEY_UI_LANG: &str = "ui_language";
 const KEY_THEME: &str = "theme";
 const KEY_FIRST_RUN: &str = "first_run_completed";
+const KEY_CHECK_UPDATES: &str = "check_updates";
+const KEY_MENU_SHORTCUT: &str = "menu_shortcut";
 const KEY_LAST_BACKUP: &str = "last_backup";
 
 /// Information about the last backup made.
@@ -39,6 +41,10 @@ pub struct Settings {
     pub theme: Theme,
     pub first_run_completed: bool,
     pub last_backup: Option<LastBackup>,
+    /// Ask GitHub for a newer version when the app opens (on by default).
+    pub check_updates: bool,
+    /// Keep a menu entry and icon for the AppImage (on by default).
+    pub menu_shortcut: bool,
 }
 
 pub(crate) fn get_raw(ctx: &Ctx<'_>, key: &str) -> Result<Option<String>> {
@@ -64,6 +70,8 @@ pub(crate) fn load(ctx: &Ctx<'_>) -> Result<Settings> {
             .unwrap_or(Theme::Dark),
         first_run_completed: get_raw(ctx, KEY_FIRST_RUN)?.as_deref() == Some("true"),
         last_backup: get_raw(ctx, KEY_LAST_BACKUP)?.and_then(|v| serde_json::from_str(&v).ok()),
+        check_updates: get_raw(ctx, KEY_CHECK_UPDATES)?.as_deref() != Some("false"),
+        menu_shortcut: get_raw(ctx, KEY_MENU_SHORTCUT)?.as_deref() != Some("false"),
     })
 }
 
@@ -85,6 +93,16 @@ impl Store {
     /// Sets the theme.
     pub fn set_theme(&self, theme: Theme) -> Result<()> {
         self.write(|ctx| set_raw(ctx, KEY_THEME, theme.as_str()))
+    }
+
+    /// Turns the update check on or off.
+    pub fn set_check_updates(&self, on: bool) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, KEY_CHECK_UPDATES, if on { "true" } else { "false" }))
+    }
+
+    /// Turns the AppImage menu entry on or off.
+    pub fn set_menu_shortcut(&self, on: bool) -> Result<()> {
+        self.write(|ctx| set_raw(ctx, KEY_MENU_SHORTCUT, if on { "true" } else { "false" }))
     }
 
     /// Marks the first-use flow as completed (or not).

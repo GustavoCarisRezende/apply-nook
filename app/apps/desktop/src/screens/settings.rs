@@ -49,6 +49,21 @@ pub fn bind(app: &AppWindow, ctx: &Rc<AppCtx>) {
     {
         let weak = app.as_weak();
         let ctx = ctx.clone();
+        {
+            let (ctx, weak) = (ctx.clone(), app.as_weak());
+            st.on_set_menu_shortcut(move |on| {
+                if let Err(e) = ctx.store.set_menu_shortcut(on) {
+                    eprintln!("settings: could not save the menu entry choice: {e}");
+                }
+                if let Some(app) = weak.upgrade() {
+                    app.global::<SettingsState>().set_menu_shortcut(on);
+                }
+                // Screenshots and throw-away databases never touch the person's menu.
+                if ctx.store.path() == Some(apply_nook_core::db::default_db_path().as_path()) {
+                    crate::menu_entry::sync(on);
+                }
+            });
+        }
         st.on_set_theme(move |i| {
             if let Some(app) = weak.upgrade() {
                 crate::app::set_dark(&app, &ctx, i == 0);
@@ -91,8 +106,12 @@ pub fn enter(app: &AppWindow, ctx: &Rc<AppCtx>, params: &NavParams) {
 }
 
 pub fn refresh(app: &AppWindow, ctx: &Rc<AppCtx>) {
-    app.global::<SettingsState>().set_app_version(env!("CARGO_PKG_VERSION").into());
     let st = app.global::<SettingsState>();
+    st.set_app_version(env!("CARGO_PKG_VERSION").into());
+    if crate::service_ctl::appimage().is_some() {
+        st.set_from_appimage(true);
+    }
+    st.set_menu_shortcut(ctx.store.settings().map(|s| s.menu_shortcut).unwrap_or(true));
     let lang = ctx.lang();
     {
         let prefs = ctx.prefs.borrow();

@@ -5,6 +5,7 @@ import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
+import { Updates } from "../updates.slint";
 import {
     PageHeader, SectionTabs, Panel, Select, Segmented, OverlayLayer, MutedText, Icon, PrimaryButton,
     SecondaryButton, DangerButton, CheckBox, CheckKind, CheckListItem, ProgressStep, ProgressSteps, Dialog, FieldLabel,
@@ -19,6 +20,9 @@ export global SettingsState {
     in-out property <int> lang-index: 0;      // 0 pt-BR, 1 en-US
     in-out property <int> theme-index: 0;     // 0 Escuro, 1 Claro
     in property <string> app-version;
+    in property <bool> from-appimage;         // the menu entry option only exists there
+    in-out property <bool> menu-shortcut: true;
+    callback set-menu-shortcut(bool);         // Rust: persist, write or remove the entry
     callback set-lang(int);                   // Rust: switch translation, persist, refresh
     callback set-theme(int);                  // Rust: Theme.dark, persist
 
@@ -336,6 +340,38 @@ component GeneralTab inherits VerticalLayout {
             selected(i) => { SettingsState.set-theme(i); }
         }
         MutedText { text: @tr("A escolha fica salva neste computador e vale na próxima abertura."); font-size: 13px; }
+    }
+    Panel {
+        title: @tr("Atualizações");
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                text: Updates.version == ""
+                    ? @tr("Você usa a versão {}.", SettingsState.app-version)
+                    : @tr("Você usa a versão {}. A versão {} está disponível.", SettingsState.app-version, Updates.version);
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if Updates.version != "": PrimaryButton { text: @tr("Abrir a página de download"); clicked => { Updates.open-page(); } }
+        }
+        CheckBox {
+            text: @tr("Verificar se há versão nova ao abrir o app");
+            checked: Updates.enabled;
+            toggled(on) => { Updates.set-enabled(on); }
+        }
+        MutedText { text: @tr("É a única conexão que o app faz sozinho: ele lê um arquivo no GitHub do projeto e não envia nenhum dado seu. Nada é baixado nem instalado sem você."); font-size: 13px; }
+    }
+    if SettingsState.from-appimage: Panel {
+        title: @tr("Atalho e ícone");
+        CheckBox {
+            text: @tr("Manter o Apply Nook no menu de aplicativos, com o ícone");
+            checked: SettingsState.menu-shortcut;
+            toggled(on) => { SettingsState.set-menu-shortcut(on); }
+        }
+        MutedText { text: @tr("O app cria o atalho na sua pasta, sem pedir senha. É dele que a barra de tarefas tira o ícone. Desmarque para remover."); font-size: 13px; }
     }
     Panel {
         title: @tr("Sobre o Apply Nook");

@@ -49,6 +49,11 @@ pdf-extract = "0.12.1"
 
 tempfile = "3"
 
+# Desktop only: the update notice (rustls with bundled roots, no system OpenSSL) and the
+# icon of the Windows executable.
+ureq = "3"
+winresource = "0.1"
+
 # MCP adapter and service (apps/mcp)
 rmcp = { version = "3.12", features = ["server", "macros", "transport-io"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "signal", "time", "sync"] }
