@@ -15,6 +15,7 @@ O Apply Nook é um aplicativo open-source que a pessoa baixa e usa localmente pa
 | [Decisões e critérios de aceite](05-decisoes-e-criterios.md) | Decisões confirmadas, pontos em aberto e cenários de aceite |
 | [Jornadas e telas](06-jornadas-e-telas.md) | Primeiro uso, montagem manual ou pelo agente, revisão, download e preparação para entrevistas |
 | [Arquitetura e validação técnica](07-proposta-tecnica.md) | Stack de referência, arquitetura local, instalação do MCP, geração de PDF e prova de conceito |
+| [Lançamento e atualizações](08-lancamento.md) | Pacotes, CI, publicação de uma versão e aviso de atualização |
 | [Interface](interface/README.md) | As telas da primeira versão, padrões de design e decisões de interface, com o link para o canvas de design |
 
 ## Escopo confirmado
