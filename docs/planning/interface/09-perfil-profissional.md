@@ -15,7 +15,7 @@ O perfil é dividido em abas. O bloco **Identificação e contato** fica sempre 
 | Aba Experiências | Cargo, empresa, modalidade ou local, período com duração calculada, atividades, realizações e competências demonstradas |
 | Aba Formação | Curso, instituição, período e situação |
 | Aba Projetos | Nome, contexto e ano, descrição com a contribuição, link e competências demonstradas |
-| Aba Competências | Busca por nome ou outros nomes e cartões em 2 colunas (uma em telas estreitas), com nome, outros nomes e evidências |
+| Aba Competências | Abas **Com evidência** e **Sem evidência** e busca por nome ou outros nomes |
 | Aba Links e publicações | Lista livre de endereços, cada um com tipo, título, endereço e observação |
 | Aba Complementares | Idiomas com nível, certificações e trabalho voluntário |
 
@@ -69,11 +69,11 @@ Regras:
 
 ## Competências e evidências
 
-- Cada competência mostra quantas evidências tem e onde: "2 evidências · 1 experiência · 1 projeto".
-- Uma competência sem vínculo aparece como "Sem evidência", com a orientação "Ligue a uma experiência ou projeto". É neutra, sem cor de alerta.
+- Cada competência mostra em quantos lugares é usada ("2 lugares"). A edição mostra quais.
+- Uma competência sem vínculo fica na aba **Sem evidência**, com o botão **Ligar a uma experiência ou projeto**. É neutra, sem cor de alerta.
 - Os outros nomes (aliases) aparecem abaixo do nome preferido, por exemplo "Também: React.js, ReactJS". O comparador ATS usa esses nomes ao procurar a competência no anúncio.
 - **Sem categoria:** a competência não tem campo de categoria. A especificação previa o campo, mas não definia nenhum uso para ele: o comparador ATS, as dependências entre competências e a montagem do currículo usam só o nome e os outros nomes. Usar a categoria para agrupar o currículo obrigaria a criar e manter categorias que mudam de uma área para outra. Decisão: remover o campo para simplificar o cadastro.
-- Nas experiências e nos projetos, as competências demonstradas aparecem como etiquetas.
+- Nas experiências e nos projetos, a lista mostra só a contagem ("4 competências demonstradas").
 
 - **Adicionar várias** abre um painel para colar uma lista, separada por vírgula, ponto e vírgula ou uma por linha. Antes de salvar, ele mostra quantas são novas e quais já existem. As que já existem não são repetidas. Também aparece no passo a passo.
 - Mudar só os outros nomes não retira a aprovação de currículos, porque eles não aparecem no PDF.
@@ -88,12 +88,13 @@ Aplica as regras de [Hierarquia](02-padroes-de-design.md#hierarquia) ao perfil:
 
 - **Identificação** vira uma faixa compacta (avatar, nome em 22 px, título e, em uma linha, e-mail, telefone e localização com ícone, mais **Editar**). Sem título de bloco. Valores vazios aparecem em itálico ("Telefone não informado"). Em janelas estreitas os contatos descem para uma coluna.
 - **Abas** não ficam mais dentro de um painel: cada uma tem uma linha de **resumo** à esquerda ("3 experiências, da mais recente para a mais antiga.") e a **única ação primária preenchida** à direita ("Adicionar experiência").
-- **Experiências, Formação e Projetos** usam o mesmo item de linha do tempo, num só cartão com divisores: período e duração à esquerda (168 px), título em 16 px/600 e linha secundária em 14,5 px/500 no meio, botão de ícone **Editar** à direita. Os marcadores mostram 3 itens e **Ver mais N** expande. As etiquetas de competência usam o estilo discreto. Abaixo de 800 px o período vai para cima do título.
-- **Competências**: lista de uma linha por competência, com o nome, os outros nomes e as etiquetas de onde foi demonstrada (organização ou projeto). Há busca e o filtro **Todas / Sem evidência**. Uma competência sem evidência mostra a etiqueta tracejada **Sem evidência · ligar a uma experiência ou projeto**, que abre a edição. O resumo diz quantas estão sem evidência.
+- **Experiências, Formação e Projetos** usam o mesmo item de linha do tempo, num só cartão com divisores: período e duração à esquerda (168 px), título em 16 px/600 e linha secundária em 14,5 px/500 no meio, botão de ícone **Editar** à direita. As atividades mostram 3 linhas e **Ver mais N** expande; linhas com `- ` aparecem como itens de lista, as demais como parágrafos. Abaixo de 800 px o período vai para cima do título.
+- **Competências**: uma linha por competência, com o nome, os outros nomes e a quantidade de lugares, ordenadas da mais usada para a menos usada e depois por nome. A busca vale dentro da aba aberta. Na aba **Sem evidência**, cada linha tem o botão tracejado **Ligar a uma experiência ou projeto**.
 - **Links e publicações** seguem o mesmo cartão de linhas, com ícone, título, selo do tipo, endereço e observação.
-- **Complementares**: três grupos (Idiomas, Certificações, Trabalho voluntário) dentro de um único cartão, cada um com título, contagem e **Adicionar …** em contorno; as linhas não têm cartão próprio.
+- **Complementares**: três cartões (Idiomas, Certificações, Trabalho voluntário) lado a lado quando há largura, cada um com título, contagem e **Adicionar**; cada item mostra o nome e, abaixo, o complemento.
 - **Painel de edição em grupos** com divisor e rótulo em maiúsculas de 12 px, e campos curtos lado a lado (início e fim; ano e contexto; e-mail e telefone). A experiência tem os grupos **Cargo e empresa**, **Período**, **Atividades e realizações** e **Competências demonstradas**. Na seleção de etiquetas, as **marcadas** vêm primeiro e as demais ficam sob "Outras competências do perfil"; a busca com retorno ao campo continua valendo.
-- Atividades e realizações são **um único campo**, uma por linha.
+- Atividades e realizações são **um único campo**, uma por linha, com as abas **Editar** e **Prévia**. A descrição do projeto usa o mesmo campo. O painel de edição tem até 760 px.
+- Uma linha só é item de lista quando começa com `- `. O app nunca acrescenta o marcador sozinho.
 
 ## Pontos em aberto
 

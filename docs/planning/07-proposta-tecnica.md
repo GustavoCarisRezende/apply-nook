@@ -26,7 +26,7 @@ Referências da stack. [Slint](https://slint.dev) · [Licenças do Slint](https:
 | `apps/pdf` | Executável auxiliar distribuído com o desktop. Gera e analisa PDFs a partir de dados passados localmente e devolve o resultado em memória. |
 | `crates/core` | Regras de candidaturas, perfil e currículos, contratos de dados, persistência SQLite e regras de comparação reaproveitáveis. |
 
-O desktop, o adaptador MCP e o serviço acessam a mesma base na pasta de dados da pessoa. A interface chama o núcleo diretamente no mesmo processo, por callbacks Rust registrados nas telas. O texto da vaga entra e é exibido como texto simples, sem interpretação de HTML. O MCP consulta as permissões a cada operação para que a revogação funcione em sessões abertas. Um único executável auxiliar contém o motor de PDF e é chamado pelo desktop e pelo serviço. O instalador deve validar a compatibilidade entre suas versões.
+O desktop, o adaptador MCP e o serviço acessam a mesma base na pasta de dados da pessoa. A interface chama o núcleo diretamente no mesmo processo, por callbacks Rust registrados nas telas. O texto da vaga entra como dado e é exibido com o markdown reduzido (negrito, itálico e listas), sem interpretação de HTML. O MCP consulta as permissões a cada operação para que a revogação funcione em sessões abertas. Um único executável auxiliar contém o motor de PDF e é chamado pelo desktop e pelo serviço. O instalador deve validar a compatibilidade entre suas versões.
 
 ### Persistência e histórico
 

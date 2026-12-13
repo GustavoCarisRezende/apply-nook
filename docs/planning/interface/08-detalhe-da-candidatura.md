@@ -11,9 +11,9 @@ O protótipo usa a candidatura **Desenvolvedora Front-end Sênior · Rota Fintec
 | Trilha | "Candidaturas / cargo", com link de volta para a lista |
 | Cabeçalho | Empresa, cargo, modalidade, origem do cadastro (ex.: "Cadastrada em 10 nov pelo Claude Desktop"), link **Abrir anúncio original**, situação e etapas no formato X/Y |
 | Ações do cabeçalho | **Mudar situação**, **Arquivar** e **Excluir** (em vermelho) |
-| Próxima ação | Faixa em destaque com a ação, o prazo e links para a descrição e para a versão enviada. Botões **Reagendar** e **Marcar como concluída**. |
-| Coluna principal (5/8) | Etapas do processo, Histórico, Descrição da vaga |
-| Coluna lateral (3/8) | Currículo para esta vaga, Envios, Notas privadas, Detalhes da vaga |
+| Próxima ação | Faixa em destaque com a ação e o prazo. Os links para a descrição e para a versão enviada trocam de aba. Botões **Reagendar** e **Marcar como concluída**. |
+| Aba **Vaga** (padrão) | À esquerda (5/8), a descrição da vaga; à direita (3/8), Etapas do processo e Detalhes da vaga |
+| Aba **Currículo e histórico** | À esquerda, Currículo para esta vaga e Histórico; à direita, Envios e Notas privadas. A aba mostra quantos envios estão sem o documento. |
 
 Em telas estreitas, as duas colunas ficam uma embaixo da outra (abaixo de cerca de 900 px de conteúdo).
 
@@ -53,8 +53,8 @@ O botão **Registrar retorno** abre o registro de um contato do processo (data, 
 ## Descrição da vaga
 
 - Mostra a data de captura, o idioma da vaga e a versão do anúncio.
-- Fica recolhida por padrão, com **Mostrar descrição completa** e **Mostrar menos**.
-- **Editar** altera a descrição. Pela especificação, a versão anterior é guardada.
+- Aparece inteira, formatada em [markdown](../03-curriculos-e-ats.md#texto-formatado): títulos em negrito, listas e parágrafos. Uma linha só vira item de lista quando começa com `- ` (ou `1. `).
+- **Editar** abre o texto com as abas **Editar** e **Prévia**. Mudar o texto cria uma nova versão do anúncio, guarda a anterior e retira as aprovações que a usam. Mudar só a formatação mantém a versão e as aprovações.
 
 ## Currículo para esta vaga
 
@@ -86,12 +86,12 @@ Aplica as regras de [Hierarquia](02-padroes-de-design.md#hierarquia) ao detalhe:
 - **Cabeçalho:** a **empresa vem primeiro**, em Space Grotesk 20 px/600, com a modalidade e o link **Abrir anúncio original** na mesma linha; abaixo, o cargo em 30 px. A situação (selo `--info-bg`, barra de progresso e "X/Y etapas concluídas") e a origem do cadastro (13 px `--muted`) ficam juntas numa linha sob o cargo. O cabeçalho ganha uma linha de altura em relação ao desenho anterior.
 - **Ações:** só **Mudar situação** fica à vista. **Arquivar** e **Excluir candidatura** ficam no menu **⋯** (`aria-haspopup="menu"`; Esc ou clique fora fecham), com **Excluir** separada por divisor e em `--danger`. Em candidatura arquivada, **Recuperar** (primário) aparece ao lado e o menu só tem **Excluir**.
 - **Exclusão:** pede confirmação em diálogo, com o que será removido, e o botão **Excluir definitivamente** é o único preenchido em `--danger`. O foco inicial vai para **Cancelar**.
-- **Colunas por papel.** Coluna principal: **Etapas** (agir), **Descrição da vaga** (referência) e **Histórico** (registro). Coluna lateral: **Currículo**, **Envios**, **Notas privadas** e **Detalhes da vaga**.
+- **Abas por papel.** **Vaga** reúne o que se consulta (descrição, etapas, detalhes); **Currículo e histórico**, o que foi feito (versões, envios, notas, registros).
 - **Mudar situação:** diálogo com as seis situações em duas colunas (Salva, Em preparação e Enviada à esquerda; Em processo, Oferta e Encerrada à direita), rótulo **SITUAÇÃO** em maiúsculas de 12 px e, só com Encerrada, o motivo obrigatório.
 - **Etapas:** a regra "as etapas são concluídas em ordem…" deixa de ser texto fixo; fica como descrição acessível e como dica das caixas bloqueadas. O nome da etapa atual sobe para 15 px/600; as demais usam 14,5 px/500.
 - **Histórico:** o filtro **Importantes** (padrão) mostra retornos, mudanças de situação, etapas concluídas, envios, aprovações e o cadastro; **Tudo** inclui rascunhos salvos, edições de etapas e PDFs gerados, em 13 px e sem a segunda linha. Mostra 5 eventos e **Ver mais N** expande o restante.
 - **Currículo:** a versão mais recente e a enviada ficam visíveis, como linhas separadas por divisor (sem cartão dentro do painel). As **Versões anteriores (N)** ficam recolhidas. **Nova versão** vai para o cabeçalho do painel.
-- **Descrição:** o texto é simples (como no app) e só é recolhido, com **Mostrar descrição completa**, quando passa de ~300 caracteres. **Editar** é um botão de ícone.
+- **Descrição:** texto formatado, sem recolher. **Editar** é um botão de ícone.
 - **Detalhes da vaga:** não repetem a modalidade, que já está no cabeçalho. Mostram local, vínculo, faixa salarial, fonte e idioma e, abaixo de um divisor, a lista de **Benefícios** (um por linha, com marcador; "Nenhum benefício informado." quando vazia). O agente preenche a lista a partir da descrição da vaga; a pessoa edita no painel *Editar detalhes da vaga*, no grupo **Benefícios** (um por linha).
 - **Painéis de edição agrupados.** *Editar detalhes da vaga*: **Vaga** (cargo*, empresa*, link), **Local e vínculo** (modalidade e local lado a lado; vínculo e faixa salarial lado a lado) e **Origem** (fonte). *Editar descrição*: aviso de que as aprovações que usam a descrição atual serão retiradas e um único campo de texto, obrigatório.
 

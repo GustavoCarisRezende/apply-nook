@@ -98,13 +98,17 @@ Decisão de 11 de dezembro de 2026. O agente ajuda a completar o perfil, que é 
 - **Competências novas** passam antes pela sugestão de competência. Itens e projetos só se ligam a competências que já existem no perfil.
 - **Formação.** A consulta do perfil devolve sempre a formação e todas as experiências, e o rascunho deve incluir toda a formação, a superior na área primeiro, mesmo sem competência da vaga ligada a ela. A resposta do rascunho lista em `omitted` o que ficou de fora.
 
+## Descrição formatada
+
+- O agente envia a descrição da vaga em [markdown](03-curriculos-e-ats.md#texto-formatado), sem mudar as palavras.
+- `description.format` vem como `plain` quando ninguém formatou o texto, e `registration_gaps` inclui `description_format`. O agente formata com `update_application` e avisa a pessoa.
+- A resposta diz se as aprovações foram mantidas (`formatting_kept_approvals`) ou retiradas (`description_changed`).
+- Nas atividades sugeridas e nos textos ajustados de rascunho, o agente começa com `- ` as linhas que são itens de lista.
+
 ## Pendente
 
 | Item | Situação |
 | --- | --- |
-| Atualização ao vivo da Revisão quando o agente grava um rascunho | **Pendente.** Ainda não desenhada. O serviço MCP é outro processo gravando no mesmo banco, então o desktop precisa perceber a mudança (verificar a versão do rascunho em intervalos, um contador de mudanças ou um observador do arquivo). Verificar como as outras telas atualizam depois de uma escrita do MCP antes de escolher. |
-| Força da evidência na análise | Decidido para a primeira versão, a implementar. Competência citada só na lista de competências, sem item de experiência ou projeto que a descreva, deve contar como **Parcial** e não como **Coberta**. Hoje a análise da vaga da CWI marca como cobertos Angular 17+, microfrontends e observabilidade só por estarem na lista. |
-| Formato das datas no PDF | Para a primeira versão, a verificar. Conferir se "ago 2022 – atual" é lido por quem faz a triagem automática e se "08/2022 – Atual" é mais seguro. A verificação de datas hoje só confirma que o texto foi extraído. |
 | Análise de ATS já no rascunho | Depois da primeira versão. Rodar a análise por requisito sobre o rascunho e devolvê-la na resposta de salvar, sem nota global, para o agente corrigir antes da aprovação. |
 | Mudanças feitas pelo agente | Decidir se mudanças de situação e de etapas do processo devem pedir confirmação no desktop. |
 | Ferramentas fora da etapa | Decidir se passam a ser recusadas em vez de só orientadas. |

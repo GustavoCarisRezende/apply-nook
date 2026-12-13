@@ -55,11 +55,10 @@ O protótipo tem um seletor **Simular estado do serviço**, marcado como "só no
 - Quando um pedido feito por um agente termina, falha ou é cancelado, o resultado também vira um aviso em [Notificações](05-notificacoes.md).
 - Com o serviço indisponível, os pedidos abertos mostram "Aguardando o serviço voltar".
 
-## Ícones dos clientes
+## Identificação dos clientes
 
-- Cada cartão de conexão mostra o ícone do cliente no lugar das iniciais: o ícone do app Claude (símbolo laranja num quadrado arredondado) para Claude Desktop e Claude Code, e o símbolo da OpenAI, em preto sobre um quadrado branco, para o Codex.
-- Os arquivos vieram das fontes oficiais em 4 de dezembro de 2026: o kit de imprensa da Anthropic ("ClaudeIcon-Rounded.svg") e a página de marca da OpenAI ("Blossom_Light.svg", só o símbolo, sem a grade de construção). As cores e as proporções são as originais.
-- **Antes de lançar:** as duas empresas exigem aprovação para usar as marcas em produtos de terceiros. Anthropic: marketing@anthropic.com ([diretrizes](https://www.anthropic.com/legal/trademark-guidelines)). OpenAI: partnercomms@openai.com ([diretrizes](https://openai.com/brand/)). As regras proíbem mudar cor e proporção, sugerir parceria ou patrocínio e dar à marca mais destaque que ao nome do Apply Nook.
+- Cada cartão de conexão mostra o nome do cliente e um quadrado neutro com as iniciais (CD, CC, CX).
+- Os ícones do Claude e da OpenAI não são usados: as duas empresas exigem aprovação para o uso das marcas em produtos de terceiros ([Anthropic](https://www.anthropic.com/legal/trademark-guidelines), [OpenAI](https://openai.com/brand/)).
 
 ## Pontos em aberto
 

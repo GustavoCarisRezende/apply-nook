@@ -4,7 +4,7 @@
 
 | Grupo | Itens |
 | --- | --- |
-| Principal | **Início**, **Notificações**, **Candidaturas**, **Perfil profissional**, **Arquivadas** |
+| Principal | **Início**, **Notificações**, **Candidaturas**, **Perfil profissional**, **Arquivadas**, **Dicas de uso** |
 | Ferramentas | **Agente e MCP** |
 | Rodapé | Estado do serviço MCP e **Configurações** com o idioma atual (ex.: `pt-BR`) |
 

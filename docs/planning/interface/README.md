@@ -24,6 +24,7 @@ As telas estão no canvas de design **Apply Nook — Telas**, com uma página po
 | [Agente e MCP](14-agente-e-mcp.md) | Estados do serviço, conexões e permissões, fila de gerações |
 | [Configurações](15-configuracoes.md) | Abas Geral (idioma e tema) e Backup e restauração |
 | [Backup e restauração](16-backup-e-restauracao.md) | Cópia, restauração, impactos e falha |
+| [Dicas de uso](17-dicas-de-uso.md) | Pedidos prontos para o agente de IA |
 
 ## Principais decisões
 

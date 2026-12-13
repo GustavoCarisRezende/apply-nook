@@ -34,7 +34,7 @@ Em telas estreitas, a coluna lateral passa para baixo da principal e deixa de fi
 
 ## Ajuste do texto
 
-- Experiências e projetos têm o botão de lápis **Ajustar o texto**, que abre um campo com o texto do perfil: atividades e realizações (um item por linha) na experiência, e descrição e contribuição no projeto.
+- Experiências e projetos têm o botão de lápis **Ajustar o texto**, que abre o editor markdown (abas **Editar** e **Prévia**) com o texto do perfil: atividades e realizações (uma por linha; `- ` faz um item de lista) na experiência, e descrição e contribuição no projeto.
 - Cargo, empresa e período, ou nome, contexto e ano, vêm do perfil e não podem ser editados aqui. O painel lembra de manter fatos e resultados ao reescrever, como pede a especificação.
 - Um item com texto diferente do perfil mostra a etiqueta **Texto ajustado** e o link **Restaurar o texto do perfil**.
 - Ajustar o texto não altera o perfil.
@@ -49,12 +49,12 @@ Em telas estreitas, a coluna lateral passa para baixo da principal e deixa de fi
 
 ## Requisitos da vaga
 
-A aba lista cada requisito e diferencial da descrição, com o trecho original entre aspas e a situação calculada a partir da seleção atual. A situação muda assim que a pessoa marca ou desmarca um item.
+A aba lista cada requisito e diferencial da descrição, com o trecho original entre aspas e a situação calculada a partir da seleção atual, em dois grupos: **Lacunas** (tudo o que não está inteiro na seleção, em amarelo) e **Pontos fortes**. A situação muda assim que a pessoa marca ou desmarca um item.
 
 | Situação | Quando aparece | Ação |
 | --- | --- | --- |
 | Na seleção | Todas as competências do requisito estão em itens selecionados ou nas competências marcadas | Mostra onde está a evidência, por exemplo "Evidência em: Vela Pagamentos e Competências" |
-| Em parte | Só parte das competências está na seleção | Mostra o que está na seleção, o que está fora e o que não tem evidência no perfil. **Incluir na seleção** marca o que falta. |
+| Em parte | Só parte das competências está na seleção, ou uma delas aparece apenas na lista de competências, sem experiência ou projeto que a descreva | Mostra o que está na seleção, o que está fora, o que não tem evidência no perfil ou o que só está na lista. **Incluir na seleção** marca o que falta. |
 | Fora da seleção | O perfil tem a evidência, mas nenhum item selecionado a mostra | **Incluir na seleção** marca a competência e o primeiro item do perfil ligado a ela |
 | Sem evidência no perfil | Nada no perfil sustenta o requisito | Lembra que o currículo não deve afirmar o que o perfil não confirma |
 | Revisar por conta própria | O requisito está fora das regras de sugestão, como "Experiência com produtos financeiros" | Orienta a verificar se alguma experiência atende |

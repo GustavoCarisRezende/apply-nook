@@ -53,6 +53,15 @@ Um pedido aceito termina com a cópia aprovada na solicitação, inclusive se as
 
 O compromisso verificável é gerar um PDF que passa nas verificações documentadas do Apply Nook. Cada ATS pode aplicar limites, formatos e regras de leitura próprios, então 100% de compatibilidade universal fica fora do critério de aceite. [Formatação e parsing no Greenhouse](https://support.greenhouse.io/hc/en-us/articles/200989175-Unsuccessful-resume-parse) · [Formatos e parsing no Lever](https://help.lever.co/s/article/Understanding-Resume-Parsing)
 
+## Texto formatado
+
+Descrições de vaga, atividades de experiência e descrições de projeto aceitam um markdown reduzido: `**negrito**`, `*itálico*`, `- ` para item de lista e `1. ` para lista numerada.
+
+- Uma linha é item de lista **só** quando começa com `- ` (lista numerada: `1. `). `* ` e outros sinais não fazem tópico. O app não transforma outras linhas em tópicos, na tela nem no PDF. Atividades gravadas antes dessa regra receberam o marcador na atualização do banco, e cópias já aprovadas continuam gerando o mesmo PDF.
+- Negrito e itálico aparecem só no app. O PDF e a comparação usam o texto sem marcação.
+- Mudar só a formatação da descrição (mesmas palavras e mesmos requisitos lidos) mantém a versão e as aprovações. Juntar ou separar linhas pode mudar o que é lido e conta como mudança de texto.
+- Links aparecem como texto e nada no conteúdo é aberto ou executado.
+
 ## Comparador interno
 
 O relatório apresenta dois resultados distintos. A cobertura depende do texto legível extraído do PDF.
@@ -67,7 +76,7 @@ A cobertura da vaga é apresentada em apontamentos por requisito, sem pontuaçã
 | Classificação | Regra |
 | --- | --- |
 | Coberto | O texto legível atende à condição explícita. Para alternativas como “Java ou Kotlin”, basta comprovar uma. Usar somente equivalências de termos conhecidas. |
-| Parcial | A evidência legível permite determinar que a condição foi atendida em parte. Exemplos incluem Java comprovado e SQL ausente em texto legível para “Java e SQL”, ou dois anos comprovados diante de um mínimo de três. Mostrar o que falta. |
+| Parcial | Uma competência citada só na lista de competências, sem experiência ou projeto que a descreva, atende o requisito só em parte. A evidência legível permite determinar que a condição foi atendida em parte. Exemplos incluem Java comprovado e SQL ausente em texto legível para “Java e SQL”, ou dois anos comprovados diante de um mínimo de três. Mostrar o que falta. |
 | Ausente no PDF | O texto pertinente foi extraído e a condição ficou sem evidência positiva. Sugerir onde inserir um fato já confirmado no perfil, quando houver. |
 | Depende de revisão | O requisito é ambíguo, excede as regras do comparador ou tem evidência insuficiente para chegar a uma classificação conclusiva. Identificar o motivo, como extração incompleta ou duração indeterminada, e mostrar a evidência legível disponível. |
 

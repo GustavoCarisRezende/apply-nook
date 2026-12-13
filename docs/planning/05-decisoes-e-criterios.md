@@ -35,6 +35,8 @@
 | Competências na tela do perfil | Abas **Com evidência** e **Sem evidência**, com a contagem de usos, ordenadas pela contagem. |
 | Força da evidência | Competência citada só na lista de competências conta como **Parcial** na análise. |
 | Marcas na primeira versão | Só os nomes dos clientes MCP, sem os ícones do Claude e da OpenAI, enquanto não houver autorização. |
+| Itens de lista | Uma linha só é item de lista quando começa com `- `. O app não cria tópicos sozinho, na tela nem no PDF (decisão de 12 de dezembro de 2026). |
+| Datas no PDF | Manter "ago 2022 – atual". A pesquisa de 12 de dezembro de 2026 não achou fonte neutra que mostre vantagem do formato numérico; o que importa é usar um só formato. |
 
 ## Decisões em aberto
 
