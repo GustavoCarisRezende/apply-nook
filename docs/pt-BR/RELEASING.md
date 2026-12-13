@@ -21,7 +21,7 @@ Os dois levam a licença e os avisos de terceiros (`app/packaging/third_party_no
 
 ## Publicar uma versão
 
-1. Defina `version` em `app/Cargo.toml` (precisa ser igual à tag) e escreva as notas em `docs/releases/vX.Y.Z.md`.
+1. Mude `version` em `app/Cargo.toml` (deve ser igual à tag), rode `cargo update --workspace` em `app/` para o `Cargo.lock` acompanhar (o CI compila com `--locked`) e escreva as notas em `docs/releases/vX.Y.Z.md`. Faça commit dos três.
 2. Junte na `main` e espere o Check.
 3. Envie a tag `vX.Y.Z`.
 4. Baixe os pacotes do rascunho e teste: instalar, abrir, conectar um cliente, salvar um PDF.

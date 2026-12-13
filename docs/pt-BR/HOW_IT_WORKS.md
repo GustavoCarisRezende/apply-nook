@@ -6,6 +6,7 @@
 
 - **O perfil é a fonte da verdade.** Um currículo só afirma o que o perfil diz. Nem o app nem um agente inventam datas, senioridade, certificações, resultados ou tecnologias; um requisito sem base continua como lacuna visível.
 - **A pessoa decide.** Aprovar um currículo, salvar um PDF, confirmar uma sugestão e conceder permissões só acontecem no app.
+- **O agente recebe texto filtrado.** Dados de contato nunca chegam a ele, e o que foi escondido não pode ser gravado de volta ([detalhes](MCP.md)).
 - **Local em primeiro lugar.** Sem conta e sem servidor. Os dados são um arquivo SQLite.
 - **Sem nota.** A compatibilidade aparece requisito a requisito, com o trecho que a sustenta.
 

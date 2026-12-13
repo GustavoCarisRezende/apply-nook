@@ -35,6 +35,7 @@ The first time you open Apply Nook, a short welcome offers to install the local 
 - Status: **Saved → Preparing → Submitted → In process → Offer → Closed** (with a reason).
 - **Process stages** are a list of your own for each job, completed in order and shown as X/Y.
 - A **next action** with a date is what puts an application on Home.
+- Editing the description keeps the previous versions in the database, but no screen shows them yet.
 - **Archive** hides an application and keeps its history; **Restore** brings it back. Deleting asks for confirmation and removes its data; PDFs you saved stay where you saved them.
 - The first downloadable PDF of an active application records a **presumed submission** and moves it to *Submitted*. Confirm the details or discard it.
 
@@ -48,8 +49,12 @@ A line is a list item **only** when it starts with `- ` (or `1. `). Bold and ita
 
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. The `APPLY_NOOK_DATA_DIR` variable changes it.
 - **Settings → Backup & restore** writes one file with everything, and restores it after checking it. Keep a copy outside the computer.
+- **Settings → Backup & restore → Restore factory defaults** erases all data on this computer and opens the welcome again; it can make a copy first. PDFs you saved stay.
 - A newer version of the app may update the database, after which older versions can no longer open it. Back up before updating.
-- To try the app without touching your data: `apply-nook --memory --demo`.
+- To try the app without touching your data, start it with `--memory --demo`. The MCP service of the computer is left alone in this mode.
+  - Linux: `./ApplyNook-<version>-x86_64.AppImage --memory --demo`
+  - Windows (PowerShell): `& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo`
+  - From the source: `app/scripts/dev.sh run --memory --demo`
 
 ## Updates
 

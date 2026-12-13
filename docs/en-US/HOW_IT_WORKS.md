@@ -6,6 +6,7 @@
 
 - **The profile is the source of truth.** A resume only states what the profile says. Neither the app nor an agent invents dates, seniority, certifications, results or technologies; a requirement with no basis stays a visible gap.
 - **The person decides.** Approving a resume, saving a PDF, confirming a suggestion and granting permissions happen only in the app.
+- **Agents get filtered text.** Contact data never reaches them, and what was hidden cannot be written back ([details](MCP.md)).
 - **Local first.** No account, no server. The data is one SQLite file.
 - **No scores.** Matching is shown requirement by requirement with the excerpt that supports it.
 
