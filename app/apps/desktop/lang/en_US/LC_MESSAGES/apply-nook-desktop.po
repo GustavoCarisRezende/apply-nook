@@ -2843,17 +2843,11 @@ msgstr "Copy prompt"
 msgid "Cadastrar uma vaga"
 msgstr "Register a job"
 
-msgid "Envie o texto do anúncio. O agente cadastra a candidatura com os detalhes, os benefícios e as etapas, e formata a descrição."
-msgstr "Send the ad text. The agent registers the application with its details, benefits and stages, and formats the description."
-
 msgid "No Apply Nook, cadastre a vaga abaixo com cargo, empresa, local, modalidade, vínculo, faixa salarial, benefícios e etapas do processo que o anúncio informar. Formate a descrição em markdown. Não invente nada que não esteja no anúncio.\n\n[cole a vaga aqui]"
 msgstr "In Apply Nook, register the job below with the role, company, location, work mode, contract type, salary range, benefits and process stages the ad states. Format the description in markdown. Do not make up anything that is not in the ad.\n\n[paste the job here]"
 
 msgid "Montar o currículo para a vaga"
 msgstr "Build the resume for the job"
-
-msgid "O agente escolhe no seu perfil o que sustenta a vaga, grava o rascunho e conta o que ficou sem evidência."
-msgstr "The agent picks from your profile what supports the job, saves the draft and tells you what has no evidence."
 
 msgid "No Apply Nook, monte o currículo para a vaga de [cargo] na [empresa]. Use só fatos confirmados no meu perfil, inclua toda a minha formação e me diga quais requisitos ficaram como lacuna."
 msgstr "In Apply Nook, build the resume for the [role] job at [company]. Use only facts confirmed in my profile, include all my education and tell me which requirements remain as gaps."
@@ -2861,17 +2855,11 @@ msgstr "In Apply Nook, build the resume for the [role] job at [company]. Use onl
 msgid "Revisar o perfil profissional"
 msgstr "Review the professional profile"
 
-msgid "O agente procura o que está pouco detalhado e entrevista você. O que ele escrever chega como sugestão para você aceitar."
-msgstr "The agent looks for what lacks detail and interviews you. What it writes arrives as a suggestion for you to accept."
-
 msgid "No Apply Nook, faça uma revisão do meu perfil profissional. Me entreviste sobre o que está pouco detalhado, uma pergunta por vez, e me mostre o texto antes de sugerir qualquer mudança."
 msgstr "In Apply Nook, review my professional profile. Interview me about what lacks detail, one question at a time, and show me the text before suggesting any change."
 
 msgid "Registrar o que aconteceu"
 msgstr "Record what happened"
-
-msgid "Conte a novidade em uma frase. O agente registra o retorno, ajusta a etapa e marca a próxima ação."
-msgstr "Tell the news in one sentence. The agent records the reply, adjusts the stage and sets the next action."
 
 msgid "No Apply Nook, atualize a candidatura da [empresa]: [o que aconteceu]. Registre o retorno, ajuste a etapa atual e defina a próxima ação com data."
 msgstr "In Apply Nook, update the [company] application: [what happened]. Record the reply, adjust the current stage and set the next action with a date."
@@ -2879,17 +2867,11 @@ msgstr "In Apply Nook, update the [company] application: [what happened]. Record
 msgid "Preparar para a entrevista"
 msgstr "Prepare for the interview"
 
-msgid "Um roteiro a partir da vaga e do currículo que você enviou."
-msgstr "A script based on the job and the resume you sent."
-
 msgid "No Apply Nook, leia a candidatura da [empresa] e o currículo aprovado. Monte um roteiro para a entrevista: o que a vaga pede, onde o meu histórico comprova, quais são as lacunas e que perguntas esperar."
 msgstr "In Apply Nook, read the [company] application and the approved resume. Write an interview script: what the job asks for, where my history backs it up, what the gaps are and which questions to expect."
 
 msgid "Formatar vagas antigas"
 msgstr "Format old job ads"
-
-msgid "Para vagas cadastradas como um bloco de texto. Só muda a formatação, então as aprovações continuam valendo."
-msgstr "For jobs registered as one block of text. Only the formatting changes, so approvals stay valid."
 
 msgid "No Apply Nook, veja as minhas candidaturas cuja descrição não está formatada em markdown e formate, sem mudar o conteúdo."
 msgstr "In Apply Nook, check my applications whose description is not formatted in markdown and format it, without changing the content."
@@ -2897,26 +2879,17 @@ msgstr "In Apply Nook, check my applications whose description is not formatted 
 msgid "Resumo da semana"
 msgstr "Week summary"
 
-msgid "O que está vencido, o que é para hoje e o que vem a seguir."
-msgstr "What is overdue, what is due today and what comes next."
-
 msgid "No Apply Nook, liste as minhas candidaturas ativas e me diga o que está vencido, o que é para hoje e o que vem nos próximos 7 dias."
 msgstr "In Apply Nook, list my active applications and tell me what is overdue, what is due today and what comes in the next 7 days."
 
 msgid "Gerar o PDF aprovado"
 msgstr "Generate the approved PDF"
 
-msgid "Depois de aprovar a versão, o agente pede a geração e traz o resultado da análise."
-msgstr "After you approve the version, the agent requests the generation and brings back the analysis result."
-
 msgid "No Apply Nook, gere o PDF da versão aprovada do currículo da vaga na [empresa] e me avise o resultado da análise."
 msgstr "In Apply Nook, generate the PDF of the approved resume version for the job at [company] and tell me the analysis result."
 
 msgid "Dicas de uso"
 msgstr "Usage tips"
-
-msgid "Pedidos prontos para o seu agente de IA. Copie, troque o que está entre colchetes e cole na conversa."
-msgstr "Ready-made requests for your AI agent. Copy one, replace what is in brackets and paste it into the conversation."
 
 msgid "Ainda não conectou um agente?"
 msgstr "Have not connected an agent yet?"
@@ -2926,3 +2899,69 @@ msgstr "Open Agent and MCP"
 
 msgid "Uma por linha; comece com - para virar tópico. Ajustar o texto aqui não altera o perfil."
 msgstr "One per line; start with - to make it a bullet. Adjusting the text here does not change the profile."
+
+msgid "Antes de enviar, troque o que está destacado."
+msgstr "Before sending, replace what is highlighted."
+
+msgid "O QUE ACONTECE DEPOIS"
+msgstr "WHAT HAPPENS NEXT"
+
+msgid "DA VAGA AO PDF"
+msgstr "FROM JOB AD TO PDF"
+
+msgid "O agente registra a vaga com detalhes, benefícios e etapas, e formata a descrição."
+msgstr "The agent registers the job with its details, benefits and stages, and formats the description."
+
+msgid "A vaga aparece em Candidaturas. Se já existir uma parecida, o app pede a sua decisão em Notificações."
+msgstr "The job shows up in Applications. If a similar one exists, the app asks you to decide in Notifications."
+
+msgid "O agente escolhe no seu perfil o que sustenta a vaga e aponta o que ficou sem evidência."
+msgstr "The agent picks from your profile what supports the job and points out what has no evidence."
+
+msgid "O rascunho chega em Notificações. Você revisa e aprova no app."
+msgstr "The draft arrives in Notifications. You review and approve it in the app."
+
+msgid "Para a versão que você já aprovou: o agente pede o PDF e traz o resultado da análise."
+msgstr "For a version you already approved: the agent requests the PDF and brings back the analysis result."
+
+msgid "O resultado chega em Notificações. O download é feito no app."
+msgstr "The result arrives in Notifications. You download it in the app."
+
+msgid "DEPOIS DE ENVIAR"
+msgstr "AFTER APPLYING"
+
+msgid "Conte a novidade em uma frase: o agente ajusta a etapa e marca a próxima ação."
+msgstr "Tell the news in one sentence: the agent adjusts the stage and sets the next action."
+
+msgid "A candidatura é atualizada na hora, com o registro no histórico."
+msgstr "The application is updated right away, with an entry in its history."
+
+msgid "Um roteiro com o que a vaga pede, o que o seu histórico comprova e o que esperar."
+msgstr "A script with what the job asks for, what your history backs up and what to expect."
+
+msgid "O roteiro fica na conversa. Nada muda no app."
+msgstr "The script stays in the conversation. Nothing changes in the app."
+
+msgid "O que está vencido, o que é para hoje e o que vem nos próximos 7 dias."
+msgstr "What is overdue, what is due today and what comes in the next 7 days."
+
+msgid "O resumo fica na conversa. Nada muda no app."
+msgstr "The summary stays in the conversation. Nothing changes in the app."
+
+msgid "CUIDAR DOS DADOS"
+msgstr "KEEP YOUR DATA IN SHAPE"
+
+msgid "O agente entrevista você sobre o que está pouco detalhado no perfil."
+msgstr "The agent interviews you about what lacks detail in your profile."
+
+msgid "Cada sugestão chega em Notificações e só entra no perfil se você confirmar."
+msgstr "Each suggestion arrives in Notifications and only enters the profile if you confirm it."
+
+msgid "Para vagas salvas como um bloco de texto. O conteúdo não muda e as aprovações continuam valendo."
+msgstr "For jobs saved as one block of text. The content does not change and approvals stay valid."
+
+msgid "Confira a descrição na aba Vaga de cada candidatura."
+msgstr "Check the description in the Job tab of each application."
+
+msgid "Escolha o que você quer fazer, copie o pedido e cole na conversa com o seu agente de IA."
+msgstr "Choose what you want to do, copy the request and paste it into the conversation with your AI agent."

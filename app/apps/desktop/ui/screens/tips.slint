@@ -1,116 +1,261 @@
 // Screen: Dicas de uso — docs/planning/interface/17-dicas-de-uso.md. Ready-made requests
-// for the person's AI agent. Static content: no Rust state.
+// for the person's AI agent: a short list of tasks and one tip at a time.
+// Static content: no Rust state.
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Nav, Page } from "../nav.slint";
-import { PageHeader, Card, LinkButton, SecondaryButton, DashedBorder } from "../components/lib.slint";
+import { PageHeader, Card, Icon, ButtonBase, PrimaryButton, LinkButton } from "../components/lib.slint";
+import { Markdown } from "../components/markdown.slint";
 
-struct Tip { title: string, text: string, prompt: string }
+struct Tip {
+    group: string,   // heading shown before this tip; "" inside a group
+    title: string,
+    text: string,
+    prompt: string,
+    fill: bool,      // the prompt has [placeholders] to replace
+    after: string,
+    icon: image,
+}
 
-component TipCard inherits Card {
+component TipItem inherits ButtonBase {
     in property <Tip> tip;
-    property <bool> copied;
+    in property <bool> on;
+    height: 44px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: on ? Theme.border-strong : transparent;
+    background: on ? Theme.surface : self.hovered ? Theme.hover : transparent;
+    accessible-label: tip.title;
+    accessible-checkable: true;
+    accessible-checked: on;
+    if root.on: Rectangle { x: 0px; y: 10px; width: 3px; height: parent.height - 20px; border-radius: 2px; background: Theme.link; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Icon { source: root.tip.icon; width: 18px; height: 18px; tint: root.on ? Theme.link : Theme.muted; y: (parent.height - self.height) / 2; }
+        Text {
+            text: root.tip.title;
+            font-size: 14.5px;
+            font-weight: root.on ? 600 : 500;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component TipDetail inherits Card {
+    in property <Tip> tip;
+    in property <bool> show-title: true;
+    in property <bool> copied;
+    in property <length> pad: 28px;
+    callback copy-done();
     accessible-role: groupbox;
     accessible-label: tip.title;
     clip-input := TextInput { visible: false; text: root.tip.prompt; read-only: true; single-line: false; }
     VerticalLayout {
-        padding: 20px;
-        spacing: 10px;
-        Text { text: root.tip.title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
-        Text { text: root.tip.text; font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        padding: root.pad;
+        spacing: 20px;
+        VerticalLayout {
+            spacing: 6px;
+            if root.show-title: Text { text: root.tip.title; font-family: Theme.display-font; font-size: 22px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            Text { text: root.tip.text; font-size: 15px; color: Theme.muted; wrap: word-wrap; }
+        }
         Rectangle {
-            vertical-stretch: 1;
-            border-radius: 8px;
-            DashedBorder { radius: parent.border-radius; dash-color: Theme.border-strong; }
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            background: Theme.surface2;
             VerticalLayout {
-                padding: 12px;
-                alignment: start;
-                Text { text: root.tip.prompt; font-size: 13.5px; color: Theme.text; wrap: word-wrap; }
+                padding: 20px;
+                spacing: 4px;
+                for line in Markdown.highlighted(root.tip.prompt, Theme.link): VerticalLayout {
+                    padding-top: line.gap ? 16px : 0px;
+                    StyledText { text: line.text; default-color: Theme.text; default-font-size: 15.5px; }
+                }
             }
         }
         HorizontalLayout {
-            alignment: end;
-            SecondaryButton {
-                text: root.copied ? @tr("Copiado") : @tr("Copiar prompt");
-                icon: root.copied ? Icons.check : Icons.copy;
-                button-height: 36px;
-                clicked => {
-                    clip-input.select-all();
-                    clip-input.copy();
-                    clip-input.clear-selection();
-                    root.copied = true;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                PrimaryButton {
+                    text: root.copied ? @tr("Copiado") : @tr("Copiar prompt");
+                    icon: root.copied ? Icons.check : Icons.copy;
+                    clicked => {
+                        clip-input.select-all();
+                        clip-input.copy();
+                        clip-input.clear-selection();
+                        root.copy-done();
+                    }
                 }
             }
+            Text {
+                text: root.tip.fill ? @tr("Antes de enviar, troque o que está destacado.") : "";
+                font-size: 13.5px;
+                color: Theme.muted;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        VerticalLayout {
+            spacing: 4px;
+            Text { text: @tr("O QUE ACONTECE DEPOIS"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; color: Theme.muted; }
+            Text { text: root.tip.after; font-size: 14px; color: Theme.text; wrap: word-wrap; }
+        }
+    }
+}
+
+// The tasks, by group. In narrow windows the chosen tip opens right below its item.
+component TipList inherits VerticalLayout {
+    in property <[Tip]> tips;
+    in property <bool> inline;
+    in-out property <int> selected;
+    in-out property <int> copied: -1;
+    spacing: 4px;
+    for tip[i] in root.tips: VerticalLayout {
+        spacing: 4px;
+        if tip.group != "": VerticalLayout {
+            padding-top: i == 0 ? 0px : 16px;
+            padding-left: 12px;
+            Text { text: tip.group; font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; color: Theme.muted; }
+        }
+        TipItem {
+            tip: tip;
+            on: i == root.selected;
+            clicked => {
+                root.selected = i;
+                root.copied = -1;
+            }
+        }
+        if root.inline && i == root.selected: VerticalLayout {
+            padding-bottom: 8px;
+            TipDetail {
+                tip: tip;
+                show-title: false;
+                pad: 20px;
+                copied: root.copied == i;
+                copy-done => { root.copied = i; }
+            }
+        }
+    }
+    VerticalLayout {
+        padding-top: 16px;
+        padding-left: 12px;
+        Text { text: @tr("Ainda não conectou um agente?"); font-size: 13.5px; color: Theme.muted; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton { pad: 0px; text: @tr("Abrir Agente e MCP"); clicked => { Nav.go(Page.agent); } }
         }
     }
 }
 
 export component TipsScreen inherits VerticalLayout {
     in property <length> avail;
-    property <bool> two-cols: avail >= 860px;
+    property <bool> wide: avail >= 760px;
+    property <int> selected: 0;
+    property <int> copied: -1;
     property <[Tip]> tips: [
         {
+            group: @tr("DA VAGA AO PDF"),
             title: @tr("Cadastrar uma vaga"),
-            text: @tr("Envie o texto do anúncio. O agente cadastra a candidatura com os detalhes, os benefícios e as etapas, e formata a descrição."),
+            text: @tr("O agente registra a vaga com detalhes, benefícios e etapas, e formata a descrição."),
             prompt: @tr("No Apply Nook, cadastre a vaga abaixo com cargo, empresa, local, modalidade, vínculo, faixa salarial, benefícios e etapas do processo que o anúncio informar. Formate a descrição em markdown. Não invente nada que não esteja no anúncio.\n\n[cole a vaga aqui]"),
+            fill: true,
+            after: @tr("A vaga aparece em Candidaturas. Se já existir uma parecida, o app pede a sua decisão em Notificações."),
+            icon: Icons.briefcase,
         },
         {
             title: @tr("Montar o currículo para a vaga"),
-            text: @tr("O agente escolhe no seu perfil o que sustenta a vaga, grava o rascunho e conta o que ficou sem evidência."),
+            text: @tr("O agente escolhe no seu perfil o que sustenta a vaga e aponta o que ficou sem evidência."),
             prompt: @tr("No Apply Nook, monte o currículo para a vaga de [cargo] na [empresa]. Use só fatos confirmados no meu perfil, inclua toda a minha formação e me diga quais requisitos ficaram como lacuna."),
-        },
-        {
-            title: @tr("Revisar o perfil profissional"),
-            text: @tr("O agente procura o que está pouco detalhado e entrevista você. O que ele escrever chega como sugestão para você aceitar."),
-            prompt: @tr("No Apply Nook, faça uma revisão do meu perfil profissional. Me entreviste sobre o que está pouco detalhado, uma pergunta por vez, e me mostre o texto antes de sugerir qualquer mudança."),
-        },
-        {
-            title: @tr("Registrar o que aconteceu"),
-            text: @tr("Conte a novidade em uma frase. O agente registra o retorno, ajusta a etapa e marca a próxima ação."),
-            prompt: @tr("No Apply Nook, atualize a candidatura da [empresa]: [o que aconteceu]. Registre o retorno, ajuste a etapa atual e defina a próxima ação com data."),
-        },
-        {
-            title: @tr("Preparar para a entrevista"),
-            text: @tr("Um roteiro a partir da vaga e do currículo que você enviou."),
-            prompt: @tr("No Apply Nook, leia a candidatura da [empresa] e o currículo aprovado. Monte um roteiro para a entrevista: o que a vaga pede, onde o meu histórico comprova, quais são as lacunas e que perguntas esperar."),
-        },
-        {
-            title: @tr("Formatar vagas antigas"),
-            text: @tr("Para vagas cadastradas como um bloco de texto. Só muda a formatação, então as aprovações continuam valendo."),
-            prompt: @tr("No Apply Nook, veja as minhas candidaturas cuja descrição não está formatada em markdown e formate, sem mudar o conteúdo."),
-        },
-        {
-            title: @tr("Resumo da semana"),
-            text: @tr("O que está vencido, o que é para hoje e o que vem a seguir."),
-            prompt: @tr("No Apply Nook, liste as minhas candidaturas ativas e me diga o que está vencido, o que é para hoje e o que vem nos próximos 7 dias."),
+            fill: true,
+            after: @tr("O rascunho chega em Notificações. Você revisa e aprova no app."),
+            icon: Icons.file-text,
         },
         {
             title: @tr("Gerar o PDF aprovado"),
-            text: @tr("Depois de aprovar a versão, o agente pede a geração e traz o resultado da análise."),
+            text: @tr("Para a versão que você já aprovou: o agente pede o PDF e traz o resultado da análise."),
             prompt: @tr("No Apply Nook, gere o PDF da versão aprovada do currículo da vaga na [empresa] e me avise o resultado da análise."),
+            fill: true,
+            after: @tr("O resultado chega em Notificações. O download é feito no app."),
+            icon: Icons.download,
+        },
+        {
+            group: @tr("DEPOIS DE ENVIAR"),
+            title: @tr("Registrar o que aconteceu"),
+            text: @tr("Conte a novidade em uma frase: o agente ajusta a etapa e marca a próxima ação."),
+            prompt: @tr("No Apply Nook, atualize a candidatura da [empresa]: [o que aconteceu]. Registre o retorno, ajuste a etapa atual e defina a próxima ação com data."),
+            fill: true,
+            after: @tr("A candidatura é atualizada na hora, com o registro no histórico."),
+            icon: Icons.comment,
+        },
+        {
+            title: @tr("Preparar para a entrevista"),
+            text: @tr("Um roteiro com o que a vaga pede, o que o seu histórico comprova e o que esperar."),
+            prompt: @tr("No Apply Nook, leia a candidatura da [empresa] e o currículo aprovado. Monte um roteiro para a entrevista: o que a vaga pede, onde o meu histórico comprova, quais são as lacunas e que perguntas esperar."),
+            fill: true,
+            after: @tr("O roteiro fica na conversa. Nada muda no app."),
+            icon: Icons.target,
+        },
+        {
+            title: @tr("Resumo da semana"),
+            text: @tr("O que está vencido, o que é para hoje e o que vem nos próximos 7 dias."),
+            prompt: @tr("No Apply Nook, liste as minhas candidaturas ativas e me diga o que está vencido, o que é para hoje e o que vem nos próximos 7 dias."),
+            after: @tr("O resumo fica na conversa. Nada muda no app."),
+            icon: Icons.calendar,
+        },
+        {
+            group: @tr("CUIDAR DOS DADOS"),
+            title: @tr("Revisar o perfil profissional"),
+            text: @tr("O agente entrevista você sobre o que está pouco detalhado no perfil."),
+            prompt: @tr("No Apply Nook, faça uma revisão do meu perfil profissional. Me entreviste sobre o que está pouco detalhado, uma pergunta por vez, e me mostre o texto antes de sugerir qualquer mudança."),
+            after: @tr("Cada sugestão chega em Notificações e só entra no perfil se você confirmar."),
+            icon: Icons.user,
+        },
+        {
+            title: @tr("Formatar vagas antigas"),
+            text: @tr("Para vagas salvas como um bloco de texto. O conteúdo não muda e as aprovações continuam valendo."),
+            prompt: @tr("No Apply Nook, veja as minhas candidaturas cuja descrição não está formatada em markdown e formate, sem mudar o conteúdo."),
+            after: @tr("Confira a descrição na aba Vaga de cada candidatura."),
+            icon: Icons.edit,
         },
     ];
     spacing: Theme.gap-blocks;
     PageHeader {
         title: @tr("Dicas de uso");
-        subtitle: @tr("Pedidos prontos para o seu agente de IA. Copie, troque o que está entre colchetes e cole na conversa.");
+        subtitle: @tr("Escolha o que você quer fazer, copie o pedido e cole na conversa com o seu agente de IA.");
     }
-    HorizontalLayout {
+    if root.wide: HorizontalLayout {
+        spacing: 24px;
         alignment: start;
-        spacing: 6px;
-        Text { text: @tr("Ainda não conectou um agente?"); font-size: 14px; color: Theme.muted; vertical-alignment: center; }
-        LinkButton { pad: 0px; text: @tr("Abrir Agente e MCP"); clicked => { Nav.go(Page.agent); } }
-    }
-    if root.two-cols: VerticalLayout {
-        spacing: 20px;
-        for row in 4: HorizontalLayout {
-            spacing: 20px;
-            TipCard { tip: root.tips[row * 2]; width: (root.avail - 20px) / 2; }
-            TipCard { tip: root.tips[row * 2 + 1]; width: (root.avail - 20px) / 2; }
+        VerticalLayout {
+            width: 300px;
+            alignment: start;
+            TipList {
+                tips: root.tips;
+                selected <=> root.selected;
+                copied <=> root.copied;
+            }
+        }
+        VerticalLayout {
+            width: min(root.avail - 324px, 760px);
+            alignment: start;
+            TipDetail {
+                tip: root.tips[root.selected];
+                copied: root.copied == root.selected;
+                copy-done => { root.copied = root.selected; }
+            }
         }
     }
-    if !root.two-cols: VerticalLayout {
-        spacing: 20px;
-        for t in root.tips: TipCard { tip: t; }
+    if !root.wide: TipList {
+        tips: root.tips;
+        inline: true;
+        selected <=> root.selected;
+        copied <=> root.copied;
     }
 }

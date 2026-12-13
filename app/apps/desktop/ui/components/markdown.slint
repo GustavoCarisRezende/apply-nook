@@ -15,6 +15,8 @@ export struct MdBlock {
 
 export global Markdown {
     pure callback blocks(string) -> [MdBlock];
+    // Plain text, line by line, with each "[placeholder]" bold and in the given color.
+    pure callback highlighted(string, color) -> [MdBlock];
 }
 
 export component MarkdownView inherits VerticalLayout {
