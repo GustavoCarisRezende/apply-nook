@@ -15,6 +15,7 @@
 //! up front: publish/cancel/finalize races are decided by whoever gets the lock
 //! first and the loser re-reads the committed state.
 
+pub(crate) mod migration_copy;
 pub(crate) mod migrations;
 
 pub use migrations::{LATEST_SCHEMA_VERSION, MIGRATIONS};
@@ -120,6 +121,9 @@ impl Deref for Ctx<'_> {
 
 impl Store {
     /// Opens (creating if needed) and migrates the database at `path`. Used by the desktop.
+    ///
+    /// Before migrating an existing database, a copy of it is saved next to it (see
+    /// `db/migration_copy.rs`); if the copy fails, nothing is migrated.
     pub fn open(path: impl AsRef<Path>) -> Result<Store> {
         Self::open_with_clock(path, Arc::new(SystemClock))
     }
@@ -137,9 +141,14 @@ impl Store {
         if found > LATEST_SCHEMA_VERSION {
             return Err(CoreError::SchemaMismatch { found, expected: LATEST_SCHEMA_VERSION });
         }
+        // Before the pragmas too: without a copy, the database stays as it was.
+        let copy = if (1..LATEST_SCHEMA_VERSION).contains(&found) { migration_copy::save(&conn, path)? } else { None };
         configure(&conn, true)?;
         migrations::migrate(&mut conn, LATEST_SCHEMA_VERSION)?;
         migrations::ensure_defaults(&conn, clock.now())?;
+        if let Some(copy) = copy {
+            migration_copy::prune(path, &copy);
+        }
         Ok(Store {
             path: Some(path.to_owned()),
             conn: Mutex::new(conn),

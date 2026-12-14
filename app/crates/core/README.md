@@ -33,7 +33,7 @@ let store = Store::open_no_migrate(path)?;       // MCP: refuses another schema 
 ### `db`, `clock`
 | Item | Purpose |
 | --- | --- |
-| `Store::open(path)` / `open_with_clock(path, Arc<dyn Clock>)` | Open + migrate (desktop). |
+| `Store::open(path)` / `open_with_clock(path, Arc<dyn Clock>)` | Open + migrate (desktop). An older database is first copied next to itself (`<name>-before-update-v<version>.db`, last 3 kept; `factory_reset` erases them); if the copy fails, nothing is migrated. |
 | `Store::open_no_migrate(path)` / `_with_clock` | Open without migrating; `SchemaMismatch` if different. |
 | `Store::open_in_memory()` / `open_in_memory_with_clock(clock)` | Tests, screenshots. |
 | `store.path()`, `clock()`, `clock_arc()`, `schema_version()`, `instance_id()`, `is_stale()` | Introspection. |

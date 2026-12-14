@@ -50,8 +50,13 @@ A line is a list item **only** when it starts with `- ` (or `1. `). Bold and ita
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. The `APPLY_NOOK_DATA_DIR` variable changes it.
 - **Settings → Backup & restore** writes one file with everything, and restores it after checking it. Keep a copy outside the computer.
 - If the app cannot open the data (a damaged file, or one written by a newer version), it says why and where the file is.
-- **Settings → Backup & restore → Restore factory defaults** erases all data on this computer and opens the welcome again; it can make a copy first. PDFs you saved stay.
-- A newer version of the app may update the database, after which older versions can no longer open it. Back up before updating.
+- **Settings → Backup & restore → Restore factory defaults** erases all data on this computer and opens the welcome again; it can make a copy first. The copies made before updates are erased too. Exported backups and PDFs you saved stay.
+- A newer version of the app may update the database, after which older versions can no longer open it. Before updating it, the app saves a copy in the same folder, `apply-nook-before-update-v<number>.db` (the number is the version of the database format). If the copy cannot be made (disk full, for example), nothing is updated and the app says it could not open the data. The three most recent copies are kept, one per version of the format. They stay on this computer, so keep an exported backup elsewhere too.
+- To go back to one of those copies, if an update went wrong:
+  1. Close the app and your agents, and stop the MCP service: **Agent & MCP → Disable the service**, or, if the app does not open, `systemctl --user stop apply-nook-mcp.service` on Linux, or end `apply-nook-mcp.exe` in the Task Manager on Windows.
+  2. Move `apply-nook.db`, `apply-nook.db-wal` and `apply-nook.db-shm` (those that exist) to another folder.
+  3. In the data folder, duplicate the `apply-nook-before-update-v<number>.db` you want and name the duplicate `apply-nook.db`, so the copy itself stays.
+  4. Open the version of the app you used before the update (a newer one updates the database again). What you recorded after the update is not in the copy.
 - To try the app without touching your data, start it with `--memory --demo`. The MCP service of the computer is left alone in this mode.
   - Linux: `./ApplyNook-<version>-x86_64.AppImage --memory --demo`
   - Windows (PowerShell): `& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo`

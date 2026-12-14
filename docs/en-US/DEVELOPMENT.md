@@ -67,7 +67,7 @@ app/
 
 - The desktop and the MCP service call `core`; they do not talk to each other. The desktop notices writes by the service through SQLite's change counter.
 - `core` does not depend on Typst: PDFs come from the helper, run as a child process.
-- Database migrations are in `crates/core/src/db/migrations/` and are applied by the desktop when it opens. The MCP service refuses a schema it does not know.
+- Database migrations are in `crates/core/src/db/migrations/` and are applied by the desktop when it opens, after it saves a copy of the database (`crates/core/src/db/migration_copy.rs`). The MCP service refuses a schema it does not know.
 - Each screen has a Slint file and state (`ui/screens/`) and a Rust module (`src/screens/`). Component list and screen pattern: [`apps/desktop/README.md`](../../app/apps/desktop/README.md).
 - Module contracts in detail (Portuguese): [`app/ARCHITECTURE.md`](../../app/ARCHITECTURE.md).
 
