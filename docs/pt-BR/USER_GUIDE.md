@@ -50,8 +50,13 @@ Uma linha só é item de lista quando começa com `- ` (ou `1. `). Negrito e it�
 - Linux: `~/.local/share/apply-nook/`. Windows: `%APPDATA%\apply-nook\`. A variável `APPLY_NOOK_DATA_DIR` troca a pasta.
 - **Configurações → Backup e restauração** grava um arquivo com tudo e restaura depois de conferir. Guarde uma cópia fora do computador.
 - Se o app não conseguir abrir os dados (arquivo danificado ou gravado por uma versão mais nova), ele diz o motivo e onde o arquivo está.
-- **Configurações → Backup e restauração → Restaurar padrão de fábrica** apaga todos os dados deste computador e abre as boas-vindas de novo; pode fazer uma cópia antes. Os PDFs que você salvou permanecem.
-- Uma versão nova do app pode atualizar o banco, e então as versões antigas não o abrem mais. Faça um backup antes de atualizar.
+- **Configurações → Backup e restauração → Restaurar padrão de fábrica** apaga todos os dados deste computador e abre as boas-vindas de novo; pode fazer uma cópia antes. As cópias feitas antes das atualizações também são apagadas. Os backups exportados e os PDFs que você salvou permanecem.
+- Uma versão nova do app pode atualizar o banco, e então as versões antigas não o abrem mais. Antes de atualizá-lo, o app grava uma cópia na mesma pasta, `apply-nook-before-update-v<número>.db` (o número é a versão do formato do banco). Se a cópia não puder ser feita (disco cheio, por exemplo), nada é atualizado e o app diz que não conseguiu abrir os dados. Ficam as três cópias mais recentes, uma por versão do formato. Elas ficam neste computador, então guarde também um backup exportado em outro lugar.
+- Para voltar a uma dessas cópias, se uma atualização deu errado:
+  1. Feche o app e os seus agentes, e pare o serviço MCP: **Agente e MCP → Desativar o serviço** ou, se o app não abrir, `systemctl --user stop apply-nook-mcp.service` no Linux, ou finalize `apply-nook-mcp.exe` no Gerenciador de Tarefas do Windows.
+  2. Mova `apply-nook.db`, `apply-nook.db-wal` e `apply-nook.db-shm` (os que existirem) para outra pasta.
+  3. Na pasta dos dados, duplique a `apply-nook-before-update-v<número>.db` desejada e dê à duplicata o nome `apply-nook.db`, assim a cópia continua guardada.
+  4. Abra a versão do app que você usava antes da atualização (uma mais nova atualiza o banco de novo). O que você registrou depois da atualização não está na cópia.
 - Para experimentar sem tocar nos seus dados, abra o app com `--memory --demo`. Nesse modo o serviço MCP do computador não é alterado.
   - Linux: `./ApplyNook-<versão>-x86_64.AppImage --memory --demo`
   - Windows (PowerShell): `& "$env:LOCALAPPDATA\Programs\Apply Nook\apply-nook.exe" --memory --demo`

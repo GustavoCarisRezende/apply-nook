@@ -1,13 +1,18 @@
 //! "Restaurar padrão de fábrica": erases everything and leaves the database as new.
 
-use crate::db::{migrations, Store};
+use crate::db::{migration_copy, migrations, Store};
 use crate::error::Result;
 
 impl Store {
     /// Erases the profile, applications, resumes, history, agent connections and preferences
     /// in one transaction: either everything goes or nothing does. The next opening shows the
-    /// first run again. Backups and downloaded PDFs are files of the person and stay.
+    /// first run again. Exported backups and downloaded PDFs are files of the person and stay;
+    /// the copies the app made before updating the database are erased.
     pub fn factory_reset(&self) -> Result<()> {
+        // First, so a copy that cannot be removed leaves the data as it is.
+        if let Some(path) = self.path() {
+            migration_copy::remove_all(path)?;
+        }
         self.write(|ctx| {
             ctx.execute_batch("PRAGMA defer_foreign_keys = ON")?;
             let tables: Vec<String> = ctx

@@ -67,7 +67,7 @@ app/
 
 - O desktop e o serviço MCP chamam o `core`; não conversam entre si. O desktop percebe as gravações do serviço pelo contador de mudanças do SQLite.
 - O `core` não depende de Typst: os PDFs vêm do auxiliar, executado como processo filho.
-- As migrações ficam em `crates/core/src/db/migrations/` e são aplicadas pelo desktop na abertura. O serviço MCP recusa um esquema que não conhece.
+- As migrações ficam em `crates/core/src/db/migrations/` e são aplicadas pelo desktop na abertura, depois de gravar uma cópia do banco (`crates/core/src/db/migration_copy.rs`). O serviço MCP recusa um esquema que não conhece.
 - Cada tela tem um arquivo Slint com seu estado (`ui/screens/`) e um módulo Rust (`src/screens/`). Componentes e padrão de tela: [`apps/desktop/README.md`](../../app/apps/desktop/README.md).
 - Contratos entre os módulos em detalhe: [`app/ARCHITECTURE.md`](../../app/ARCHITECTURE.md).
 
