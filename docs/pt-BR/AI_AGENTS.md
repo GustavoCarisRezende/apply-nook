@@ -26,16 +26,31 @@
 - Mudança de esquema exige uma migração que preserve dados e aprovações.
 - Mudar o template do PDF muda o `TEMPLATE_VERSION`.
 
+## Não compile sem autorização
+
+Os builds são lentos e podem travar o computador da pessoa. Peça antes de cada um e espere o sim: um pedido para mudar o código não autoriza um build, e um sim não vale para o build seguinte.
+
+- Vale para todo comando que compila: `cargo build`, `check`, `test`, `clippy`, `run` e `scripts/dev.sh` (exceto `preview`).
+- Use primeiro o que roda sem compilar: os programas que já estão em `app/target*/debug/` (`apply-nook --memory --demo`, `apply-nook --screenshot`), `scripts/dev.sh preview` se o `slint-viewer` estiver instalado, e os scripts Python. Esses programas não têm as mudanças feitas depois de compilados: avise quando isso importar.
+- Quando só um build responde, junte as mudanças para que um baste e diga qual comando e por quê.
+- Com a autorização, rode um build por vez, com a menor prioridade e poucos jobs: `nice -n 19 cargo … -j 4`, ou `DEV_JOBS=4` para o `scripts/dev.sh`.
+- Sem autorização, entregue a mudança dizendo que ela não foi compilada nem testada.
+
 ## Antes de dizer que funciona
 
+Com autorização para compilar:
+
 ```bash
-cargo test --workspace
+nice -n 19 cargo test --workspace -j 4
+```
+
+Sempre:
+
+```bash
 python3 scripts/check-translations.py
 ```
 
-Numa tela, desenhe-a também (`scripts/dev.sh shot <tela>`) no escuro e no claro, em pt-BR e en-US, larga e com cerca de 900 px, e olhe as imagens. Nunca abra o app com os dados reais da pessoa para testar: use `--memory --demo`.
-
-Os builds são lentos e gastam muita memória: prefira `scripts/dev.sh check` e não rode dois ao mesmo tempo.
+Numa tela, desenhe-a também com um programa que já tenha a mudança (`target/debug/apply-nook --screenshot <tela> <saida.png>`; o `scripts/dev.sh shot` compila) no escuro e no claro, em pt-BR e en-US, larga e com cerca de 900 px, e olhe as imagens. Nunca abra o app com os dados reais da pessoa para testar: use `--memory --demo`.
 
 ## Commits e pull requests
 
