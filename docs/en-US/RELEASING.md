@@ -15,14 +15,14 @@ Both carry the license and third-party notices (`app/packaging/third_party_notic
 
 | Workflow | When | What |
 |---|---|---|
-| Check | Pushes to `main`, `feat/**`, `fix/**` and pull requests to `main` | Tests, build, MCP handshake and screen renders on Linux and Windows |
+| Check | Pushes to `main`, `development`, `feat/**`, `fix/**` and pull requests to `main` or `development` | Tests, build, MCP handshake and screen renders on Linux and Windows |
 | Release | Pushing a `vX.Y.Z` tag | Builds both packages and creates a **draft** release |
 | Announce update | Run by hand after publishing | Writes `stable.json` to the `updates` branch |
 
 ## Publish a version
 
 1. Set `version` in `app/Cargo.toml` (it must match the tag), run `cargo update --workspace` in `app/` so `Cargo.lock` follows (CI builds with `--locked`), and write the notes in `docs/releases/vX.Y.Z.md`. Commit the three.
-2. Merge into `main` and wait for Check.
+2. Merge `development` into `main` and wait for Check.
 3. Push the tag `vX.Y.Z`.
 4. Download the packages from the draft and test them: install, open, connect a client, save a PDF.
 5. Publish the release.

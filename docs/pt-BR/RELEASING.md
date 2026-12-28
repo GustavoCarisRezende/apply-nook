@@ -15,14 +15,14 @@ Os dois levam a licença e os avisos de terceiros (`app/packaging/third_party_no
 
 | Fluxo | Quando | O que faz |
 |---|---|---|
-| Check | Envios para `main`, `feat/**`, `fix/**` e pull requests para `main` | Testes, compilação, conexão MCP e capturas no Linux e no Windows |
+| Check | Envios para `main`, `development`, `feat/**`, `fix/**` e pull requests para `main` ou `development` | Testes, compilação, conexão MCP e capturas no Linux e no Windows |
 | Release | Ao enviar uma tag `vX.Y.Z` | Monta os dois pacotes e cria uma release como **rascunho** |
 | Announce update | Manual, depois de publicar | Grava `stable.json` na branch `updates` |
 
 ## Publicar uma versão
 
 1. Mude `version` em `app/Cargo.toml` (deve ser igual à tag), rode `cargo update --workspace` em `app/` para o `Cargo.lock` acompanhar (o CI compila com `--locked`) e escreva as notas em `docs/releases/vX.Y.Z.md`. Faça commit dos três.
-2. Junte na `main` e espere o Check.
+2. Junte a `development` na `main` e espere o Check.
 3. Envie a tag `vX.Y.Z`.
 4. Baixe os pacotes do rascunho e teste: instalar, abrir, conectar um cliente, salvar um PDF.
 5. Publique a release.
